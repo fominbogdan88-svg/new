@@ -26,6 +26,8 @@ export default function SetupScreen({ onStart }: Props) {
       color: TEAM_COLORS[i % TEAM_COLORS.length],
       finalBet: 0,
       finalAnswer: '',
+      claimed: false,
+      connected: false,
     }));
     onStart(teams);
   };

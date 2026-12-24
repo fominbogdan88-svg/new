@@ -1,5 +1,6 @@
 /** End-to-end protocol smoke test: host + 3 phones on the local server. */
 import { WebSocket } from 'ws';
+import { randomToken } from '../src/shared/engine.mjs';
 
 const url = 'ws://127.0.0.1:3000/ws';
 const waitFor = (ws, pred, label, ms = 4000) => new Promise((resolve, reject) => {
@@ -18,7 +19,7 @@ const open = (suffix = '') => new Promise((resolve, reject) => {
 const send = (ws, obj) => ws.send(JSON.stringify(obj));
 const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); };
 
-const code = 'T3ST7';
+const code = randomToken(5);
 const host = await open(`?room=${code}&create=1&deck=zoomer`);
 const createdP = waitFor(host, (m) => m.t === 'created', 'created');
 send(host, { t: 'create', deckId: 'zoomer' });
@@ -26,26 +27,47 @@ const created = await createdP;
 assert(created.code.length === 5, '5-char room code');
 console.log('✓ room created:', created.code, 'deck:', created.room.deckId);
 
+// The admin password is a separate credential, not a public room value.
+const admin = await open(`?room=${created.code}`);
+const adminAuthP = waitFor(admin, (m) => m.t === 'authed' && m.role === 'host', 'admin auth');
+send(admin, { t: 'auth', token: created.adminPassword });
+const adminAuth = await adminAuthP;
+assert(adminAuth.token === created.hostToken, 'admin auth returns host token');
+assert(adminAuth.access.joinPassword === created.joinPassword, 'admin auth returns private access');
+console.log('✓ separate admin password authorizes host controls');
+
+const rejectedPhone = await open(`?room=${created.code}`);
+const rejectedP = waitFor(rejectedPhone, (m) => m.t === 'error', 'wrong team password');
+send(rejectedPhone, { t: 'join', code: created.code, name: 'Чужие', emoji: '🦊', slot: 0, password: 'WRONG' });
+await rejectedP;
+rejectedPhone.close();
+console.log('✓ wrong team password is rejected');
+
 const phones = [];
 for (let i = 0; i < 3; i++) {
   const p = await open(`?room=${created.code}`);
   const joinedP = waitFor(p, (m) => m.t === 'joined', 'joined ' + i);
-  send(p, { t: 'join', code: created.code, name: `Команда ${i + 1}`, emoji: ['🦊','⚡','🐼'][i], slot: i });
+  send(p, { t: 'join', code: created.code, name: `Команда ${i + 1}`, emoji: ['🦊','⚡','🐼'][i], slot: i, password: created.joinPassword });
   const j = await joinedP;
   assert(j.slot === i, 'slot matches');
   phones.push({ ws: p, teamId: j.teamId, token: j.token });
 }
 console.log('✓ 3 phones joined');
 
+const adminScoreP = waitFor(host, (m) => m.t === 'state' && m.room.teams[0].score === 50, 'admin score change');
+send(admin, { t: 'host:score', teamId: phones[0].teamId, delta: 50 });
+await adminScoreP;
+console.log('✓ admin can change team score');
+
 const stateP = waitFor(phones[0].ws, (m) => m.t === 'state' && m.room.teams.filter((t) => t.claimed).length === 3, '3 claimed');
 await stateP;
-send(host, { t: 'host:start' });
+send(admin, { t: 'host:start' });
 const started = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'board', 'board');
 assert(started.room.stage === 'board', 'stage board');
 console.log('✓ show started');
 
 const qId = 'z1c1q4';
-send(host, { t: 'host:select', qId });
+send(admin, { t: 'host:select', qId });
 const qState = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.stage === 'question', 'question');
 assert(qState.room.currentId === qId, 'question opened on phones');
 const buzzedP = waitFor(host, (m) => m.t === 'state' && m.room.buzzOrder.length === 1, 'buzz');
@@ -139,5 +161,5 @@ assert(restarted.room.answered.length === 0, 'restart cleared board');
 console.log('✓ restart');
 
 console.log('\nALL CHECKS PASSED 🎉');
-for (const ws of [host, recon, ...phones.map((p) => p.ws)]) ws.close();
+for (const ws of [host, admin, recon, ...phones.map((p) => p.ws)]) ws.close();
 process.exit(0);

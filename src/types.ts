@@ -5,6 +5,13 @@ export interface Team {
   color: string;
   finalBet: number;
   finalAnswer: string;
+  claimed: boolean;
+  connected: boolean;
+}
+
+export interface RoomAccess {
+  joinPassword: string;
+  adminPassword: string;
 }
 
 export const TEAM_COLORS = ['#e74c3c', '#3498db', '#2ecc71'];
@@ -96,6 +103,8 @@ export interface ModifierConfig {
 export interface RoomState {
   code: string;
   deckId: string;
+  joinPasswordRequired: boolean;
+  adminPasswordRequired: boolean;
   stage: Stage;
   roundIndex: number;
   answered: string[];
@@ -117,4 +126,6 @@ export const toUiTeams = (room: RoomState): Team[] =>
     color: t.color,
     finalBet: t.bet,
     finalAnswer: t.answer,
+    claimed: t.claimed,
+    connected: t.connected,
   }));

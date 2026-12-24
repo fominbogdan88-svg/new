@@ -72,6 +72,11 @@ server.on('upgrade', (req, socket, head) => {
       ws.close(4004, 'room not found');
       return;
     }
+    if (room && isCreate) {
+      ws.send(JSON.stringify({ t: 'error', message: 'Этот код уже занят, создайте новый.' }));
+      ws.close(4009, 'room already exists');
+      return;
+    }
     ws.meta = { code, role: null, token: null, teamId: null, slot: null, alive: true };
     wss.emit('connection', ws, req);
   });
@@ -108,12 +113,22 @@ wss.on('connection', (ws) => {
     const auth = { role: ws.meta.role, token: ws.meta.token, teamId: ws.meta.teamId };
 
     if (msg.t === 'create') {
+      const existing = rooms.get(ws.meta.code);
+      if (existing) {
+        // Cloudflare creates on the socket handshake; ignore the client's
+        // duplicate create message when this is that same host socket.
+        if (ws.meta.role === 'host' && ws.meta.token === existing.hostToken) return;
+        ws.send(JSON.stringify({ t: 'error', message: 'Этот код уже занят, создайте новый.' }));
+        return;
+      }
       const fresh = createRoom(ws.meta.code || undefined, msg.deckId);
       rooms.set(fresh.code, fresh);
       ws.meta.code = fresh.code;
       ws.meta = { code: fresh.code, role: 'host', token: fresh.hostToken, teamId: null, slot: null, alive: true };
       ws.send(JSON.stringify({
-        t: 'created', code: fresh.code, hostToken: fresh.hostToken, room: publicRoom(fresh),
+        t: 'created', code: fresh.code, hostToken: fresh.hostToken,
+        joinPassword: fresh.joinPassword, adminPassword: fresh.adminPassword,
+        room: publicRoom(fresh),
       }));
       return;
     }

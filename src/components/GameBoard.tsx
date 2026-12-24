@@ -57,6 +57,10 @@ export default function GameBoard({
 
       {/* Score bar */}
       <div className="mb-3">
+        <div className="mb-2 flex items-center justify-between px-1 text-xs">
+          <span className="font-bold uppercase tracking-wider text-[#c9a84c]/70">Места и очки</span>
+          <span className="text-[#e8dcc8]/40">{teams.filter((team) => team.claimed).length} из 3 команд подключено</span>
+        </div>
         <ScoreBoard teams={teams} onScoreChange={onScoreChange} compact />
       </div>
 

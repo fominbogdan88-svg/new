@@ -65,6 +65,8 @@ export class GameRoom {
         t: 'created',
         code: this.room.code,
         hostToken: this.room.hostToken,
+        joinPassword: this.room.joinPassword,
+        adminPassword: this.room.adminPassword,
         room: publicRoom(this.room),
       }));
     } else {
@@ -79,6 +81,14 @@ export class GameRoom {
     let msg;
     try { msg = JSON.parse(typeof raw === 'string' ? raw : String(raw)); } catch { return; }
     const auth = ws.deserializeAttachment() || {};
+
+    if (msg.t === 'create') {
+      // `fetch(create=1)` has already created the room and sent `created`.
+      // The browser sends the same create message once its socket opens.
+      if (auth.role === 'host' && auth.token === room.hostToken) return;
+      try { ws.send(JSON.stringify({ t: 'error', message: 'Этот код уже занят, создайте новый.' })); } catch { /* ignore */ }
+      return;
+    }
 
     const result = handleAction(room, msg, auth, this.connectedSlots());
     if (result.response?.t === 'error') {

@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import { Copy, Check, Play, Users, Radio, ArrowLeft } from 'lucide-react';
 import { DECK_LIST } from '../data';
-import { roomShareUrl } from '../lib/connection';
+import { adminShareUrl, roomShareUrl } from '../lib/connection';
 import QRCode from './QRCode';
-import type { Deck, RoomState } from '../types';
+import type { Deck, RoomAccess, RoomState } from '../types';
 
 interface Props {
   room: RoomState | null;
   hostToken: string | null;
+  access: RoomAccess | null;
   onCreate: (deckId: string) => void;
   onStart: () => void;
   onChangeDeck: (deckId: string) => void;
+  onCopyAdmin: () => void;
 }
 
-export default function HostLobby({ room, onCreate, onStart, onChangeDeck }: Props) {
+export default function HostLobby({ room, access, onCreate, onStart, onChangeDeck, onCopyAdmin }: Props) {
   const [selected, setSelected] = useState('zoomer');
   const [copied, setCopied] = useState(false);
   const [showDecks, setShowDecks] = useState(false);
@@ -82,8 +84,8 @@ export default function HostLobby({ room, onCreate, onStart, onChangeDeck }: Pro
         </div>
 
         <div className="flex flex-col sm:flex-row gap-6 items-center justify-center mb-8">
-          <div className="bg-white rounded-2xl p-3 shadow-2xl">
-            <QRCode text={link} size={190} />
+          <div className="bg-white rounded-2xl p-2 shadow-2xl">
+            <QRCode text={link} size={130} />
           </div>
           <div className="flex-1 w-full text-center sm:text-left">
             <p className="text-[#e8dcc8]/50 text-xs uppercase tracking-widest mb-2">Код комнаты</p>
@@ -94,6 +96,11 @@ export default function HostLobby({ room, onCreate, onStart, onChangeDeck }: Pro
                 </span>
               ))}
             </div>
+            {access?.joinPassword && (
+              <div className="mb-3 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/60 px-3 py-2 text-sm text-[#e8dcc8]/70">
+                Пароль для команд: <span className="ml-1 text-lg font-black tracking-widest text-[#c9a84c]">{access.joinPassword}</span>
+              </div>
+            )}
             <p className="text-[#e8dcc8]/70 text-sm mb-3">
               Наведите камеру телефона на QR-код <br className="hidden sm:block" />
               или откройте ссылку и введите код
@@ -107,6 +114,16 @@ export default function HostLobby({ room, onCreate, onStart, onChangeDeck }: Pro
                 {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
               </button>
             </div>
+            <details className="mt-3 text-left text-xs text-[#e8dcc8]/45">
+              <summary className="cursor-pointer text-[#c9a84c]/60 hover:text-[#c9a84c]">Данные админ-пульта</summary>
+              <div className="mt-2 rounded-lg bg-[#0d2818]/50 p-2">
+                {access?.adminPassword && <div>Пароль админа: <b className="tracking-widest text-[#c9a84c]">{access.adminPassword}</b></div>}
+                <a href={adminShareUrl(room.code)} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[#c9a84c]/70 underline">
+                  {adminShareUrl(room.code)}
+                </a>
+                <button onClick={onCopyAdmin} className="mt-2 text-[#c9a84c] underline">Скопировать ссылку админа</button>
+              </div>
+            </details>
           </div>
         </div>
 

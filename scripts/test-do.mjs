@@ -50,10 +50,18 @@ const created = hostWs.sent.find((m) => m.t === 'created');
 if (!created || created.code !== 'DO123') throw new Error('created message missing');
 console.log('✓ DO created room with host attachment:', hostWs.deserializeAttachment().role);
 
+// The browser sends create once more after the socket opens; DO must ignore it.
+const sentBeforeDuplicateCreate = hostWs.sent.length;
+await room.webSocketMessage(hostWs, JSON.stringify({ t: 'create', deckId: 'zoomer' }));
+if (hostWs.sent.slice(sentBeforeDuplicateCreate).some((m) => m.t === 'error')) {
+  throw new Error('duplicate create should be ignored');
+}
+console.log('✓ DO tolerates the browser duplicate create message');
+
 // Phone joins
 const phoneWs = makeWs();
 sockets.push(phoneWs);
-await room.webSocketMessage(phoneWs, JSON.stringify({ t: 'join', code: 'DO123', name: 'Аура', emoji: '🦊' }));
+await room.webSocketMessage(phoneWs, JSON.stringify({ t: 'join', code: 'DO123', name: 'Аура', emoji: '🦊', password: created.joinPassword }));
 const joined = phoneWs.sent.find((m) => m.t === 'joined');
 if (!joined || joined.slot !== 0) throw new Error('join failed');
 console.log('✓ DO team joined, slot:', joined.slot);

@@ -3,6 +3,7 @@ import { Zap, Send, Trophy, Wifi, WifiOff, Check, Edit3, Radio } from 'lucide-re
 import { DECKS, findQuestion, categoryOf } from '../data';
 import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
+import { rankForScore, sortByScore } from '../utils/ranking';
 
 const EMOJIS = ['🦊', '⚡', '🐼', '🚀', '🔥', '🐸', '👾', '🎧', '💎', '🍕', '🦈', '🐉'];
 
@@ -12,7 +13,7 @@ interface Props {
   teamId: string | null;
   status: 'connecting' | 'online' | 'offline';
   error: string | null;
-  onJoin: (data: { code: string; name: string; emoji: string; slot?: number }) => void;
+  onJoin: (data: { code: string; name: string; emoji: string; slot?: number; password: string }) => void;
   onBuzz: () => void;
   onAnswer: (text: string) => void;
   onBet: (amount: number) => void;
@@ -24,6 +25,7 @@ export default function TeamPhone({
 }: Props) {
   const [code, setCode] = useState(roomCodeFromUrl || '');
   const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
   const [emoji, setEmoji] = useState(EMOJIS[Math.floor(Math.random() * EMOJIS.length)]);
   const [slot, setSlot] = useState<number | undefined>(undefined);
   const [answerText, setAnswerText] = useState('');
@@ -38,6 +40,8 @@ export default function TeamPhone({
   const deck = room ? DECKS[room.deckId] : null;
   const question = room && deck && room.stage === 'question' ? findQuestion(deck, room.currentId) : null;
   const finalTheme = room && deck && room.finalThemeIndex !== null ? deck.final.themes[room.finalThemeIndex] : null;
+  const passwordRequired = room?.joinPasswordRequired ?? true;
+  const normalizedPassword = password.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   // Sounds / vibration for fresh events
   useEffect(() => {
@@ -59,7 +63,7 @@ export default function TeamPhone({
   useEffect(() => { setBetValue(me?.bet || 0); }, [me?.bet, room?.stage]);
 
   const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
-  const sorted = useMemo(() => (room ? [...room.teams].sort((a, b) => b.score - a.score) : []), [room]);
+  const sorted = useMemo(() => (room ? sortByScore(room.teams) : []), [room]);
   const recentEvents: RoomEvent[] = room ? room.events.slice(-5).reverse() : [];
 
   if (!me || !room) {
@@ -87,6 +91,22 @@ export default function TeamPhone({
             placeholder="НАПРИМЕР K7M4P"
             className="w-full bg-[#0d2818] border-2 border-[#c9a84c]/30 rounded-xl px-4 py-3.5 text-center text-[#c9a84c] text-2xl font-black tracking-[0.3em] uppercase focus:outline-none focus:border-[#c9a84c] mb-5"
           />
+
+          {passwordRequired && (
+            <>
+              <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Пароль для подключения</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))}
+                placeholder="Пароль от ведущего"
+                minLength={4}
+                maxLength={12}
+                className="w-full bg-[#0d2818] border-2 border-[#c9a84c]/30 rounded-xl px-4 py-3 text-center text-[#c9a84c] text-xl font-black tracking-widest uppercase focus:outline-none focus:border-[#c9a84c] mb-5"
+              />
+              <p className="-mt-3 mb-5 text-xs text-[#e8dcc8]/35">Пароль показывает ведущий на экране.</p>
+            </>
+          )}
 
           <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Выберите аватар</label>
           <div className="grid grid-cols-6 gap-2 mb-5">
@@ -133,8 +153,8 @@ export default function TeamPhone({
           )}
 
           <button
-            disabled={code.length < 4 || status !== 'online'}
-            onClick={() => onJoin({ code, name, emoji, slot })}
+            disabled={code.length < 4 || status !== 'online' || (passwordRequired && normalizedPassword.length < 4)}
+            onClick={() => onJoin({ code, name, emoji, slot, password: normalizedPassword })}
             className="w-full bg-gradient-to-r from-[#c9a84c] to-[#daa520] text-[#1a3a2a] font-black text-lg py-4 rounded-xl disabled:opacity-40 hover:brightness-110 transition shadow-lg shadow-[#c9a84c]/20"
           >
             {status === 'online' ? '⚡ Подключиться к шоу' : 'Подключаемся...'}
@@ -204,7 +224,7 @@ export default function TeamPhone({
         <div className="text-right">
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Место</div>
           <div className="text-[#e8dcc8] text-2xl font-black">
-            #{sorted.findIndex((t) => t.id === me.id) + 1} <span className="text-sm font-normal opacity-40">из 3</span>
+            #{rankForScore(sorted.filter((team) => team.claimed), me.score)} <span className="text-sm font-normal opacity-40">из 3</span>
           </div>
         </div>
       </div>

@@ -20,6 +20,9 @@ const rand = (n) => {
 export const randomToken = (len = 20) =>
   rand(len).map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 
+const normalizePassword = (value) =>
+  String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+
 export const allQuestions = (deck) => deck.rounds.flatMap((r) => r.categories.flatMap((c) => c.questions));
 export const questionById = (deck, id) => allQuestions(deck).find((q) => q.id === id) || null;
 export const roundOfQuestion = (deck, id) =>
@@ -31,6 +34,8 @@ export function createRoom(code = randomToken(5), deckId = 'zoomer') {
     code,
     deckId,
     hostToken: randomToken(24),
+    joinPassword: randomToken(4),
+    adminPassword: randomToken(8),
     seq: 0,
     stage: 'lobby', // lobby | board | question | final-themes | final-bets | final-question | final-answer | results
     roundIndex: 0,
@@ -78,6 +83,17 @@ function resetQuestionFlags(room) {
   }
 }
 
+function accessFor(room) {
+  return { joinPassword: room.joinPassword || '', adminPassword: room.adminPassword || '' };
+}
+
+// Rooms created before passwords were introduced are recovered only through
+// the existing host token. The new passwords are sent privately in `auth`.
+function ensureLegacyAccess(room) {
+  if (!room.joinPassword) room.joinPassword = randomToken(4);
+  if (!room.adminPassword) room.adminPassword = randomToken(8);
+}
+
 function publicModifier(modifier) {
   if (!modifier) return null;
   const definition = MODIFIER_MAP[modifier.id];
@@ -121,6 +137,9 @@ export function publicRoom(room) {
   return {
     code: room.code,
     deckId: room.deckId,
+    // Password entry is mandatory even for rooms saved before this feature.
+    joinPasswordRequired: true,
+    adminPasswordRequired: true,
     stage: room.stage,
     roundIndex: room.roundIndex,
     answered: room.answered,
@@ -167,11 +186,17 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
 
   switch (msg.t) {
     case 'auth': {
-      if (msg.token && msg.token === room.hostToken) {
+      const isHostToken = msg.token && msg.token === room.hostToken;
+      if (isHostToken) ensureLegacyAccess(room);
+      const isAdminPassword = msg.token && room.adminPassword && msg.token === room.adminPassword;
+      if (isHostToken || isAdminPassword) {
         return {
           room,
-          response: { t: 'authed', role: 'host', publicRoom: publicRoom(room) },
-          authPatch: { role: 'host', token: msg.token, teamId: null, slot: null },
+          response: {
+            t: 'authed', role: 'host', publicRoom: publicRoom(room),
+            token: room.hostToken, access: accessFor(room),
+          },
+          authPatch: { role: 'host', token: room.hostToken, teamId: null, slot: null },
         };
       }
       const team = room.teams.find((t) => t.token && t.token === msg.token);
@@ -193,6 +218,21 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.stage = 'lobby';
       room.modifier = null;
       pushEvent(room, 'system', `Выбрана колода: ${DECKS[msg.deckId].title}`);
+      return ok;
+    }
+    case 'host:set-access': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      const joinPassword = normalizePassword(msg.joinPassword);
+      const adminPassword = normalizePassword(msg.adminPassword);
+      if (joinPassword.length < 4 || adminPassword.length < 4) {
+        return { room, response: { t: 'error', message: 'Оба пароля должны содержать минимум 4 символа' } };
+      }
+      if (joinPassword === adminPassword) {
+        return { room, response: { t: 'error', message: 'Пароль команд и пароль админа должны различаться' } };
+      }
+      room.joinPassword = joinPassword;
+      room.adminPassword = adminPassword;
+      pushEvent(room, 'system', 'Пароли доступа обновлены');
       return ok;
     }
     case 'host:start': {
@@ -421,6 +461,18 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       return ok;
     }
     case 'join': {
+      const suppliedPassword = normalizePassword(msg.password);
+      if (!room.joinPassword || suppliedPassword !== room.joinPassword) {
+        return {
+          room,
+          response: {
+            t: 'error',
+            message: room.joinPassword
+              ? 'Неверный пароль для подключения команды'
+              : 'Пароль еще не настроен. Ведущий должен войти в админ-пульт и сохранить пароли.',
+          },
+        };
+      }
       let slot = Number.isInteger(msg.slot) ? msg.slot : room.teams.findIndex((t) => !t.claimed);
       if (slot < 0 || slot > 2) slot = room.teams.findIndex((t) => !t.claimed);
       if (slot < 0) return { room, response: { t: 'error', message: 'Все 3 места заняты' } };

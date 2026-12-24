@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QrCode, X, Radio, Copy, Check, Users } from 'lucide-react';
 import { DECKS, findQuestion, categoryOf } from './data';
-import { ShowConnection, roomShareUrl, wsUrl, type ConnStatus, type Handlers } from './lib/connection';
+import { ShowConnection, adminShareUrl, hostShareUrl, roomShareUrl, wsUrl, type ConnStatus, type Handlers } from './lib/connection';
 import { playTone } from './lib/sound';
 import Snowfall from './components/Snowfall';
 import HostLobby from './components/HostLobby';
@@ -10,7 +10,9 @@ import QuestionModal from './components/QuestionModal';
 import { FinalThemeSelection, FinalBetting, FinalQuestionView, GameOver } from './components/FinalRound';
 import QRCode from './components/QRCode';
 import TeamPhone from './components/TeamPhone';
-import { toUiTeams, type RoomState } from './types';
+import AdminLogin from './components/AdminLogin';
+import AdminPanel from './components/AdminPanel';
+import { toUiTeams, type RoomAccess, type RoomState } from './types';
 
 type Role = 'host' | 'team' | null;
 type Session = { code: string; role: 'host' | 'team'; token: string; teamId?: string };
@@ -36,12 +38,15 @@ const saveSession = (s: Session | null) => {
 export default function App() {
   const params = new URLSearchParams(window.location.search);
   const roomParam = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || null;
-  const isHostUrl = params.get('host') === '1';
+  const isAdminUrl = params.get('admin') === '1';
+  const isHostUrl = params.get('host') === '1' && !isAdminUrl;
   const saved = loadSession();
 
   const [role, setRole] = useState<Role>(null);
   const [room, setRoom] = useState<RoomState | null>(null);
   const [hostToken, setHostToken] = useState<string | null>(null);
+  const [access, setAccess] = useState<RoomAccess | null>(null);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [teamId, setTeamId] = useState<string | null>(null);
   const [status, setStatus] = useState<ConnStatus>('connecting');
   const [error, setError] = useState<string | null>(null);
@@ -56,31 +61,54 @@ export default function App() {
     connRef.current = new ShowConnection(url, token, handlers);
   }, []);
 
-  // Auto-connect: host with saved token, or team with saved token, or fresh room observer
+  // Auto-connect only after checking the URL mode. Host and admin pages never
+  // become host views merely because a public room state was received.
   useEffect(() => {
-    const handlers = {
+    const handlers: Partial<Handlers> = {
       onStatus: setStatus,
       onState: (r: RoomState) => setRoom(r),
-      onError: (msg: string) => setError(msg),
-      onAuthed: (authedRole: 'host' | 'team', r: RoomState) => {
-        setRole(authedRole);
+      onError: (msg: string) => {
+        setError(msg);
+        if (msg === 'Сессия не найдена') {
+          if (isAdminUrl || isHostUrl) {
+            setRole(null);
+            setHostToken(null);
+            saveSession(null);
+          } else if (roomParam) {
+            setRole('team');
+            setTeamId(null);
+          }
+        }
+      },
+      onAuthed: (authedRole: 'host' | 'team', r: RoomState, token?: string, authedAccess?: RoomAccess, authedTeamId?: string) => {
         setRoom(r);
         setError(null);
+        if (authedRole === 'host') {
+          const nextToken = token || null;
+          setRole('host');
+          setHostToken(nextToken);
+          if (nextToken && roomParam) saveSession({ code: roomParam, role: 'host', token: nextToken });
+          if (authedAccess) setAccess(authedAccess);
+        } else {
+          setRole('team');
+          setTeamId(authedTeamId || saved?.teamId || null);
+        }
       },
     };
-    if (isHostUrl && saved?.role === 'host') {
-      setRole('host');
-      setHostToken(saved.token);
-      connectTo(wsUrl(saved.code), saved.token, handlers);
-    } else if (isHostUrl) {
-      // Host link without local session: stay on host landing instead of team mode
-      setStatus('online');
-    } else if (roomParam && saved && saved.code === roomParam && saved.role === 'team') {
+    const hasHostSession = saved?.role === 'host' && saved.code === roomParam;
+    if (roomParam && (isAdminUrl || isHostUrl)) {
+      if (hasHostSession) {
+        // Wait for `authed` before rendering any host controls.
+        connectTo(wsUrl(roomParam), saved?.token || null, handlers);
+      } else {
+        setStatus('online');
+      }
+    } else if (roomParam && saved?.role === 'team' && saved.code === roomParam) {
       setRole('team');
       setTeamId(saved.teamId || null);
       connectTo(wsUrl(roomParam), saved.token, handlers);
     } else if (roomParam) {
-      // Phone opened a QR link: connect read-only to see teams & validate code
+      // Phone opened a QR link: connect read-only to see teams & validate code.
       setRole('team');
       connectTo(wsUrl(roomParam), null, handlers);
     } else {
@@ -132,17 +160,18 @@ export default function App() {
       onStatus: setStatus,
       onState: (r: RoomState) => setRoom(r),
       onError: setError,
-      onCreated: (createdCode, token, r) => {
+      onCreated: (createdCode, token, r, createdAccess) => {
         setRole('host');
         setHostToken(token);
         setRoom(r);
+        if (createdAccess) setAccess(createdAccess);
         saveSession({ code: createdCode, role: 'host', token });
         window.history.replaceState(null, '', `${location.pathname}?room=${createdCode}&host=1`);
       },
     });
   };
 
-  const joinTeam = (data: { code: string; name: string; emoji: string; slot?: number }) => {
+  const joinTeam = (data: { code: string; name: string; emoji: string; slot?: number; password: string }) => {
     setError(null);
     const code = data.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
     connectTo(wsUrl(code), null, {
@@ -159,6 +188,31 @@ export default function App() {
     });
     // Queued until the socket opens
     connRef.current?.send({ t: 'join', ...data, code });
+  };
+
+  const loginAdmin = (password: string) => {
+    if (!roomParam) return;
+    setError(null);
+    const normalized = password.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    connectTo(wsUrl(roomParam), normalized, {
+      onStatus: setStatus,
+      onState: (r: RoomState) => setRoom(r),
+      onError: setError,
+      onAuthed: (authedRole: 'host' | 'team', r: RoomState, token?: string, authedAccess?: RoomAccess) => {
+        if (authedRole !== 'host') {
+          setError('Это ссылка только для админ-пульта');
+          return;
+        }
+        const nextToken = token || null;
+        setRole('host');
+        setHostToken(nextToken);
+        setRoom(r);
+        setError(null);
+        if (nextToken) saveSession({ code: roomParam, role: 'host', token: nextToken });
+        if (authedAccess) setAccess(authedAccess);
+        window.history.replaceState(null, '', `${location.pathname}?room=${roomParam}&${isAdminUrl ? 'admin=1' : 'host=1'}`);
+      },
+    });
   };
 
   const deck = room ? DECKS[room.deckId] : null;
@@ -183,11 +237,27 @@ export default function App() {
     } catch { window.prompt('Скопируйте ссылку:', roomShareUrl(room.code)); }
   };
 
+  const copyAdminLink = async () => {
+    if (!room) return;
+    const link = adminShareUrl(room.code);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { window.prompt('Скопируйте ссылку админ-пульта:', link); }
+  };
+
+  const goToBoard = () => {
+    if (room) window.location.assign(hostShareUrl(room.code));
+  };
+
   const resetAll = () => {
     saveSession(null);
     setRole(null);
     setRoom(null);
     setHostToken(null);
+    setAccess(null);
+    setAdminOpen(false);
     setTeamId(null);
     setError(null);
     connRef.current?.close();
@@ -222,6 +292,34 @@ export default function App() {
     );
   }
 
+  // ---------- ADMIN LOGIN / STANDALONE ADMIN PANEL ----------
+  if (isAdminUrl) {
+    if (role === 'host' && room) {
+      return (
+        <AdminPanel
+          room={room}
+          deck={deck}
+          access={access}
+          copied={copied}
+          standalone
+          onClose={goToBoard}
+          onCopyAdmin={copyAdminLink}
+          onSaveAccess={(joinPassword, adminPassword) => {
+            setAccess({ joinPassword, adminPassword });
+            send({ t: 'host:set-access', joinPassword, adminPassword });
+          }}
+          onAction={send}
+          onScoreChange={(teamSlot, delta) => send({ t: 'host:score', teamId: `t${teamSlot + 1}`, delta })}
+        />
+      );
+    }
+    return <AdminLogin roomCode={roomParam || ''} status={status} error={error} onLogin={loginAdmin} />;
+  }
+
+  if (isHostUrl && role !== 'host') {
+    return <AdminLogin roomCode={roomParam || ''} status={status} error={error} onLogin={loginAdmin} />;
+  }
+
   // ---------- HOST VIEW ----------
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0d2818] via-[#1a3a2a] to-[#0d2818] relative overflow-x-hidden">
@@ -233,7 +331,7 @@ export default function App() {
       <Snowfall />
 
       <div className="relative z-10">
-        {room && (
+        {room && role === 'host' && (
           <div className="fixed top-3 right-3 sm:top-5 sm:right-5 z-50 flex items-center gap-2">
             <div className={`hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold ${
               status === 'online' ? 'bg-green-500/15 text-green-400 border border-green-500/30' : 'bg-red-500/15 text-red-400'
@@ -241,6 +339,12 @@ export default function App() {
               <Radio className="w-3.5 h-3.5" />
               {status === 'online' ? 'ОНЛАЙН' : 'ПЕРЕПОДКЛЮЧЕНИЕ'}
             </div>
+            <button
+              onClick={() => setAdminOpen(true)}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-[#e8dcc8]/75 text-xs font-bold hover:bg-white/10 transition"
+            >
+              ⚙ <span className="hidden sm:inline">Админ</span>
+            </button>
             <button
               onClick={() => setQrOpen(true)}
               className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 text-[#c9a84c] text-xs font-bold hover:bg-[#c9a84c]/25 transition"
@@ -257,23 +361,25 @@ export default function App() {
           </div>
         )}
 
-        {error && room && (
+        {error && (!room || role === 'host') && (
           <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-red-600/90 text-white px-4 py-2 rounded-xl text-sm">
             {error}
           </div>
         )}
 
-        {(!room || room.stage === 'lobby') && (
+        {(!isHostUrl || role === 'host') && (!room || room.stage === 'lobby') && (
           <HostLobby
             room={room}
             hostToken={hostToken}
+            access={access}
             onCreate={createRoom}
             onStart={() => send({ t: 'host:start' })}
             onChangeDeck={(deckId) => send({ t: 'host:set-deck', deckId })}
+            onCopyAdmin={copyAdminLink}
           />
         )}
 
-        {room && (room.stage === 'board' || room.stage === 'question') && roundData && (
+        {role === 'host' && room && (room.stage === 'board' || room.stage === 'question') && roundData && (
           <>
             <GameBoard
               roundData={roundData}
@@ -296,7 +402,7 @@ export default function App() {
           </>
         )}
 
-        {room && room.stage === 'question' && question && (
+        {role === 'host' && room && room.stage === 'question' && question && (
           <QuestionModal
             question={{ ...question, category: categoryOf(deck!, question.id) }}
             teams={room.teams}
@@ -311,21 +417,21 @@ export default function App() {
           />
         )}
 
-        {room && room.stage === 'final-themes' && deck && (
+        {role === 'host' && room && room.stage === 'final-themes' && deck && (
           <FinalThemeSelection
             themes={deck.final.themes}
             onSelect={(index) => send({ t: 'host:final-theme', index })}
           />
         )}
 
-        {room && room.stage === 'final-bets' && (
+        {role === 'host' && room && room.stage === 'final-bets' && (
           <FinalBetting
             teams={room.teams}
             onOpenQuestion={() => send({ t: 'host:final-open' })}
           />
         )}
 
-        {room && (room.stage === 'final-question' || room.stage === 'final-answer') && finalTheme && (
+        {role === 'host' && room && (room.stage === 'final-question' || room.stage === 'final-answer') && finalTheme && (
           <FinalQuestionView
             finalQ={finalTheme}
             teams={room.teams}
@@ -336,13 +442,30 @@ export default function App() {
           />
         )}
 
-        {room && room.stage === 'results' && (
+        {role === 'host' && room && room.stage === 'results' && (
           <GameOver room={room} onRestart={() => send({ t: 'host:restart' })} />
         )}
       </div>
 
+      {adminOpen && room && role === 'host' && (
+        <AdminPanel
+          room={room}
+          deck={deck}
+          access={access}
+          copied={copied}
+          onClose={() => setAdminOpen(false)}
+          onCopyAdmin={copyAdminLink}
+          onSaveAccess={(joinPassword, adminPassword) => {
+            setAccess({ joinPassword, adminPassword });
+            send({ t: 'host:set-access', joinPassword, adminPassword });
+          }}
+          onAction={send}
+          onScoreChange={(teamSlot, delta) => send({ t: 'host:score', teamId: `t${teamSlot + 1}`, delta })}
+        />
+      )}
+
       {/* QR modal during game */}
-      {qrOpen && room && (
+      {qrOpen && room && role === 'host' && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-[#1a3a2a] border-2 border-[#c9a84c]/40 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center relative animate-slide-up">
             <button
@@ -353,8 +476,13 @@ export default function App() {
               Подключение команд
             </h2>
             <p className="text-[#e8dcc8]/55 text-xs mb-5">Сканируйте камерой или введите код на телефоне</p>
-            <div className="inline-block bg-white rounded-2xl p-3 mb-4"><QRCode text={roomShareUrl(room.code)} size={200} /></div>
+            <div className="inline-block bg-white rounded-2xl p-3 mb-4"><QRCode text={roomShareUrl(room.code)} size={150} /></div>
             <div className="text-4xl font-black tracking-[0.25em] text-[#c9a84c] mb-4">{room.code}</div>
+            {access?.joinPassword && (
+              <div className="mb-4 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/60 px-3 py-2 text-sm text-[#e8dcc8]/70">
+                Пароль для команд: <b className="ml-1 tracking-widest text-[#c9a84c]">{access.joinPassword}</b>
+              </div>
+            )}
             <div className="flex items-center justify-center gap-2 text-xs text-[#e8dcc8]/60 mb-5">
               <Users className="w-4 h-4" />
               {room.teams.filter((t) => t.claimed).length} / 3 команд подключено

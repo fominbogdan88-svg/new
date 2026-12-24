@@ -1,12 +1,12 @@
-import type { RoomState } from '../types';
+import type { RoomAccess, RoomState } from '../types';
 
 export type ConnStatus = 'connecting' | 'online' | 'offline';
 
 export type Handlers = {
   onState?: (room: RoomState) => void;
-  onCreated?: (code: string, hostToken: string, room: RoomState) => void;
+  onCreated?: (code: string, hostToken: string, room: RoomState, access?: RoomAccess) => void;
   onJoined?: (teamId: string, slot: number, token: string, room: RoomState) => void;
-  onAuthed?: (role: 'host' | 'team', room: RoomState) => void;
+  onAuthed?: (role: 'host' | 'team', room: RoomState, token?: string, access?: RoomAccess, teamId?: string) => void;
   onError?: (message: string) => void;
   onStatus?: (status: ConnStatus) => void;
 };
@@ -47,17 +47,29 @@ export class ShowConnection {
         case 'state':
           this.handlers.onState?.(msg.room);
           break;
-        case 'created':
+        case 'created': {
           this.token = msg.hostToken;
-          this.handlers.onCreated?.(msg.code, msg.hostToken, msg.room);
+          const access = msg.joinPassword && msg.adminPassword
+            ? { joinPassword: msg.joinPassword, adminPassword: msg.adminPassword }
+            : undefined;
+          this.handlers.onCreated?.(msg.code, msg.hostToken, msg.room, access);
           break;
+        }
         case 'joined':
           this.token = msg.token;
           this.handlers.onJoined?.(msg.teamId, msg.slot, msg.token, msg.publicRoom);
           break;
-        case 'authed':
-          this.handlers.onAuthed?.(msg.role, msg.publicRoom);
+        case 'authed': {
+          if (msg.role === 'host' && msg.token) this.token = msg.token;
+          this.handlers.onAuthed?.(
+            msg.role,
+            msg.publicRoom,
+            msg.token || (msg.role === 'host' ? this.token : undefined),
+            msg.access,
+            msg.teamId,
+          );
           break;
+        }
         case 'error':
           this.handlers.onError?.(msg.message || 'Ошибка соединения');
           break;
@@ -103,3 +115,9 @@ export const wsUrl = (roomCode: string | null, create = false, deckId?: string) 
 
 export const roomShareUrl = (code: string) =>
   `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
+
+export const hostShareUrl = (code: string) =>
+  `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&host=1`;
+
+export const adminShareUrl = (code: string) =>
+  `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&admin=1`;

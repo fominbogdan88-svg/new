@@ -70,9 +70,8 @@ export default function TeamPhone({
           <div className="text-center mb-6">
             <div className="text-5xl mb-2">🎮</div>
             <h1 className="text-3xl font-black text-[#c9a84c]" style={{ fontFamily: "'Playfair Display', serif" }}>
-              СВОЯК · Пульт команды
+              СВОЯ ИГРА
             </h1>
-            <p className="text-[#e8dcc8]/55 text-sm mt-1">Подключайтесь с телефона — игра идёт на большом экране</p>
           </div>
 
           {error && (

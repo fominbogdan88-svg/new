@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Sparkles, Copy, Check, Play, Users, Radio, ArrowLeft } from 'lucide-react';
-import { DECK_LIST, allQuestions } from '../data';
+import { Copy, Check, Play, Users, Radio, ArrowLeft } from 'lucide-react';
+import { DECK_LIST } from '../data';
 import { roomShareUrl } from '../lib/connection';
 import QRCode from './QRCode';
 import type { Deck, RoomState } from '../types';
@@ -36,37 +36,23 @@ export default function HostLobby({ room, onCreate, onStart, onChangeDeck }: Pro
       <div className="min-h-screen flex items-center justify-center p-4 sm:p-8">
         <div className="bg-[#1a3a2a]/90 backdrop-blur-md rounded-3xl p-6 sm:p-10 max-w-4xl w-full border-2 border-[#c9a84c]/40 shadow-2xl animate-slide-up">
           <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#c9a84c]/10 border border-[#c9a84c]/25 text-[#c9a84c] text-xs font-bold uppercase tracking-widest mb-4">
-              <Sparkles className="w-3.5 h-3.5" /> Мультиплеер-шоу для 3 команд
-            </div>
-            <h1 className="text-5xl sm:text-7xl font-black text-[#c9a84c] mb-2 tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-              СВОЯК
+            <h1 className="text-4xl sm:text-6xl font-black text-[#c9a84c] tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+              СВОЯ ИГРА
             </h1>
-            <p className="text-[#e8dcc8]/70 text-base sm:text-lg">
-              Экран ведущего + 3 смартфона · подключение по QR-коду за 5 секунд
-            </p>
           </div>
 
-          <p className="text-[#e8dcc8]/50 text-xs uppercase tracking-widest mb-3 text-center">Выберите колоду вопросов</p>
           <div className="grid sm:grid-cols-3 gap-3 mb-8">
             {DECK_LIST.map((d) => (
               <button
                 key={d.id}
                 onClick={() => setSelected(d.id)}
-                className={`text-left rounded-2xl p-4 border-2 transition-all ${
+                className={`rounded-2xl p-5 border-2 transition-all flex items-center justify-center text-center min-h-[92px] ${
                   selected === d.id
                     ? 'bg-[#c9a84c]/12 border-[#c9a84c] shadow-lg shadow-[#c9a84c]/15'
                     : 'bg-[#0d2818]/60 border-[#c9a84c]/15 hover:border-[#c9a84c]/40'
                 }`}
               >
-                <span className="inline-block px-2 py-0.5 rounded-md bg-[#c9a84c]/20 text-[#c9a84c] text-[10px] font-bold tracking-wider mb-2">
-                  {d.badge}
-                </span>
-                <div className="text-[#e8dcc8] font-bold text-base leading-tight mb-1">{d.title}</div>
-                <div className="text-[#e8dcc8]/45 text-xs leading-snug mb-2">{d.subtitle}</div>
-                <div className="text-[#c9a84c]/70 text-[11px] font-semibold">
-                  {d.rounds.length} раунда · {allQuestions(d).length} вопросов
-                </div>
+                <div className="text-[#e8dcc8] font-bold text-base sm:text-lg leading-tight">{d.title}</div>
               </button>
             ))}
           </div>
@@ -75,11 +61,8 @@ export default function HostLobby({ room, onCreate, onStart, onChangeDeck }: Pro
             onClick={() => onCreate(selected)}
             className="w-full flex items-center justify-center gap-3 bg-gradient-to-r from-[#c9a84c] to-[#daa520] text-[#1a3a2a] font-black text-xl py-4 rounded-xl hover:from-[#daa520] hover:to-[#e8b400] transition-all shadow-xl shadow-[#c9a84c]/20 hover:scale-[1.01] active:scale-[0.99]"
           >
-            <Radio className="w-6 h-6" /> Создать комнату и показать QR
+            <Radio className="w-6 h-6" /> Создать комнату
           </button>
-          <p className="text-center text-[#e8dcc8]/35 text-xs mt-4">
-            Откройте этот сайт на телевизоре или ноутбуке — это будет экран ведущего
-          </p>
         </div>
       </div>
     );
@@ -185,7 +168,6 @@ export default function HostLobby({ room, onCreate, onStart, onChangeDeck }: Pro
                 }`}
               >
                 <div className="font-bold">{d.title}</div>
-                <div className="opacity-60 mt-0.5">{allQuestions(d).length} вопросов</div>
               </button>
             ))}
           </div>

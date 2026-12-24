@@ -159,7 +159,7 @@ const timer = setInterval(() => {
 }, 25000);
 
 server.listen(port, host, () => {
-  console.log(`СВОЯК ШОУ → http://${host}:${port}`);
+  console.log(`СВОЯ ИГРА → http://${host}:${port}`);
   console.log(`WebSocket  → ws://${host}:${port}/ws`);
 });
 

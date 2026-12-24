@@ -1,0 +1,363 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Zap, Send, Trophy, Wifi, WifiOff, Check, Edit3, Radio } from 'lucide-react';
+import { DECKS, findQuestion, categoryOf } from '../data';
+import { playTone } from '../lib/sound';
+import type { RoomEvent, RoomState } from '../types';
+
+const EMOJIS = ['🦊', '⚡', '🐼', '🚀', '🔥', '🐸', '👾', '🎧', '💎', '🍕', '🦈', '🐉'];
+
+interface Props {
+  roomCodeFromUrl: string | null;
+  room: RoomState | null;
+  teamId: string | null;
+  status: 'connecting' | 'online' | 'offline';
+  error: string | null;
+  onJoin: (data: { code: string; name: string; emoji: string; slot?: number }) => void;
+  onBuzz: () => void;
+  onAnswer: (text: string) => void;
+  onBet: (amount: number) => void;
+  onProfile: (name: string, emoji: string) => void;
+}
+
+export default function TeamPhone({
+  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onBet, onProfile,
+}: Props) {
+  const [code, setCode] = useState(roomCodeFromUrl || '');
+  const [name, setName] = useState('');
+  const [emoji, setEmoji] = useState(EMOJIS[Math.floor(Math.random() * EMOJIS.length)]);
+  const [slot, setSlot] = useState<number | undefined>(undefined);
+  const [answerText, setAnswerText] = useState('');
+  const [sentAnswer, setSentAnswer] = useState<string | null>(null);
+  const [betValue, setBetValue] = useState(0);
+  const [betSent, setBetSent] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState('');
+  const lastSeq = useRef(0);
+
+  const me = room?.teams.find((t) => t.id === teamId) || null;
+  const deck = room ? DECKS[room.deckId] : null;
+  const question = room && deck && room.stage === 'question' ? findQuestion(deck, room.currentId) : null;
+  const finalTheme = room && deck && room.finalThemeIndex !== null ? deck.final.themes[room.finalThemeIndex] : null;
+
+  // Sounds / vibration for fresh events
+  useEffect(() => {
+    if (!room) return;
+    const fresh = room.events.filter((e) => e.id > lastSeq.current);
+    lastSeq.current = room.seq;
+    for (const ev of fresh) {
+      if (ev.kind === 'buzz' && ev.teamId === teamId) playTone('buzz');
+      if (ev.kind === 'correct' && ev.teamId === teamId) playTone('correct');
+      if (ev.kind === 'wrong' && ev.teamId === teamId) playTone('wrong');
+    }
+  }, [room, teamId]);
+
+  useEffect(() => {
+    if (me) { setEditName(me.name); }
+  }, [me?.name]);
+
+  useEffect(() => { setAnswerText(me?.answer || ''); }, [me?.answer, room?.currentId, room?.stage]);
+  useEffect(() => { setBetValue(me?.bet || 0); }, [me?.bet, room?.stage]);
+
+  const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
+  const sorted = useMemo(() => (room ? [...room.teams].sort((a, b) => b.score - a.score) : []), [room]);
+  const recentEvents: RoomEvent[] = room ? room.events.slice(-5).reverse() : [];
+
+  if (!me || !room) {
+    const taken = room?.teams.filter((t) => t.claimed).map((t) => t.slot) || [];
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="bg-[#1a3a2a]/95 backdrop-blur-md rounded-3xl p-6 sm:p-8 max-w-md w-full border-2 border-[#c9a84c]/40 shadow-2xl animate-slide-up">
+          <div className="text-center mb-6">
+            <div className="text-5xl mb-2">🎮</div>
+            <h1 className="text-3xl font-black text-[#c9a84c]" style={{ fontFamily: "'Playfair Display', serif" }}>
+              СВОЯК · Пульт команды
+            </h1>
+            <p className="text-[#e8dcc8]/55 text-sm mt-1">Подключайтесь с телефона — игра идёт на большом экране</p>
+          </div>
+
+          {error && (
+            <div className="mb-4 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-sm px-4 py-3 text-center">
+              {error}
+            </div>
+          )}
+
+          <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Код комнаты</label>
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
+            placeholder="НАПРИМЕР K7M4P"
+            className="w-full bg-[#0d2818] border-2 border-[#c9a84c]/30 rounded-xl px-4 py-3.5 text-center text-[#c9a84c] text-2xl font-black tracking-[0.3em] uppercase focus:outline-none focus:border-[#c9a84c] mb-5"
+          />
+
+          <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Выберите аватар</label>
+          <div className="grid grid-cols-6 gap-2 mb-5">
+            {EMOJIS.map((e) => (
+              <button
+                key={e}
+                onClick={() => setEmoji(e)}
+                className={`aspect-square rounded-xl text-2xl flex items-center justify-center border-2 transition ${
+                  emoji === e ? 'bg-[#c9a84c]/20 border-[#c9a84c] scale-110' : 'bg-[#0d2818]/60 border-transparent hover:border-[#c9a84c]/30'
+                }`}
+              >{e}</button>
+            ))}
+          </div>
+
+          <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Название команды</label>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value.slice(0, 24))}
+            placeholder="Например: Аура-фармеры"
+            maxLength={24}
+            className="w-full bg-[#0d2818] border border-[#c9a84c]/30 rounded-xl px-4 py-3 text-[#e8dcc8] focus:outline-none focus:border-[#c9a84c] mb-3"
+          />
+
+          {room && taken.length > 0 && taken.length < 3 && (
+            <>
+              <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Свободное место</label>
+              <div className="flex gap-2 mb-4">
+                {[0, 1, 2].map((s) => (
+                  <button
+                    key={s}
+                    disabled={taken.includes(s)}
+                    onClick={() => setSlot(s)}
+                    className={`flex-1 py-2.5 rounded-xl border text-sm font-bold transition ${
+                      taken.includes(s)
+                        ? 'opacity-25 bg-[#0d2818] border-white/10 cursor-not-allowed text-[#e8dcc8]'
+                        : (slot ?? -1) === s
+                          ? 'bg-[#c9a84c]/20 border-[#c9a84c] text-[#c9a84c]'
+                          : 'bg-[#0d2818] border-[#c9a84c]/25 text-[#e8dcc8]/70'
+                    }`}
+                  >Место {s + 1}</button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <button
+            disabled={code.length < 4 || status !== 'online'}
+            onClick={() => onJoin({ code, name, emoji, slot })}
+            className="w-full bg-gradient-to-r from-[#c9a84c] to-[#daa520] text-[#1a3a2a] font-black text-lg py-4 rounded-xl disabled:opacity-40 hover:brightness-110 transition shadow-lg shadow-[#c9a84c]/20"
+          >
+            {status === 'online' ? '⚡ Подключиться к шоу' : 'Подключаемся...'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1;
+  const questionValue = question?.value ?? 0;
+
+  return (
+    <div className="min-h-screen p-3 sm:p-5 flex flex-col max-w-lg mx-auto">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl">{me.emoji}</span>
+          <div>
+            <div className="text-[#e8dcc8] font-bold text-base leading-tight truncate max-w-[180px]">{me.name}</div>
+            <div className="text-[#c9a84c]/60 text-[11px] tracking-widest font-bold">КОД {room.code}</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setEditing((v) => !v)}
+            className="w-9 h-9 rounded-xl bg-white/5 text-[#e8dcc8]/50 flex items-center justify-center"
+            aria-label="Изменить имя"
+          ><Edit3 className="w-4 h-4" /></button>
+          <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold ${
+            status === 'online' ? 'bg-green-500/15 text-green-400' : 'bg-red-500/15 text-red-400'
+          }`}>
+            {status === 'online' ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+            {status === 'online' ? 'НА СВЯЗИ' : 'НЕТ СЕТИ'}
+          </div>
+        </div>
+      </div>
+
+      {editing && (
+        <div className="bg-[#1a3a2a] rounded-2xl p-4 border border-[#c9a84c]/30 mb-3 flex gap-2">
+          <input
+            value={editName}
+            onChange={(e) => setEditName(e.target.value.slice(0, 24))}
+            className="flex-1 bg-[#0d2818] border border-[#c9a84c]/30 rounded-xl px-3 py-2 text-[#e8dcc8] text-sm"
+          />
+          <button
+            onClick={() => { onProfile(editName, emoji); setEditing(false); }}
+            className="px-4 rounded-xl bg-[#c9a84c] text-[#1a3a2a] font-bold text-sm"
+          >OK</button>
+        </div>
+      )}
+
+      {/* Score */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#c9a84c]/15 to-[#daa520]/5 border border-[#c9a84c]/30 p-4 mb-4 flex items-center justify-between">
+        <div>
+          <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Ваш счёт</div>
+          <div className="text-[#c9a84c] text-4xl font-black tabular-nums leading-none mt-1">{me.score}</div>
+        </div>
+        <div className="text-right">
+          <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Место</div>
+          <div className="text-[#e8dcc8] text-2xl font-black">
+            #{sorted.findIndex((t) => t.id === me.id) + 1} <span className="text-sm font-normal opacity-40">из 3</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main interactive area */}
+      {room.stage === 'question' && question && (
+        <div className="bg-[#1a3a2a]/95 rounded-3xl p-5 border-2 border-[#c9a84c]/40 shadow-2xl mb-4 animate-slide-up">
+          <div className="flex items-center justify-center gap-2 mb-3">
+            <span className="px-3 py-1 rounded-full bg-[#c9a84c]/15 text-[#c9a84c] text-xs font-bold uppercase tracking-wider">
+              {categoryOf(deck!, question.id)}
+            </span>
+            <span className="px-3 py-1 rounded-full bg-[#c9a84c] text-[#1a3a2a] text-sm font-black">
+              {questionValue}
+            </span>
+          </div>
+          <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
+            {question.question}
+          </p>
+
+          {room.answerVisible ? (
+            <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center animate-slide-up">
+              <div className="text-[#c9a84c]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>
+              <div className="text-[#c9a84c] text-xl font-bold">✨ {question.answer}</div>
+            </div>
+          ) : (
+            <>
+              <button
+                disabled={!canBuzz}
+                onClick={onBuzz}
+                className={`w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
+                  canBuzz
+                    ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
+                    : buzzRank === 0
+                      ? 'bg-green-500/20 text-green-300 border border-green-500/40'
+                      : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
+                }`}
+              >
+                <Zap className="w-6 h-6 fill-current" />
+                {buzzRank === -1 ? 'ЖМУ КНОПКУ!' : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : `Очередь №${buzzRank + 1}`}
+              </button>
+
+              <div className="flex gap-2 mt-3">
+                <input
+                  value={answerText}
+                  onChange={(e) => setAnswerText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) { onAnswer(answerText); setSentAnswer(answerText); } }}
+                  placeholder="Написать ответ ведущему..."
+                  className="flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c]"
+                />
+                <button
+                  disabled={!answerText.trim()}
+                  onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
+                  className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
+                ><Send className="w-4 h-4" /></button>
+              </div>
+              {(sentAnswer || me.answer) && <div className="text-green-400/80 text-xs mt-2 text-center">✓ Ответ отправлен ведущему</div>}
+            </>
+          )}
+        </div>
+      )}
+
+      {room.stage === 'final-bets' && (
+        <div className="bg-[#1a3a2a]/95 rounded-3xl p-5 border-2 border-[#c9a84c]/40 shadow-2xl mb-4 animate-slide-up">
+          <div className="text-center mb-3">
+            <div className="text-[#c9a84c] text-2xl font-black" style={{ fontFamily: "'Playfair Display', serif" }}>
+              🎯 ФИНАЛ · СТАВКА
+            </div>
+            <div className="text-[#e8dcc8]/60 text-xs mt-1">Тема: {finalTheme?.theme}</div>
+          </div>
+          <div className="flex flex-wrap gap-2 justify-center mb-4">
+            {[0, 0.25, 0.5, 1].map((p) => (
+              <button
+                key={p}
+                onClick={() => setBetValue(Math.round(Math.max(0, me.score) * p))}
+                className="px-4 py-2 rounded-xl bg-[#0d2818] border border-[#c9a84c]/25 text-[#c9a84c] text-sm font-bold"
+              >{p === 0 ? '0' : p === 1 ? 'ВСЁ' : `${p * 100}%`}</button>
+            ))}
+          </div>
+          <input
+            type="number"
+            min={0}
+            max={Math.max(0, me.score)}
+            value={betValue}
+            onChange={(e) => setBetValue(Math.min(Math.max(0, Number(e.target.value) || 0), Math.max(0, me.score)))}
+            className="w-full bg-[#0d2818] border-2 border-[#c9a84c]/40 rounded-xl px-4 py-3 text-center text-[#c9a84c] text-3xl font-black mb-3 focus:outline-none focus:border-[#c9a84c]"
+          />
+          <button
+            onClick={() => { onBet(betValue); setBetSent(true); }}
+            className="w-full bg-gradient-to-r from-[#c9a84c] to-[#daa520] text-[#1a3a2a] font-black text-lg py-4 rounded-xl shadow-lg shadow-[#c9a84c]/20"
+          >
+            {betSent && me.bet === betValue ? <span className="inline-flex items-center gap-2"><Check className="w-5 h-5" /> Ставка {me.bet} принята</span> : 'ПОДТВЕРДИТЬ СТАВКУ'}
+          </button>
+          <p className="text-center text-[#e8dcc8]/40 text-xs mt-2">Не больше вашего счёта ({me.score})</p>
+        </div>
+      )}
+
+      {(room.stage === 'final-question' || room.stage === 'final-answer') && finalTheme && (
+        <div className="bg-[#1a3a2a]/95 rounded-3xl p-5 border-2 border-[#c9a84c]/40 shadow-2xl mb-4 animate-slide-up">
+          <div className="text-center text-[#c9a84c] text-xs uppercase tracking-widest mb-2">
+            Финал · {finalTheme.theme} · ставка {me.bet}
+          </div>
+          <p className="text-[#e8dcc8] text-lg leading-relaxed text-center mb-4">{finalTheme.question}</p>
+          {room.stage === 'final-question' ? (
+            <div className="flex gap-2">
+              <input
+                value={answerText}
+                onChange={(e) => setAnswerText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) onAnswer(answerText); }}
+                placeholder="Ваш ответ..."
+                className="flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm"
+              />
+              <button disabled={!answerText.trim()} onClick={() => onAnswer(answerText)} className="px-4 rounded-xl bg-[#c9a84c]/20 text-[#c9a84c] disabled:opacity-30">
+                <Send className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center">
+              <div className="text-[#c9a84c]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>
+              <div className="text-[#c9a84c] text-lg font-bold">✨ {finalTheme.answer}</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {room.stage === 'results' && (
+        <div className="bg-[#1a3a2a]/95 rounded-3xl p-5 border-2 border-[#c9a84c]/40 mb-4 text-center animate-slide-up">
+          <Trophy className="w-12 h-12 text-[#c9a84c] mx-auto mb-2" />
+          <h2 className="text-2xl font-black text-[#c9a84c] mb-3">Игра окончена!</h2>
+          {sorted.map((t, i) => (
+            <div key={t.id} className={`flex items-center gap-2 rounded-xl p-2.5 mb-1.5 ${t.id === me.id ? 'bg-[#c9a84c]/15 border border-[#c9a84c]/30' : 'bg-[#0d2818]/50'}`}>
+              <span className="text-xl">{['🥇', '🥈', '🥉'][i]}</span>
+              <span>{t.emoji}</span>
+              <span className="flex-1 text-left text-[#e8dcc8] text-sm font-semibold truncate">{t.name}</span>
+              <span className="text-[#c9a84c] font-bold">{t.score}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {(room.stage === 'lobby' || room.stage === 'board' || room.stage === 'final-themes') && (
+        <div className="rounded-3xl bg-[#1a3a2a]/70 border border-[#c9a84c]/25 p-8 text-center mb-4">
+          <Radio className="w-10 h-10 text-[#c9a84c]/60 mx-auto mb-3 animate-pulse" />
+          <p className="text-[#e8dcc8] font-semibold">Вы в команде — ждём вопрос от ведущего</p>
+          <p className="text-[#e8dcc8]/40 text-xs mt-1">Как только откроется вопрос, появится кнопка ответа</p>
+        </div>
+      )}
+
+      {/* Event feed */}
+      {recentEvents.length > 0 && (
+        <div className="mt-auto pt-3">
+          <div className="text-[#e8dcc8]/35 text-[10px] uppercase tracking-widest mb-2">Что происходит</div>
+          <div className="space-y-1.5">
+            {recentEvents.map((ev) => (
+              <div key={ev.id} className="text-xs text-[#e8dcc8]/60 bg-[#0d2818]/60 rounded-lg px-3 py-2 border border-white/5 truncate">
+                {ev.text}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

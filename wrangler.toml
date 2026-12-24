@@ -1,0 +1,17 @@
+name = "svoyak-show"
+main = "worker/index.js"
+compatibility_date = "2026-12-24"
+
+# Static React app (npm run build → dist/)
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+# Real-time multiplayer rooms (3 smartphones + host)
+[[durable_objects.bindings]]
+name = "GAME_ROOM"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["GameRoom"]

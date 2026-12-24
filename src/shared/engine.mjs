@@ -1,6 +1,7 @@
 import zoomer from '../data/decks/zoomer.js';
 import classic from '../data/decks/classic.js';
 import newyear76 from '../data/decks/newyear76.js';
+import { MODIFIER_MAP } from './modifiers.mjs';
 
 export const DECKS = { zoomer, classic, newyear76 };
 export const DECK_LIST = [zoomer, classic, newyear76];
@@ -36,6 +37,7 @@ export function createRoom(code = randomToken(5), deckId = 'zoomer') {
     answered: [],
     currentId: null,
     answerVisible: false,
+    modifier: null,
     finalThemeIndex: null,
     teams: TEAM_SLOTS.map((s, i) => ({
       id: `t${i + 1}`,
@@ -66,6 +68,7 @@ function pushEvent(room, kind, text, teamId = null) {
 
 function resetQuestionFlags(room) {
   room.buzzOrder = [];
+  room.modifier = null;
   for (const t of room.teams) {
     t.buzzAt = null;
     t.answer = '';
@@ -73,6 +76,44 @@ function resetQuestionFlags(room) {
     t.finalVerdict = null;
     t.bet = 0;
   }
+}
+
+function publicModifier(modifier) {
+  if (!modifier) return null;
+  const definition = MODIFIER_MAP[modifier.id];
+  return {
+    id: modifier.id,
+    name: definition?.name || modifier.id,
+    emoji: definition?.emoji || '🎭',
+    description: definition?.description || '',
+    teamId: modifier.teamId || null,
+    teamId2: modifier.teamId2 || null,
+    amount: modifier.amount ?? null,
+    applied: Boolean(modifier.applied),
+  };
+}
+
+function activeModifier(room) {
+  return room.modifier && MODIFIER_MAP[room.modifier.id] ? room.modifier : null;
+}
+
+function restrictedTeamId(room) {
+  const modifier = activeModifier(room);
+  if (!modifier) return null;
+  return modifier.id === 'cat_in_bag' || modifier.id === 'auction' ? modifier.teamId || null : null;
+}
+
+/** Return the score produced by one verdict under the current modifier. */
+function verdictValue(room, question, team, verdict) {
+  if (!verdict) return 0;
+  const modifier = activeModifier(room);
+  const auctionValue = modifier?.id === 'auction' && modifier.teamId === team.id && Number.isFinite(modifier.amount)
+    ? Math.max(1, Math.round(modifier.amount))
+    : question.value;
+  if (verdict === 'correct') return modifier?.id === 'double' ? auctionValue * 2 : auctionValue;
+  if (modifier?.id === 'risk_free') return 0;
+  if (modifier?.id === 'immunity' && modifier.teamId === team.id) return 0;
+  return -auctionValue;
 }
 
 /** Public, safe-to-send view of the room (never leaks tokens). */
@@ -85,6 +126,7 @@ export function publicRoom(room) {
     answered: room.answered,
     currentId: room.currentId,
     answerVisible: room.answerVisible,
+    modifier: publicModifier(room.modifier),
     finalThemeIndex: room.finalThemeIndex,
     teams: room.teams.map((t) => ({
       id: t.id,
@@ -149,6 +191,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answered = [];
       room.roundIndex = 0;
       room.stage = 'lobby';
+      room.modifier = null;
       pushEvent(room, 'system', `Выбрана колода: ${DECKS[msg.deckId].title}`);
       return ok;
     }
@@ -178,6 +221,78 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       pushEvent(room, 'question', `Вопрос ${q.value}`);
       return ok;
     }
+    case 'host:modifier': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      if (room.stage !== 'question' || !room.currentId) return ok;
+      const q = questionById(DECKS[room.deckId], room.currentId);
+      if (!q) return ok;
+      if (room.buzzOrder.length > 0 || room.teams.some((t) => t.verdict)) {
+        return { room, response: { t: 'error', message: 'Модификатор нужно выбрать до нажатия кнопок и вердиктов' } };
+      }
+      if (room.modifier?.applied) {
+        return { room, response: { t: 'error', message: 'Мгновенный модификатор уже применён' } };
+      }
+      const id = String(msg.id || 'none');
+      if (id === 'none') {
+        room.modifier = null;
+        pushEvent(room, 'modifier', 'Модификатор отключён');
+        return ok;
+      }
+      const definition = MODIFIER_MAP[id];
+      if (!definition || !definition.rounds.includes(room.roundIndex)) {
+        return { room, response: { t: 'error', message: 'Этот модификатор недоступен в текущем раунде' } };
+      }
+      const teamId = msg.teamId ? String(msg.teamId) : null;
+      const teamId2 = msg.teamId2 ? String(msg.teamId2) : null;
+      const team = teamId ? room.teams.find((t) => t.id === teamId) : null;
+      const team2 = teamId2 ? room.teams.find((t) => t.id === teamId2) : null;
+      if (definition.target !== 'none' && !team) {
+        return { room, response: { t: 'error', message: 'Выберите команду для модификатора' } };
+      }
+      if (definition.target === 'teams' && (!team2 || team2.id === team.id)) {
+        return { room, response: { t: 'error', message: 'Для обмена нужны две разные команды' } };
+      }
+      let amount = null;
+      if (id === 'auction') {
+        amount = msg.amount === undefined ? q.value : Math.round(Number(msg.amount));
+        if (!Number.isFinite(amount) || amount <= 0) {
+          return { room, response: { t: 'error', message: 'Ставка аукциона должна быть положительным числом' } };
+        }
+        amount = Math.min(amount, 1000000);
+      }
+      if (id === 'ask_points') {
+        amount = Math.round(Number(msg.amount));
+        if (!Number.isFinite(amount) || amount === 0) {
+          return { room, response: { t: 'error', message: 'Введите ненулевую сумму очков' } };
+        }
+      }
+      const modifier = { id, applied: definition.instant };
+      if (team) modifier.teamId = team.id;
+      if (team2) modifier.teamId2 = team2.id;
+      if (amount !== null) modifier.amount = amount;
+      room.modifier = modifier;
+
+      if (id === 'gift') {
+        team.score += q.value;
+        pushEvent(room, 'score', `${team.name}: +${q.value} · подарок`, team.id);
+      }
+      if (id === 'ask_points') {
+        team.score += amount;
+        pushEvent(room, 'score', `${team.name}: ${amount > 0 ? '+' : '−'}${Math.abs(amount)} · по просьбе`, team.id);
+      }
+      if (id === 'plus_minus') {
+        team.score = -team.score;
+        pushEvent(room, 'score', `${team.name}: счёт изменил знак (${team.score})`, team.id);
+      }
+      if (id === 'swap_scores') {
+        const previousScore = team.score;
+        team.score = team2.score;
+        team2.score = previousScore;
+        pushEvent(room, 'score', `${team.name} ↔ ${team2.name}: обмен счётом`, team.id);
+      }
+      pushEvent(room, 'modifier', `${definition.emoji} ${definition.name}: ${definition.description}`);
+      return ok;
+    }
     case 'host:reveal': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question') return ok;
@@ -191,12 +306,20 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       const team = room.teams.find((t) => t.id === msg.teamId);
       if (!team) return ok;
       const q = questionById(DECKS[room.deckId], room.currentId);
+      if (!q) return ok;
+      const restricted = restrictedTeamId(room);
+      if (restricted && team.id !== restricted) return ok;
       const next = msg.verdict === 'correct' ? 'correct' : msg.verdict === 'wrong' ? 'wrong' : null;
-      const delta = (next === 'correct' ? q.value : next === 'wrong' ? -q.value : 0) -
-        (team.verdict === 'correct' ? q.value : team.verdict === 'wrong' ? -q.value : 0);
+      const previousValue = verdictValue(room, q, team, team.verdict);
+      const nextValue = verdictValue(room, q, team, next);
+      const delta = nextValue - previousValue;
       team.verdict = next;
       team.score += delta;
-      if (next) pushEvent(room, next, `${team.name}: ${next === 'correct' ? '+' : '−'}${q.value}`, team.id);
+      if (next && nextValue !== 0) {
+        pushEvent(room, next, `${team.name}: ${nextValue > 0 ? '+' : '−'}${Math.abs(nextValue)}`, team.id);
+      } else if (next) {
+        pushEvent(room, 'modifier', `${team.name}: модификатор не изменил счёт`, team.id);
+      }
       return ok;
     }
     case 'host:score': {
@@ -322,14 +445,23 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     case 'team:buzz': {
       const team = teamOf();
       if (!team || room.stage !== 'question' || room.answerVisible) return ok;
+      const restricted = restrictedTeamId(room);
+      if (restricted && team.id !== restricted) return ok;
+      const isFirstBuzz = room.buzzOrder.length === 0;
       if (!room.buzzOrder.includes(team.id)) room.buzzOrder.push(team.id);
       team.buzzAt = Date.now();
+      if (isFirstBuzz && activeModifier(room)?.id === 'speed_bonus') {
+        team.score += 100;
+        pushEvent(room, 'score', `${team.name}: +100 · бонус за скорость`, team.id);
+      }
       pushEvent(room, 'buzz', `${team.emoji} ${team.name} жмёт кнопку!`, team.id);
       return ok;
     }
     case 'team:answer': {
       const team = teamOf();
       if (!team || (room.stage !== 'question' && room.stage !== 'final-question')) return ok;
+      const restricted = restrictedTeamId(room);
+      if (restricted && team.id !== restricted) return ok;
       team.answer = String(msg.text || '').trim().slice(0, 180);
       return ok;
     }

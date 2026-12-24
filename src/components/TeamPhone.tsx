@@ -144,8 +144,16 @@ export default function TeamPhone({
     );
   }
 
-  const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1;
   const questionValue = question?.value ?? 0;
+  const modifierRestricted = Boolean(
+    room.modifier &&
+    (room.modifier.id === 'cat_in_bag' || room.modifier.id === 'auction') &&
+    room.modifier.teamId !== me.id
+  );
+  const modifierTeam = room.modifier?.teamId
+    ? room.teams.find((team) => team.id === room.modifier?.teamId)
+    : null;
+  const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1 && !modifierRestricted;
 
   return (
     <div className="min-h-screen p-3 sm:p-5 flex flex-col max-w-lg mx-auto">
@@ -212,6 +220,18 @@ export default function TeamPhone({
               {questionValue}
             </span>
           </div>
+          {room.modifier && (
+            <div className="mb-3 rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 p-3 text-center">
+              <div className="text-[#c9a84c] font-bold text-sm">
+                {room.modifier.emoji} {room.modifier.name}
+              </div>
+              <div className="text-[#e8dcc8]/65 text-xs mt-1 leading-relaxed">{room.modifier.description}</div>
+              {modifierTeam && (
+                <div className="text-[#c9a84c]/75 text-xs mt-1">Команда: {modifierTeam.emoji} {modifierTeam.name}</div>
+              )}
+              {modifierRestricted && <div className="text-red-300 text-xs mt-1">Сейчас отвечает другая команда</div>}
+            </div>
+          )}
           <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
             {question.question}
           </p>
@@ -241,13 +261,14 @@ export default function TeamPhone({
               <div className="flex gap-2 mt-3">
                 <input
                   value={answerText}
+                  disabled={modifierRestricted}
                   onChange={(e) => setAnswerText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) { onAnswer(answerText); setSentAnswer(answerText); } }}
-                  placeholder="Написать ответ ведущему..."
-                  className="flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c]"
+                  onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim() && !modifierRestricted) { onAnswer(answerText); setSentAnswer(answerText); } }}
+                  placeholder={modifierRestricted ? 'Отвечает другая команда' : 'Написать ответ ведущему...'}
+                  className="flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
                 />
                 <button
-                  disabled={!answerText.trim()}
+                  disabled={!answerText.trim() || modifierRestricted}
                   onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
                   className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
                 ><Send className="w-4 h-4" /></button>

@@ -2,6 +2,7 @@ import { RoundData } from '../types';
 import { Team } from '../types';
 import ScoreBoard from './ScoreBoard';
 import { ChevronRight } from 'lucide-react';
+import { modifiersForRound } from '../shared/modifiers.mjs';
 
 interface Props {
   roundData: RoundData;
@@ -11,6 +12,7 @@ interface Props {
   onScoreChange: (teamId: number, delta: number) => void;
   onNextRound: () => void;
   roundLabel: string;
+  roundIndex: number;
   nextLabel: string;
 }
 
@@ -22,6 +24,7 @@ export default function GameBoard({
   onScoreChange,
   onNextRound,
   roundLabel,
+  roundIndex,
   nextLabel,
 }: Props) {
   const allAnswered = roundData.categories.every((cat) =>
@@ -46,6 +49,9 @@ export default function GameBoard({
         </h1>
         <p className="text-[#e8dcc8]/40 text-sm">
           Вопросов отвечено: {answeredCount} / {totalCount}
+        </p>
+        <p className="text-[#c9a84c]/55 text-xs mt-1">
+          Модификаторы раунда: {modifiersForRound(roundIndex).map((modifier) => `${modifier.emoji} ${modifier.name}`).join(' · ')}
         </p>
       </div>
 

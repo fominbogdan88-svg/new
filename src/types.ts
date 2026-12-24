@@ -76,6 +76,23 @@ export interface RoomEvent {
   at: number;
 }
 
+export interface RoomModifier {
+  id: string;
+  name: string;
+  emoji: string;
+  description: string;
+  teamId: string | null;
+  teamId2: string | null;
+  amount: number | null;
+  applied: boolean;
+}
+
+export interface ModifierConfig {
+  teamId?: string;
+  teamId2?: string;
+  amount?: number;
+}
+
 export interface RoomState {
   code: string;
   deckId: string;
@@ -84,6 +101,7 @@ export interface RoomState {
   answered: string[];
   currentId: string | null;
   answerVisible: boolean;
+  modifier: RoomModifier | null;
   finalThemeIndex: number | null;
   teams: RoomTeam[];
   buzzOrder: string[];

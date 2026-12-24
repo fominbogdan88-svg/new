@@ -283,6 +283,7 @@ export default function App() {
               onScoreChange={(teamSlot, delta) => send({ t: 'host:score', teamId: `t${teamSlot + 1}`, delta })}
               onNextRound={() => send({ t: 'host:next-round' })}
               roundLabel={`${deck?.title} · Раунд ${room.roundIndex + 1}`}
+              roundIndex={room.roundIndex}
               nextLabel={nextRoundLabel}
             />
             {!roundAllAnswered && room.stage === 'board' && (
@@ -301,8 +302,11 @@ export default function App() {
             teams={room.teams}
             buzzOrder={room.buzzOrder}
             showAnswer={room.answerVisible}
+            modifier={room.modifier}
+            roundIndex={room.roundIndex}
             onReveal={() => send({ t: 'host:reveal' })}
             onVerdict={(teamId, verdict) => send({ t: 'host:verdict', teamId, verdict })}
+            onModifier={(id, config) => send({ t: 'host:modifier', id, ...config })}
             onClose={() => send({ t: 'host:close' })}
           />
         )}

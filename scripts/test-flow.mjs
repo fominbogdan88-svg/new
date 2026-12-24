@@ -48,11 +48,13 @@ const qId = 'z1c1q4';
 send(host, { t: 'host:select', qId });
 const qState = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.stage === 'question', 'question');
 assert(qState.room.currentId === qId, 'question opened on phones');
+const buzzedP = waitFor(host, (m) => m.t === 'state' && m.room.buzzOrder.length === 1, 'buzz');
+const answeredP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].answer === 'Я тебя могну', 'answer relayed');
 send(phones[2].ws, { t: 'team:buzz' });
 send(phones[2].ws, { t: 'team:answer', text: 'Я тебя могну' });
-const buzzed = await waitFor(host, (m) => m.t === 'state' && m.room.buzzOrder.length === 1, 'buzz');
+const buzzed = await buzzedP;
 assert(buzzed.room.buzzOrder[0] === phones[2].teamId, 'buzz order correct');
-const answered = await waitFor(host, (m) => m.t === 'state' && m.room.teams[2].answer === 'Я тебя могну', 'answer relayed');
+const answered = await answeredP;
 assert(answered.room.teams[2].answer === 'Я тебя могну', 'answer relayed');
 console.log('✓ phone buzz + typed answer reached host');
 

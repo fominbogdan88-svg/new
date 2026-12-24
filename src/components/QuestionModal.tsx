@@ -1,5 +1,6 @@
 import { X, Eye, EyeOff, Check, Minus, Zap } from 'lucide-react';
-import type { RoomTeam } from '../types';
+import type { ModifierConfig, RoomModifier, RoomTeam } from '../types';
+import ModifierPanel from './ModifierPanel';
 
 interface Props {
   question: {
@@ -12,15 +13,22 @@ interface Props {
   teams: RoomTeam[];
   buzzOrder: string[];
   showAnswer: boolean;
+  modifier: RoomModifier | null;
+  roundIndex: number;
   onReveal: () => void;
   onVerdict: (teamId: string, verdict: 'correct' | 'wrong' | null) => void;
+  onModifier: (id: string, config: ModifierConfig) => void;
   onClose: () => void;
 }
 
 export default function QuestionModal({
-  question, teams, buzzOrder, showAnswer, onReveal, onVerdict, onClose,
+  question, teams, buzzOrder, showAnswer, modifier, roundIndex, onReveal, onVerdict, onModifier, onClose,
 }: Props) {
   const firstBuzzer = teams.find((t) => t.id === buzzOrder[0]);
+  const restrictedTeamId = modifier && (modifier.id === 'cat_in_bag' || modifier.id === 'auction')
+    ? modifier.teamId
+    : null;
+  const modifierDisabled = buzzOrder.length > 0 || teams.some((team) => team.verdict) || Boolean(modifier?.applied);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 animate-fade-in">
@@ -49,6 +57,15 @@ export default function QuestionModal({
             {question.question}
           </p>
         </div>
+
+        <ModifierPanel
+          teams={teams}
+          roundIndex={roundIndex}
+          modifier={modifier}
+          questionValue={question.value}
+          disabled={modifierDisabled}
+          onApply={onModifier}
+        />
 
         {/* Buzzer priority */}
         {buzzOrder.length > 0 && !showAnswer && (
@@ -89,6 +106,13 @@ export default function QuestionModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {teams.map((team, idx) => {
               const status = team.verdict;
+              const isRestricted = Boolean(restrictedTeamId && team.id !== restrictedTeamId);
+              const baseValue = modifier?.id === 'auction' && modifier.teamId === team.id && modifier.amount !== null
+                ? modifier.amount
+                : question.value;
+              const correctValue = modifier?.id === 'double' ? baseValue * 2 : baseValue;
+              const wrongValue = modifier?.id === 'risk_free' ||
+                (modifier?.id === 'immunity' && modifier.teamId === team.id) ? 0 : baseValue;
               return (
                 <div
                   key={team.id}
@@ -110,23 +134,25 @@ export default function QuestionModal({
                       {status === 'wrong' && <span className="ml-1 text-red-400">✗</span>}
                     </span>
                     <button
+                      disabled={isRestricted}
                       onClick={() => onVerdict(team.id, status === 'wrong' ? null : 'wrong')}
-                      className={`flex items-center gap-1 px-2.5 py-2 rounded-lg border text-sm font-semibold transition ${
+                      title={isRestricted ? 'По модификатору отвечает другая команда' : `Списать ${wrongValue}`}
+                      className={`flex items-center gap-1 px-2.5 py-2 rounded-lg border text-sm font-semibold transition disabled:opacity-20 ${
                         status === 'wrong'
                           ? 'bg-red-600/40 border-red-500 text-white'
                           : 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
                       }`}
-                      title={`Списать ${question.value}`}
-                    ><Minus className="w-3 h-3" />{question.value}</button>
+                    ><Minus className="w-3 h-3" />{wrongValue}</button>
                     <button
+                      disabled={isRestricted}
                       onClick={() => onVerdict(team.id, status === 'correct' ? null : 'correct')}
-                      className={`flex items-center gap-1 px-2.5 py-2 rounded-lg border text-sm font-semibold transition ${
+                      title={isRestricted ? 'По модификатору отвечает другая команда' : `Начислить ${correctValue}`}
+                      className={`flex items-center gap-1 px-2.5 py-2 rounded-lg border text-sm font-semibold transition disabled:opacity-20 ${
                         status === 'correct'
                           ? 'bg-green-600/40 border-green-500 text-white'
                           : 'bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20'
                       }`}
-                      title={`Начислить ${question.value}`}
-                    ><Check className="w-3 h-3" />+{question.value}</button>
+                    ><Check className="w-3 h-3" />+{correctValue}</button>
                   </div>
                   {team.answer && (
                     <div className="mt-2 text-xs text-[#e8dcc8]/65 bg-[#0d2818]/80 rounded-lg px-2.5 py-1.5 border border-white/5">

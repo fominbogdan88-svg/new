@@ -48,18 +48,45 @@ npm start
 - [`src/shared/engine.mjs`](src/shared/engine.mjs) — общий движок правил, идентичный локальному серверу
 - [`wrangler.toml`](wrangler.toml) — конфиг деплоя (привязки `ASSETS` и `GAME_ROOM`)
 
-### Деплой в 2 команды
+### Пошагово: выкладка на ваш Cloudflare (бесплатно, ~5 минут)
+
+**Шаг 1.** Установите Node.js 20+ с https://nodejs.org (на Windows при установке отметьте «Add to PATH»).
+
+**Шаг 2.** Скачайте код к себе на компьютер — ZIP ветки `arena/b529b063-new` с GitHub, либо в терминале:
 
 ```bash
-npx wrangler login          # один раз: вход в ваш аккаунт Cloudflare из терминала
-npm run deploy              # сборка + выкладка на *.workers.dev
+git clone -b arena/b529b063-new https://github.com/fominbogdan88-svg/new.git
+cd new
 ```
 
-Wrangler напечатает ссылку вида `https://svoyak-show.<ваш-аккаунт>.workers.dev`.
-Откройте её на ТВ/ноутбуке → «Создать комнату» → **QR-код автоматически будет содержать именно этот адрес**. Раздайте QR трём командам — они подключаются со смартфонов через интернет из любой точки.
+**Шаг 3.** Установите зависимости и войдите в ваш аккаунт Cloudflare (откроется браузер, нажмите **Allow / Разрешить**):
 
-Проверить сборку без деплоя: `npm run deploy:dry`.
-При желании в панели Cloudflare привяжите к воркеру свой домен (Workers → Settings → Domains & Routes).
+```bash
+npm install
+npx wrangler login
+```
+
+**Шаг 4.** Выложите сайт:
+
+```bash
+npm run deploy
+```
+
+**Шаг 5.** Wrangler напечатает постоянную ссылку:
+
+```
+Published: https://svoyak-show.<ваш-аккаунт>.workers.dev
+```
+
+Откройте **этот** адрес на ТВ/ноутбуке → «Создать комнату» → **QR-код автоматически будет содержать именно этот адрес**. Раздайте QR трём командам — они подключаются со смартфонов через интернет из любой точки (разные Wi-Fi, мобильный интернет — не важно).
+
+> ⚠️ Не создавайте комнату на `localhost` или на временном адресе Arena-превью: QR всегда ведёт на тот адрес, который открыт у ведущего. Перед игрой откройте постоянную ссылку `*.workers.dev`.
+
+**Свой домен (по желанию):** Cloudflare Dashboard → Workers & Pages → `svoyak-show` → Settings → Domains & Routes → Add → укажите домен, привязанный к аккаунту Cloudflare.
+
+**Альтернатива без терминала:** Cloudflare Dashboard → Workers & Pages → **Create** → **Import from GitHub** → репозиторий `fominbogdan88-svg/new`, ветка `arena/b529b063-new`, build command `npm run build`, deploy command `npm run deploy` → **Deploy**.
+
+Проверить сборку без выкладки: `npm run deploy:dry`.
 
 ### Архитектура подключения
 

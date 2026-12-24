@@ -1,6 +1,6 @@
-import zoomer from './decks/zoomer.json';
-import classic from './decks/classic.json';
-import newyear76 from './decks/newyear76.json';
+import zoomer from './decks/zoomer.js';
+import classic from './decks/classic.js';
+import newyear76 from './decks/newyear76.js';
 import type { Deck } from '../types';
 
 export const DECK_LIST: Deck[] = [zoomer as Deck, classic as Deck, newyear76 as Deck];

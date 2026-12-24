@@ -1,7 +1,9 @@
 /**
  * Builds JSON question decks from the two original sources:
- *   1. src/data/questions.ts — the user's React/Vite New Year app
- *   2. data/drive-deck.txt   — exported Google Slides «76 вопросов с ответами»
+ *   1. data/classic-questions.ts — the user's React/Vite New Year app (original source)
+ *   2. data/drive-deck.txt       — exported Google Slides «76 вопросов с ответами»
+ *
+ * Outputs ES modules (.js) so Node 22, Vite and both Wrangler 3 and 4 can import them.
  *
  * Run: node scripts/build-decks.mjs
  */
@@ -14,8 +16,8 @@ const decksDir = path.join(root, 'src/data/decks');
 fs.mkdirSync(decksDir, { recursive: true });
 
 const writeDeck = (deck) => {
-  const file = path.join(decksDir, `${deck.id}.json`);
-  fs.writeFileSync(file, JSON.stringify(deck, null, 2) + '\n', 'utf8');
+  const file = path.join(decksDir, `${deck.id}.js`);
+  fs.writeFileSync(file, '// Generated from source data — do not edit by hand.\nexport default ' + JSON.stringify(deck, null, 2) + ';\n', 'utf8');
   const count = deck.rounds.reduce(
     (n, r) => n + r.categories.reduce((m, c) => m + c.questions.length, 0),
     0
@@ -24,7 +26,7 @@ const writeDeck = (deck) => {
 };
 
 // 1. Classic deck from the original app
-const classic = await import(path.join(root, 'src/data/questions.ts'));
+const classic = await import(path.join(root, 'data/classic-questions.ts'));
 const classicDeck = {
   id: 'classic',
   title: 'Новогодняя классика',

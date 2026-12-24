@@ -1,4 +1,5 @@
-{
+// Generated from source data — do not edit by hand.
+export default {
   "id": "classic",
   "title": "Новогодняя классика",
   "subtitle": "Оригинальная игра из вашего архива: 2 раунда + выбор темы финала",
@@ -406,4 +407,4 @@
       }
     ]
   }
-}
+};

@@ -50,7 +50,8 @@ npm start
 
 ### Пошагово: выкладка на ваш Cloudflare (бесплатно, ~5 минут)
 
-**Шаг 1.** Установите Node.js 20+ с https://nodejs.org (на Windows при установке отметьте «Add to PATH»).
+**Шаг 1.** Установите Node.js 22.12+ с https://nodejs.org (на Windows при установке отметьте «Add to PATH»).
+Wrangler закреплён на версии `3.114.17`, поэтому **Node.js 22.13.1 подходит без обновления** (Wrangler 4 требует ≥22.19).
 
 **Шаг 2.** Скачайте код к себе на компьютер — ZIP ветки `arena/b529b063-new` с GitHub, либо в терминале:
 
@@ -128,5 +129,5 @@ node scripts/test-do.mjs        # проверка Durable Object (создан�
 ## Источники вопросов
 
 - Колода «ТикТок · Поколение 2009» составлена по открытым данным о трендах 2025–2026: BBC, Collins, Dictionary.com, Oxford, TikTok Year in Review, Lenta.ru, «Грамота.ру», Rambler&Co, Medialogia — подробный разбор и ссылки в [data/TRENDS.md](data/TRENDS.md).
-- «Новогодняя классика» — из вашего `custom-jeopardy-style-web-app.zip` (`src/data/questions.ts` → `src/data/decks/classic.json`).
-- «Новогодний архив · 76» — из презентации на Google Диске (`data/drive-deck.txt` → `src/data/decks/newyear76.json`).
+- «Новогодняя классика» — из вашего `custom-jeopardy-style-web-app.zip` (`data/classic-questions.ts` → `src/data/decks/classic.js`).
+- «Новогодний архив · 76» — из презентации на Google Диске (`data/drive-deck.txt` → `src/data/decks/newyear76.js`).

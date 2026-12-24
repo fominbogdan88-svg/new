@@ -1,6 +1,6 @@
-import zoomer from '../data/decks/zoomer.json' with { type: 'json' };
-import classic from '../data/decks/classic.json' with { type: 'json' };
-import newyear76 from '../data/decks/newyear76.json' with { type: 'json' };
+import zoomer from '../data/decks/zoomer.js';
+import classic from '../data/decks/classic.js';
+import newyear76 from '../data/decks/newyear76.js';
 
 export const DECKS = { zoomer, classic, newyear76 };
 export const DECK_LIST = [zoomer, classic, newyear76];

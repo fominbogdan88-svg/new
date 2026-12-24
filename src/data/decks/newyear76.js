@@ -1,4 +1,5 @@
-{
+// Generated from source data — do not edit by hand.
+export default {
   "id": "newyear76",
   "title": "Новогодний архив · 76",
   "subtitle": "Полная подборка из презентации на Google Диске: 3 раунда + финал",
@@ -557,4 +558,4 @@
       }
     ]
   }
-}
+};

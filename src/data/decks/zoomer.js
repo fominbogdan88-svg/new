@@ -1,4 +1,5 @@
-{
+// Generated from source data — do not edit by hand.
+export default {
   "id": "zoomer",
   "title": "ТикТок · Поколение 2009",
   "subtitle": "Зумер-шоу: мемы, сленг и тренды 2025–2026 для 17-летних",
@@ -567,4 +568,4 @@
       }
     ]
   }
-}
+};

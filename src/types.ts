@@ -64,7 +64,7 @@ export interface RoomTeam {
   buzzAt: number | null;
   answer: string;
   bet: number;
-  verdict: 'correct' | 'wrong' | null;
+  verdict: 'correct' | 'wrong' | 'zero' | null;
   finalVerdict: 'correct' | 'wrong' | null;
 }
 

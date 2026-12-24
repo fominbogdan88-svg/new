@@ -43,6 +43,21 @@ console.log('✓ 10 modifiers distributed across three rounds');
   console.log('✓ Без риска and safe verdict toggling');
 }
 
+// Zero is an explicit verdict: it can replace any previous score result safely.
+{
+  const { room, auth } = setup(0, 'z1c1q1');
+  act(room, auth, { t: 'host:verdict', teamId: 't1', verdict: 'correct' });
+  assert.equal(room.teams[0].score, 100);
+  act(room, auth, { t: 'host:verdict', teamId: 't1', verdict: 'zero' });
+  assert.equal(room.teams[0].score, 0);
+  assert.equal(room.teams[0].verdict, 'zero');
+  act(room, auth, { t: 'host:verdict', teamId: 't1', verdict: 'wrong' });
+  assert.equal(room.teams[0].score, -100);
+  act(room, auth, { t: 'host:verdict', teamId: 't1', verdict: 'zero' });
+  assert.equal(room.teams[0].score, 0);
+  console.log('✓ explicit zero verdict recalculates scores safely');
+}
+
 // Gift and custom points are immediate, visible score changes.
 {
   const { room, auth } = setup(0, 'z1c1q2');

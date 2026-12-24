@@ -105,7 +105,7 @@ function restrictedTeamId(room) {
 
 /** Return the score produced by one verdict under the current modifier. */
 function verdictValue(room, question, team, verdict) {
-  if (!verdict) return 0;
+  if (!verdict || verdict === 'zero') return 0;
   const modifier = activeModifier(room);
   const auctionValue = modifier?.id === 'auction' && modifier.teamId === team.id && Number.isFinite(modifier.amount)
     ? Math.max(1, Math.round(modifier.amount))
@@ -309,7 +309,9 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (!q) return ok;
       const restricted = restrictedTeamId(room);
       if (restricted && team.id !== restricted) return ok;
-      const next = msg.verdict === 'correct' ? 'correct' : msg.verdict === 'wrong' ? 'wrong' : null;
+      const next = msg.verdict === 'correct' ? 'correct'
+        : msg.verdict === 'wrong' ? 'wrong'
+          : msg.verdict === 'zero' ? 'zero' : null;
       const previousValue = verdictValue(room, q, team, team.verdict);
       const nextValue = verdictValue(room, q, team, next);
       const delta = nextValue - previousValue;
@@ -317,6 +319,8 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       team.score += delta;
       if (next && nextValue !== 0) {
         pushEvent(room, next, `${team.name}: ${nextValue > 0 ? '+' : '−'}${Math.abs(nextValue)}`, team.id);
+      } else if (next === 'zero') {
+        pushEvent(room, 'score', `${team.name}: 0 · вердикт ноль`, team.id);
       } else if (next) {
         pushEvent(room, 'modifier', `${team.name}: модификатор не изменил счёт`, team.id);
       }

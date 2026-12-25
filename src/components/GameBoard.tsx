@@ -37,26 +37,39 @@ export default function GameBoard({
   );
   const totalCount = roundData.categories.reduce((acc, cat) => acc + cat.questions.length, 0);
 
+  const cell = (q: RoundData['categories'][number]['questions'][number], className: string) => {
+    const isAnswered = answeredQuestions.has(q.id);
+    return (
+      <button
+        key={q.id}
+        onClick={() => onSelectQuestion(q.id)}
+        disabled={isAnswered}
+        aria-label={isAnswered ? `Вопрос за ${q.value} уже сыгран` : `Открыть вопрос за ${q.value}`}
+        className={`cell rounded-lg text-center font-black md:rounded-xl ${className}`}
+      >
+        {isAnswered ? '❄' : q.value}
+      </button>
+    );
+  };
+
   return (
-    <div className="min-h-screen p-3 md:p-6 flex flex-col">
-      {/* Header */}
-      <div className="text-center mb-3">
-        <h1
-          className="text-3xl md:text-5xl font-black text-[#c9a84c] mb-1"
-          style={{ fontFamily: "'Playfair Display', serif" }}
-        >
-          {roundLabel} · табло
-        </h1>
-        <p className="text-[#e8dcc8]/40 text-sm">
-          Вопросов отвечено: {answeredCount} / {totalCount}
-        </p>
-        <p className="text-[#c9a84c]/55 text-xs mt-1">
-          Модификаторы раунда: {modifiersForRound(roundIndex).map((modifier) => `${modifier.emoji} ${modifier.name}`).join(' · ')}
-        </p>
+    <div className="flex flex-col px-3 pb-6 md:px-6" style={{ minHeight: 'calc(100dvh - var(--bar, 0px))' }}>
+      <div className="mb-4 mt-2 text-center">
+        <h1 className="title-gold text-2xl md:text-4xl">{roundLabel}</h1>
+        <p className="mt-1 text-sm text-[#e8dcc8]/65">Сыграно вопросов: {answeredCount} из {totalCount}</p>
+        <div className="mx-auto mt-2 h-1.5 w-56 overflow-hidden rounded-full bg-[#0d2818]/80">
+          <div className="h-full rounded-full bg-gradient-to-r from-[#c9a84c] to-[#f4dc92] transition-all duration-500" style={{ width: `${(answeredCount / totalCount) * 100}%` }} />
+        </div>
+        <div className="board-mods mt-3 flex flex-wrap justify-center gap-1.5">
+          {modifiersForRound(roundIndex).map((modifier) => (
+            <span key={modifier.id} className="rounded-full border border-[#c9a84c]/25 bg-[#0d2818]/80 px-2.5 py-1 text-[11px] text-[#e8dcc8]/75">
+              {modifier.emoji} {modifier.name}
+            </span>
+          ))}
+        </div>
       </div>
 
-      {/* Score bar */}
-      <div className="mb-3">
+      <div className="mx-auto mb-3 w-full max-w-6xl">
         <div className="mb-2 flex items-center justify-between px-1 text-xs">
           <span className="font-bold uppercase tracking-wider text-[#c9a84c]/70">Места и очки</span>
           <span className="text-[#e8dcc8]/40">{teams.filter((team) => team.claimed).length} из 3 команд подключено</span>
@@ -64,72 +77,50 @@ export default function GameBoard({
         <ScoreBoard teams={teams} onScoreChange={onScoreChange} compact />
       </div>
 
-      {/* Game Board */}
-      <div className="flex-1 flex items-start justify-center">
-        <div className="bg-[#1a3a2a]/95 backdrop-blur-md rounded-2xl p-2.5 md:p-4 border-2 border-[#c9a84c]/40 shadow-2xl w-full max-w-6xl">
+      <div className="flex flex-1 items-start justify-center">
+        <div className="ny-card w-full max-w-6xl p-3 md:p-4">
+          {/* Широкие экраны: классическое табло */}
           <div
-            className="grid gap-1.5 md:gap-2.5"
-            style={{ gridTemplateColumns: `repeat(${roundData.categories.length}, 1fr)` }}
+            className="relative hidden gap-2.5 md:grid"
+            style={{ gridTemplateColumns: `repeat(${roundData.categories.length}, minmax(0, 1fr))` }}
           >
-            {/* Category Headers */}
             {roundData.categories.map((cat) => (
-              <div
-                key={cat.name}
-                className="bg-[#0d2818]/90 border border-[#c9a84c]/30 rounded-lg md:rounded-xl p-2 md:p-3.5 text-center min-h-[50px] md:min-h-[70px] flex items-center justify-center"
-              >
-                <span
-                  className="text-[#e8dcc8] font-bold text-[11px] md:text-sm lg:text-base leading-tight block"
-                  style={{ fontFamily: "'Playfair Display', serif" }}
-                >
+              <div key={cat.name} className="board-head flex min-h-[78px] items-center justify-center rounded-xl border border-[#c9a84c]/45 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center">
+                <span className="hyphens-auto break-words text-sm font-bold leading-tight text-[#fff1d6] lg:text-base" style={{ fontFamily: 'var(--font-heading)' }}>
                   {cat.name}
                 </span>
               </div>
             ))}
-
-            {/* Question Cells */}
             {[0, 1, 2, 3, 4].map((qIndex) =>
-              roundData.categories.map((cat) => {
-                const q = cat.questions[qIndex];
-                const isAnswered = answeredQuestions.has(q.id);
-                return (
-                  <button
-                    key={q.id}
-                    onClick={() => !isAnswered && onSelectQuestion(q.id)}
-                    disabled={isAnswered}
-                    className={`
-                      rounded-lg md:rounded-xl p-2 md:p-4 text-center font-bold text-lg md:text-2xl lg:text-3xl
-                      transition-all duration-200 border min-h-[45px] md:min-h-[60px]
-                      ${
-                        isAnswered
-                          ? 'bg-[#0d2818]/20 border-[#c9a84c]/5 text-[#c9a84c]/10 cursor-default'
-                          : 'bg-gradient-to-b from-[#c9a84c]/15 to-[#c9a84c]/5 border-[#c9a84c]/35 text-[#c9a84c] hover:from-[#c9a84c]/30 hover:to-[#c9a84c]/15 hover:border-[#c9a84c]/60 hover:scale-[1.05] hover:shadow-lg hover:shadow-[#c9a84c]/15 cursor-pointer active:scale-95'
-                      }
-                    `}
-                  >
-                    {isAnswered ? '' : q.value}
-                  </button>
-                );
-              })
+              roundData.categories.map((cat) => cell(cat.questions[qIndex], 'board-cell min-h-[68px] p-3 text-2xl lg:text-3xl'))
             )}
+          </div>
+
+          {/* Телефоны: тема и её вопросы в ряд */}
+          <div className="relative space-y-3 md:hidden">
+            {roundData.categories.map((cat) => (
+              <div key={cat.name}>
+                <div className="mb-1.5 text-center text-sm font-bold text-[#e8dcc8]" style={{ fontFamily: 'var(--font-heading)' }}>{cat.name}</div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {cat.questions.map((q) => cell(q, 'min-h-[48px] text-base'))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Next Round Button */}
-      <div className="text-center mt-4">
+      <div className="mt-4 text-center">
         <button
           onClick={onNextRound}
-          className={`
-            px-8 py-3 rounded-xl font-bold text-lg flex items-center gap-2 mx-auto transition-all
-            ${
-              allAnswered
-                ? 'bg-gradient-to-r from-[#c9a84c] to-[#daa520] text-[#1a3a2a] shadow-lg shadow-[#c9a84c]/30 animate-glow hover:scale-105'
-                : 'bg-[#c9a84c]/15 border border-[#c9a84c]/25 text-[#c9a84c]/80 hover:bg-[#c9a84c]/25 hover:text-[#c9a84c]'
-            }
-          `}
+          className={`inline-flex items-center gap-2 rounded-full px-8 py-3 font-bold transition-all ${
+            allAnswered
+              ? 'btn-gold animate-glow'
+              : 'border border-[#c9a84c]/40 bg-[#0d2818]/90 text-[#c9a84c] hover:border-[#c9a84c] hover:text-[#f1d67f]'
+          }`}
         >
-          {nextLabel}
-          <ChevronRight className="w-5 h-5" />
+          {nextLabel.replace(' →', '')}
+          <ChevronRight className="h-5 w-5" />
         </button>
       </div>
     </div>

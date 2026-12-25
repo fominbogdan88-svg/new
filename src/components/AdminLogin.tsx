@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ConnStatus } from '../lib/connection';
+import Scenery from './Scenery';
 
 interface Props {
   roomCode: string;
@@ -13,11 +14,13 @@ export default function AdminLogin({ roomCode, status, error, onLogin }: Props) 
   const normalized = password.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-[#0d2818]">
-      <div className="w-full max-w-md rounded-3xl border-2 border-[#c9a84c]/40 bg-[#1a3a2a]/95 p-6 sm:p-8 shadow-2xl">
+    <div className="relative min-h-screen">
+      <Scenery />
+      <div className="screen relative z-10">
+      <div className="ny-card w-full max-w-md animate-slide-up p-6 sm:p-8">
         <div className="text-center mb-6">
           <div className="text-5xl mb-3">🛡️</div>
-          <h1 className="text-3xl font-black text-[#c9a84c]">СВОЯ ИГРА</h1>
+          <h1 className="title-gold text-4xl">СВОЯ ИГРА</h1>
           <p className="text-[#e8dcc8]/55 text-sm mt-2">Админ-пульт · комната {roomCode}</p>
         </div>
 
@@ -27,7 +30,7 @@ export default function AdminLogin({ roomCode, status, error, onLogin }: Props) 
           </div>
         )}
 
-        <form onSubmit={(event) => { event.preventDefault(); if (normalized.length >= 4) onLogin(normalized); }}>
+        <form className="relative" onSubmit={(event) => { event.preventDefault(); if (normalized.length >= 4) onLogin(normalized); }}>
           <label className="block text-xs uppercase tracking-widest text-[#e8dcc8]/50 mb-2">
             Пароль админа
           </label>
@@ -47,11 +50,12 @@ export default function AdminLogin({ roomCode, status, error, onLogin }: Props) 
           <button
             type="submit"
             disabled={normalized.length < 4 || status === 'connecting'}
-            className="mt-5 w-full rounded-xl bg-gradient-to-r from-[#c9a84c] to-[#daa520] py-3.5 text-lg font-black text-[#1a3a2a] disabled:opacity-40"
+            className="btn-gold mt-5 w-full rounded-xl py-3.5 text-lg font-black"
           >
             {status === 'connecting' ? 'Проверяем...' : 'Открыть админ-пульт'}
           </button>
         </form>
+      </div>
       </div>
     </div>
   );

@@ -22,6 +22,7 @@ export default function SetupScreen({ onStart }: Props) {
     const teams: Team[] = Array.from({ length: teamCount }, (_, i) => ({
       id: i,
       name: teamNames[i] || `Команда ${i + 1}`,
+      emoji: ['🦊', '⚡', '🐼'][i % 3],
       score: 0,
       color: TEAM_COLORS[i % TEAM_COLORS.length],
       finalBet: 0,
@@ -44,7 +45,7 @@ export default function SetupScreen({ onStart }: Props) {
             </div>
           </div>
           <h1 className="text-5xl md:text-6xl font-black text-[#c9a84c] mb-3 tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Своя Игра
+            СВОЯ ИГРА
           </h1>
           <div className="flex items-center justify-center gap-2 text-[#e8dcc8] text-lg">
             <span>🎄</span>

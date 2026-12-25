@@ -89,7 +89,8 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false }: Pr
           const rank = team.claimed ? rankForScore(rankedTeams, team.score) : null;
           const status = statusFor(team);
           return (
-            <div key={team.id} className="min-w-0 rounded-xl border border-[#c9a84c]/20 bg-[#0d2818]/90 px-3 py-2">
+            <div key={team.id} className={`min-w-0 rounded-2xl border bg-[#0d2818]/90 px-3 py-2 shadow-lg backdrop-blur ${rank === 1 && team.score > 0 ? 'border-[#f1d67f]/70' : 'border-[#c9a84c]/20'}`}
+              style={{ borderTop: `3px solid ${team.color}` }}>
               <div className="flex items-center gap-2">
                 <span className="flex h-6 min-w-6 items-center justify-center rounded-lg bg-[#c9a84c]/15 px-1 text-xs font-black text-[#c9a84c]">
                   {rank ? `#${rank}` : '—'}
@@ -99,6 +100,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false }: Pr
                   className={`h-2 w-2 shrink-0 rounded-full ${team.claimed && team.connected ? 'bg-green-400' : 'bg-gray-500'}`}
                   title={status}
                 />
+                <span aria-hidden="true">{team.emoji}</span>
                 <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#e8dcc8]">{team.name}</span>
               </div>
               <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
@@ -131,7 +133,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false }: Pr
             <div key={team.id} className="rounded-xl bg-[#0d2818]/70 px-3 py-2.5">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="w-8 text-center font-black text-[#c9a84c]">{rank ? `#${rank}` : '—'}</span>
-                <div className="h-4 w-4 shrink-0 rounded-full" style={{ backgroundColor: team.color }} />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-base" style={{ borderColor: team.color }}>{team.emoji}</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-bold text-[#e8dcc8]">{team.name}</div>
                   <div className={`text-xs ${team.claimed && team.connected ? 'text-green-400' : 'text-[#e8dcc8]/40'}`}>

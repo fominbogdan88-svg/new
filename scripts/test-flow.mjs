@@ -1,0 +1,165 @@
+/** End-to-end protocol smoke test: host + 3 phones on the local server. */
+import { WebSocket } from 'ws';
+import { randomToken } from '../src/shared/engine.mjs';
+
+const url = 'ws://127.0.0.1:3000/ws';
+const waitFor = (ws, pred, label, ms = 4000) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`timeout waiting for ${label}`)), ms);
+  const onMsg = (raw) => {
+    const msg = JSON.parse(String(raw));
+    if (pred(msg)) { clearTimeout(timer); ws.off('message', onMsg); resolve(msg); }
+  };
+  ws.on('message', onMsg);
+});
+const open = (suffix = '') => new Promise((resolve, reject) => {
+  const ws = new WebSocket(url + suffix);
+  ws.on('open', () => resolve(ws));
+  ws.on('error', reject);
+});
+const send = (ws, obj) => ws.send(JSON.stringify(obj));
+const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); };
+
+const code = randomToken(5);
+const host = await open(`?room=${code}&create=1&deck=zoomer`);
+const createdP = waitFor(host, (m) => m.t === 'created', 'created');
+send(host, { t: 'create', deckId: 'zoomer' });
+const created = await createdP;
+assert(created.code.length === 5, '5-char room code');
+console.log('✓ room created:', created.code, 'deck:', created.room.deckId);
+
+// The admin password is a separate credential, not a public room value.
+const admin = await open(`?room=${created.code}`);
+const adminAuthP = waitFor(admin, (m) => m.t === 'authed' && m.role === 'host', 'admin auth');
+send(admin, { t: 'auth', token: created.adminPassword });
+const adminAuth = await adminAuthP;
+assert(adminAuth.token === created.hostToken, 'admin auth returns host token');
+assert(adminAuth.access.joinPassword === created.joinPassword, 'admin auth returns private access');
+console.log('✓ separate admin password authorizes host controls');
+
+const rejectedPhone = await open(`?room=${created.code}`);
+const rejectedP = waitFor(rejectedPhone, (m) => m.t === 'error', 'wrong team password');
+send(rejectedPhone, { t: 'join', code: created.code, name: 'Чужие', emoji: '🦊', slot: 0, password: 'WRONG' });
+await rejectedP;
+rejectedPhone.close();
+console.log('✓ wrong team password is rejected');
+
+const phones = [];
+for (let i = 0; i < 3; i++) {
+  const p = await open(`?room=${created.code}`);
+  const joinedP = waitFor(p, (m) => m.t === 'joined', 'joined ' + i);
+  send(p, { t: 'join', code: created.code, name: `Команда ${i + 1}`, emoji: ['🦊','⚡','🐼'][i], slot: i, password: created.joinPassword });
+  const j = await joinedP;
+  assert(j.slot === i, 'slot matches');
+  phones.push({ ws: p, teamId: j.teamId, token: j.token });
+}
+console.log('✓ 3 phones joined');
+
+const adminScoreP = waitFor(host, (m) => m.t === 'state' && m.room.teams[0].score === 50, 'admin score change');
+send(admin, { t: 'host:score', teamId: phones[0].teamId, delta: 50 });
+await adminScoreP;
+console.log('✓ admin can change team score');
+
+const stateP = waitFor(phones[0].ws, (m) => m.t === 'state' && m.room.teams.filter((t) => t.claimed).length === 3, '3 claimed');
+await stateP;
+send(admin, { t: 'host:start' });
+const started = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'board', 'board');
+assert(started.room.stage === 'board', 'stage board');
+console.log('✓ show started');
+
+const qId = 'z1c1q4';
+send(admin, { t: 'host:select', qId });
+const qState = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.stage === 'question', 'question');
+assert(qState.room.currentId === qId, 'question opened on phones');
+const buzzedP = waitFor(host, (m) => m.t === 'state' && m.room.buzzOrder.length === 1, 'buzz');
+const answeredP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].answer === 'Я тебя могну', 'answer relayed');
+send(phones[2].ws, { t: 'team:buzz' });
+send(phones[2].ws, { t: 'team:answer', text: 'Я тебя могну' });
+const buzzed = await buzzedP;
+assert(buzzed.room.buzzOrder[0] === phones[2].teamId, 'buzz order correct');
+const answered = await answeredP;
+assert(answered.room.teams[2].answer === 'Я тебя могну', 'answer relayed');
+console.log('✓ phone buzz + typed answer reached host');
+
+send(host, { t: 'host:reveal' });
+await waitFor(host, (m) => m.t === 'state' && m.room.answerVisible, 'reveal');
+send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'correct' });
+const scored = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.teams[2].score === 400, 'score +400');
+assert(scored.room.teams[2].score === 400, '400 awarded');
+send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: null }); // toggle off
+const untoggled = await waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 0, 'toggle off');
+assert(untoggled.room.teams[2].score === 0, 'no double award');
+const zeroP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 0 && m.room.teams[2].verdict === 'zero', 'zero verdict');
+send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'zero' });
+await zeroP;
+const reAwardP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 400 && m.room.teams[2].verdict === 'correct', 're-award');
+send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'correct' });
+await reAwardP;
+send(host, { t: 'host:close' });
+const closed = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'board' && m.room.answered.includes(qId), 'close');
+assert(closed.room.answered.length === 1, 'question marked answered');
+console.log('✓ reveal, verdict, toggle-safe scoring, close');
+
+// Auth / reconnect check
+const recon = await open(`?room=${created.code}`);
+const authedP = waitFor(recon, (m) => m.t === 'authed' && m.role === 'team', 'reauth');
+send(recon, { t: 'auth', token: phones[2].token });
+const authed = await authedP;
+assert(authed.publicRoom.teams[2].score === 400, 'reconnected team sees score');
+console.log('✓ session token reconnect');
+
+// Team cannot issue host commands
+send(phones[0].ws, { t: 'host:select', qId: 'z1c1q1' });
+const denied = await waitFor(phones[0].ws, (m) => m.t === 'error', 'permission error');
+assert(/прав/.test(denied.message), 'host command denied');
+console.log('✓ host authorization enforced');
+
+// Jump to final: mark rest of round1 answered via host actions would be long;
+// drive through final stages by answering all remaining questions programmatically
+const { DECKS } = await import('../src/shared/engine.mjs');
+const deck = DECKS[created.room.deckId];
+const alreadyDone = new Set([qId]);
+for (let round = 0; round < 3; round++) {
+  if (round > 0) {
+    await waitFor(host, (m) => m.t === 'state' && m.room.roundIndex === round && m.room.stage === 'board', `round ${round}`);
+  }
+  for (const c of deck.rounds[round].categories) {
+    for (const q of c.questions) {
+      if (alreadyDone.has(q.id)) continue;
+      alreadyDone.add(q.id);
+      send(host, { t: 'host:select', qId: q.id });
+      await waitFor(host, (m) => m.t === 'state' && m.room.currentId === q.id, 'select ' + q.id);
+      send(host, { t: 'host:close' });
+      await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'board' && m.room.answered.includes(q.id), 'close ' + q.id);
+    }
+  }
+  send(host, { t: 'host:next-round' });
+  console.log(`✓ round ${round + 1} completed`);
+}
+
+const finalThemes = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-themes', 'final themes');
+assert(finalThemes.room.finalThemeIndex === null, 'choose one of 3 final themes');
+send(host, { t: 'host:final-theme', index: 1 });
+await waitFor(phones[0].ws, (m) => m.t === 'state' && m.room.stage === 'final-bets', 'final bets');
+send(phones[2].ws, { t: 'team:bet', amount: 250 });
+const betState = await waitFor(host, (m) => m.t === 'state' && m.room.teams[2].bet === 250, 'bet');
+assert(betState.room.teams[2].bet === 250, 'bet accepted');
+send(host, { t: 'host:final-open' });
+await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.stage === 'final-question', 'final question');
+send(phones[2].ws, { t: 'team:answer', text: '6 футов 7 дюймов, Doot Doot' });
+send(host, { t: 'host:final-reveal' });
+await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-answer', 'final answer');
+send(host, { t: 'host:final-verdict', teamId: phones[2].teamId, verdict: 'correct' });
+const finalScored = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.teams[2].score === 650, 'final +250');
+assert(finalScored.room.teams[2].score === 650, 'final bet applied');
+send(host, { t: 'host:finish' });
+await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'results', 'results');
+console.log('✓ final bets, verdict, results');
+
+send(host, { t: 'host:restart' });
+const restarted = await waitFor(phones[0].ws, (m) => m.t === 'state' && m.room.stage === 'board' && m.room.teams.every((t) => t.score === 0), 'restart');
+assert(restarted.room.answered.length === 0, 'restart cleared board');
+console.log('✓ restart');
+
+console.log('\nALL CHECKS PASSED 🎉');
+for (const ws of [host, admin, recon, ...phones.map((p) => p.ws)]) ws.close();
+process.exit(0);

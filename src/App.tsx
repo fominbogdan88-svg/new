@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { QrCode, X, Radio, Copy, Check, Users } from 'lucide-react';
+import { QrCode, X, Radio, Copy, Check, Users, Settings, LogOut } from 'lucide-react';
 import { DECKS, findQuestion, categoryOf } from './data';
 import { ShowConnection, adminShareUrl, hostShareUrl, roomShareUrl, wsUrl, type ConnStatus, type Handlers } from './lib/connection';
 import { playTone } from './lib/sound';
-import Snowfall from './components/Snowfall';
+import Scenery from './components/Scenery';
 import HostLobby from './components/HostLobby';
 import GameBoard from './components/GameBoard';
 import QuestionModal from './components/QuestionModal';
@@ -133,12 +133,27 @@ export default function App() {
 
   const send = useCallback((msg: object) => connRef.current?.send(msg), []);
 
+  // Ошибки ведущего во время игры скрываются сами.
+  useEffect(() => {
+    if (!error || role !== 'host') return;
+    const timer = window.setTimeout(() => setError(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [error, role]);
+
+  // Новый этап всегда открывается сверху, а не с прежней прокруткой.
+  useEffect(() => { window.scrollTo(0, 0); }, [room?.stage === 'question' ? 'board' : room?.stage, room?.roundIndex]);
+
   // Host keyboard shortcuts
   useEffect(() => {
     if (role !== 'host' || !room) return;
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // Открытое окно перехватывает клавиши: Esc закрывает его, а не вопрос.
+      if (adminOpen || qrOpen) {
+        if (e.key === 'Escape') { setAdminOpen(false); setQrOpen(false); }
+        return;
+      }
       if (room.stage === 'question') {
         if (e.code === 'Space') { e.preventDefault(); send({ t: 'host:reveal' }); }
         if (e.key === 'Escape') send({ t: 'host:close' });
@@ -150,7 +165,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [role, room, send]);
+  }, [role, room, send, adminOpen, qrOpen]);
 
   const createRoom = (deckId: string) => {
     setError(null);
@@ -169,6 +184,8 @@ export default function App() {
         window.history.replaceState(null, '', `${location.pathname}?room=${createdCode}&host=1`);
       },
     });
+    // Локальный сервер создаёт комнату по этому сообщению; Cloudflare-воркер игнорирует дубль.
+    connRef.current?.send({ t: 'create', deckId });
   };
 
   const joinTeam = (data: { code: string; name: string; emoji: string; slot?: number; password: string }) => {
@@ -269,11 +286,8 @@ export default function App() {
   // ---------- TEAM VIEW ----------
   if (role === 'team') {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0d2818] via-[#1a3a2a] to-[#0d2818] relative overflow-x-hidden">
-        <div className="fixed inset-0 pointer-events-none z-0 opacity-40">
-          <div className="absolute top-0 left-0 w-72 h-72 bg-[#c9a84c]/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2" />
-          <div className="absolute bottom-0 right-0 w-72 h-72 bg-[#e74c3c]/10 rounded-full blur-3xl translate-x-1/2 translate-y-1/2" />
-        </div>
+      <div className="relative min-h-screen overflow-x-hidden">
+        <Scenery />
         <div className="relative z-10">
           <TeamPhone
             roomCodeFromUrl={roomParam}
@@ -296,6 +310,9 @@ export default function App() {
   if (isAdminUrl) {
     if (role === 'host' && room) {
       return (
+        <div className="relative min-h-screen">
+          <Scenery />
+          <div className="relative z-10">
         <AdminPanel
           room={room}
           deck={deck}
@@ -311,6 +328,8 @@ export default function App() {
           onAction={send}
           onScoreChange={(teamSlot, delta) => send({ t: 'host:score', teamId: `t${teamSlot + 1}`, delta })}
         />
+          </div>
+        </div>
       );
     }
     return <AdminLogin roomCode={roomParam || ''} status={status} error={error} onLogin={loginAdmin} />;
@@ -321,50 +340,42 @@ export default function App() {
   }
 
   // ---------- HOST VIEW ----------
+  const hasBar = Boolean(room && role === 'host');
+  const exitToMenu = () => {
+    if (window.confirm('Выйти из комнаты? Вернуться ведущим можно будет только по паролю админа.')) resetAll();
+  };
+  const barButton = 'flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-bold transition';
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0d2818] via-[#1a3a2a] to-[#0d2818] relative overflow-x-hidden">
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute top-0 left-0 w-96 h-96 bg-[#c9a84c]/5 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2" />
-        <div className="absolute bottom-0 right-0 w-96 h-96 bg-[#c9a84c]/5 rounded-full blur-3xl translate-x-1/2 translate-y-1/2" />
-        <div className="absolute top-1/2 left-1/2 w-[800px] h-[800px] bg-[#1a5a3a]/20 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2" />
-      </div>
-      <Snowfall />
+    <div className="relative min-h-screen overflow-x-hidden" style={{ '--bar': hasBar ? '5.5rem' : '0px' } as React.CSSProperties}>
+      <Scenery />
 
       <div className="relative z-10">
         {room && role === 'host' && (
-          <div className="fixed top-3 right-3 sm:top-5 sm:right-5 z-50 flex items-center gap-2">
-            <div className={`hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold ${
-              status === 'online' ? 'bg-green-500/15 text-green-400 border border-green-500/30' : 'bg-red-500/15 text-red-400'
-            }`}>
-              <Radio className="w-3.5 h-3.5" />
-              {status === 'online' ? 'ОНЛАЙН' : 'ПЕРЕПОДКЛЮЧЕНИЕ'}
+          <header className="flex h-[5.5rem] items-end justify-between gap-2 px-3 pb-1 md:px-6">
+            <div className="title-gold hidden text-2xl md:block">🎄 СВОЯ ИГРА</div>
+            <div className="ml-auto flex items-center gap-2">
+              <div className={`${barButton} ${
+                status === 'online' ? 'border-green-500/30 bg-[#0d2818]/85 text-green-400' : 'border-red-500/40 bg-[#0d2818]/85 text-red-300'
+              }`}>
+                <Radio className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{status === 'online' ? 'ОНЛАЙН' : 'ПЕРЕПОДКЛЮЧЕНИЕ'}</span>
+              </div>
+              <button onClick={() => setAdminOpen(true)} title="Админ-пульт" aria-label="Админ-пульт"
+                className={`${barButton} border-[#c9a84c]/25 bg-[#0d2818]/85 text-[#e8dcc8]/80 hover:border-[#c9a84c]/60`}>
+                <Settings className="h-4 w-4" /> <span className="hidden sm:inline">Админ</span>
+              </button>
+              <button onClick={() => setQrOpen(true)} title="Подключить команды"
+                className={`${barButton} border-[#c9a84c]/60 bg-[#0d2818]/85 text-[#f1d67f] hover:bg-[#1a3a2a]`}>
+                <QrCode className="h-4 w-4" />
+                <span className="tracking-widest">{room.code}</span>
+              </button>
+              <button onClick={exitToMenu} title="Выйти в меню" aria-label="Выйти в меню"
+                className={`${barButton} border-white/10 bg-[#0d2818]/85 text-[#e8dcc8]/55 hover:border-red-400/50 hover:text-red-300`}>
+                <LogOut className="h-4 w-4" />
+              </button>
             </div>
-            <button
-              onClick={() => setAdminOpen(true)}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-[#e8dcc8]/75 text-xs font-bold hover:bg-white/10 transition"
-            >
-              ⚙ <span className="hidden sm:inline">Админ</span>
-            </button>
-            <button
-              onClick={() => setQrOpen(true)}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 text-[#c9a84c] text-xs font-bold hover:bg-[#c9a84c]/25 transition"
-            >
-              <QrCode className="w-4 h-4" />
-              <span className="hidden sm:inline">QR · КОД {room.code}</span>
-              <span className="sm:hidden">{room.code}</span>
-            </button>
-            <button
-              onClick={resetAll}
-              className="px-2.5 py-2 rounded-xl bg-white/5 text-[#e8dcc8]/40 text-xs hover:text-[#e8dcc8] transition"
-              title="Выйти в меню"
-            >✕</button>
-          </div>
-        )}
-
-        {error && (!room || role === 'host') && (
-          <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-red-600/90 text-white px-4 py-2 rounded-xl text-sm">
-            {error}
-          </div>
+          </header>
         )}
 
         {(!isHostUrl || role === 'host') && (!room || room.stage === 'lobby') && (
@@ -376,6 +387,7 @@ export default function App() {
             onStart={() => send({ t: 'host:start' })}
             onChangeDeck={(deckId) => send({ t: 'host:set-deck', deckId })}
             onCopyAdmin={copyAdminLink}
+            onJoinAsPlayer={() => { setError(null); setRole('team'); }}
           />
         )}
 
@@ -447,6 +459,12 @@ export default function App() {
         )}
       </div>
 
+      {error && (!room || role === 'host') && (
+        <div role="alert" className="fixed bottom-4 left-1/2 z-[90] w-max max-w-[92vw] -translate-x-1/2 rounded-xl border border-red-300/40 bg-red-800/95 px-4 py-2.5 text-center text-sm text-white shadow-2xl">
+          {error}
+        </div>
+      )}
+
       {adminOpen && room && role === 'host' && (
         <AdminPanel
           room={room}
@@ -466,32 +484,28 @@ export default function App() {
 
       {/* QR modal during game */}
       {qrOpen && room && role === 'host' && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#1a3a2a] border-2 border-[#c9a84c]/40 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center relative animate-slide-up">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm" onClick={() => setQrOpen(false)}>
+          <div className="ny-card w-full max-w-md animate-slide-up p-6 text-center sm:p-8" onClick={(e) => e.stopPropagation()}>
             <button
               onClick={() => setQrOpen(false)}
-              className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/5 text-[#e8dcc8]/60 flex items-center justify-center"
-            ><X className="w-4 h-4" /></button>
-            <h2 className="text-2xl font-black text-[#c9a84c] mb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
-              Подключение команд
-            </h2>
-            <p className="text-[#e8dcc8]/55 text-xs mb-5">Сканируйте камерой или введите код на телефоне</p>
-            <div className="inline-block bg-white rounded-2xl p-3 mb-4"><QRCode text={roomShareUrl(room.code)} size={150} /></div>
-            <div className="text-4xl font-black tracking-[0.25em] text-[#c9a84c] mb-4">{room.code}</div>
+              aria-label="Закрыть"
+              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-[#e8dcc8]/60 hover:bg-white/10"
+            ><X className="h-4 w-4" /></button>
+            <h2 className="title-gold mb-1 px-8 text-2xl">Подключение команд</h2>
+            <p className="mb-5 text-xs text-[#e8dcc8]/60">Сканируйте камерой или введите код на телефоне</p>
+            <div className="mb-4 inline-block rounded-2xl border-4 border-[#c9a84c]/70"><QRCode text={roomShareUrl(room.code)} size={150} /></div>
+            <div className="mb-4 text-4xl font-black tracking-[0.25em] text-[#f1d67f]">{room.code}</div>
             {access?.joinPassword && (
               <div className="mb-4 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/60 px-3 py-2 text-sm text-[#e8dcc8]/70">
-                Пароль для команд: <b className="ml-1 tracking-widest text-[#c9a84c]">{access.joinPassword}</b>
+                Пароль для команд: <b className="ml-1 tracking-widest text-[#f1d67f]">{access.joinPassword}</b>
               </div>
             )}
-            <div className="flex items-center justify-center gap-2 text-xs text-[#e8dcc8]/60 mb-5">
-              <Users className="w-4 h-4" />
-              {room.teams.filter((t) => t.claimed).length} / 3 команд подключено
+            <div className="mb-5 flex items-center justify-center gap-2 text-xs text-[#e8dcc8]/60">
+              <Users className="h-4 w-4" />
+              Подключено команд: {room.teams.filter((t) => t.claimed).length} из 3
             </div>
-            <button
-              onClick={copyLink}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#c9a84c]/15 border border-[#c9a84c]/35 text-[#c9a84c] font-bold text-sm"
-            >
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            <button onClick={copyLink} className="btn-gold flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold">
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? 'Ссылка скопирована!' : 'Скопировать ссылку для команд'}
             </button>
           </div>

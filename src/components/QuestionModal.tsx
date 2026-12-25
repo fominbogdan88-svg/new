@@ -30,11 +30,11 @@ export default function QuestionModal({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 animate-fade-in">
-      <div className="absolute inset-0 bg-black/85 backdrop-blur-md" />
-      <div className="relative bg-gradient-to-b from-[#1a3a2a] to-[#0d2818] border-2 border-[#c9a84c]/50 rounded-3xl p-5 sm:p-9 max-w-4xl w-full shadow-2xl shadow-[#c9a84c]/10 z-10 animate-slide-up max-h-[94vh] overflow-y-auto">
+      <div className="absolute inset-0 bg-[#04120b]/85 backdrop-blur-md" />
+      <div className="ny-card z-10 max-h-[94vh] w-full max-w-4xl animate-slide-up overflow-y-auto p-5 sm:p-9">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/5 text-[#e8dcc8]/60 flex items-center justify-center hover:bg-white/10 hover:text-[#e8dcc8] transition-all"
+          className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/5 text-[#e8dcc8]/60 flex items-center justify-center hover:bg-white/10 hover:text-[#e8dcc8] transition-all"
           aria-label="Закрыть вопрос"
         ><X className="w-5 h-5" /></button>
 
@@ -47,23 +47,15 @@ export default function QuestionModal({
             className="text-[#c9a84c] text-6xl sm:text-7xl font-black animate-pop-in"
             style={{ fontFamily: "'Playfair Display', serif" }}
           >{question.value}</div>
+          <div className="divider text-lg">❄</div>
         </div>
 
         {/* Question */}
-        <div className="bg-[#0d2818]/60 rounded-2xl p-5 sm:p-7 mb-4 border border-[#c9a84c]/15">
-          <p className="text-[#e8dcc8] text-xl sm:text-2xl text-center leading-relaxed">
+        <div className="relative mb-4 rounded-2xl border border-[#c9a84c]/30 bg-[#0d2818]/75 p-5 sm:p-8">
+          <p className="text-balance text-center text-xl leading-relaxed text-[#fff6e3] sm:text-3xl">
             {question.question}
           </p>
         </div>
-
-        <ModifierPanel
-          teams={teams}
-          roundIndex={roundIndex}
-          modifier={modifier}
-          questionValue={question.value}
-          disabled={modifierDisabled}
-          onApply={onModifier}
-        />
 
         {/* Buzzer priority */}
         {buzzOrder.length > 0 && !showAnswer && (
@@ -80,21 +72,35 @@ export default function QuestionModal({
           </div>
         )}
 
-        {/* Answer Toggle */}
-        <div className="text-center mb-5">
-          <button
-            onClick={onReveal}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#c9a84c]/15 border border-[#c9a84c]/30 text-[#c9a84c] font-semibold hover:bg-[#c9a84c]/25 transition-all hover:scale-105 active:scale-95"
-          >
-            {showAnswer ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-            {showAnswer ? 'Скрыть ответ' : 'Показать ответ (Пробел)'}
+        {/* Answer */}
+        <div className="relative mb-5 text-center">
+          <button onClick={onReveal} className="btn-gold inline-flex items-center gap-2 rounded-xl px-6 py-3 font-bold">
+            {showAnswer ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            {showAnswer ? 'Скрыть ответ' : 'Показать ответ'}
+            <kbd className="hidden rounded bg-[#173324]/15 px-1.5 text-xs sm:inline">Пробел</kbd>
           </button>
           {showAnswer && (
-            <div className="mt-4 bg-gradient-to-r from-[#c9a84c]/10 to-[#daa520]/10 border border-[#c9a84c]/30 rounded-xl p-5 animate-slide-up">
-              <p className="text-[#c9a84c] text-xl sm:text-2xl font-bold">✨ {question.answer}</p>
+            <div className="animate-slide-up mt-4 rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-r from-[#c9a84c]/20 to-[#daa520]/10 p-5">
+              <p className="text-xs uppercase tracking-widest text-[#e8dcc8]/55">Правильный ответ</p>
+              <p className="mt-1 text-2xl font-bold text-[#f1d67f] sm:text-3xl">✨ {question.answer}</p>
             </div>
           )}
         </div>
+
+        {/* Модификаторы свёрнуты, чтобы не отвлекать от вопроса */}
+        <details className="group relative mb-4" open={modifier ? true : undefined}>
+          <summary className="mb-2 list-none text-center text-sm font-bold text-[#c9a84c]/85 hover:text-[#f1d67f]">
+            🎭 Модификаторы <span className="inline-block transition group-open:rotate-180">▾</span>
+          </summary>
+        <ModifierPanel
+          teams={teams}
+          roundIndex={roundIndex}
+          modifier={modifier}
+          questionValue={question.value}
+          disabled={modifierDisabled}
+          onApply={onModifier}
+        />
+        </details>
 
         <AnswerReview
           teams={teams}
@@ -103,10 +109,10 @@ export default function QuestionModal({
           onVerdict={onVerdict}
         />
 
-        <div className="mt-5 text-center">
+        <div className="relative mt-5 text-center">
           <button
             onClick={onClose}
-            className="px-10 py-3.5 rounded-xl bg-gradient-to-r from-[#c9a84c] to-[#daa520] text-[#1a3a2a] font-bold text-lg hover:from-[#daa520] hover:to-[#e8b400] transition-all shadow-lg shadow-[#c9a84c]/20 hover:scale-105 active:scale-95"
+            className="btn-gold rounded-xl px-10 py-3.5 text-lg font-bold"
           >
             Закрыть вопрос → табло
           </button>

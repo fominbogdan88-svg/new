@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Zap, Send, Trophy, Wifi, WifiOff, Check, Edit3, Radio } from 'lucide-react';
+import { Zap, Send, Trophy, Wifi, WifiOff, Check, Edit3 } from 'lucide-react';
 import { DECKS, findQuestion, categoryOf } from '../data';
 import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
@@ -61,21 +61,22 @@ export default function TeamPhone({
 
   useEffect(() => { setAnswerText(me?.answer || ''); }, [me?.answer, room?.currentId, room?.stage]);
   useEffect(() => { setBetValue(me?.bet || 0); }, [me?.bet, room?.stage]);
+  useEffect(() => { if (room?.stage !== 'final-bets') setBetSent(false); }, [room?.stage]);
 
   const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
   const sorted = useMemo(() => (room ? sortByScore(room.teams) : []), [room]);
+  const ranked = useMemo(() => sorted.filter((team) => team.claimed), [sorted]);
   const recentEvents: RoomEvent[] = room ? room.events.slice(-5).reverse() : [];
 
   if (!me || !room) {
     const taken = room?.teams.filter((t) => t.claimed).map((t) => t.slot) || [];
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="bg-[#1a3a2a]/95 backdrop-blur-md rounded-3xl p-6 sm:p-8 max-w-md w-full border-2 border-[#c9a84c]/40 shadow-2xl animate-slide-up">
-          <div className="text-center mb-6">
-            <div className="text-5xl mb-2">🎮</div>
-            <h1 className="text-3xl font-black text-[#c9a84c]" style={{ fontFamily: "'Playfair Display', serif" }}>
-              СВОЯ ИГРА
-            </h1>
+      <div className="screen">
+        <div className="ny-card w-full max-w-md animate-slide-up p-6 sm:p-8">
+          <div className="relative text-center mb-6">
+            <div className="mb-1 animate-float text-5xl">🎁</div>
+            <h1 className="title-gold text-4xl">СВОЯ ИГРА</h1>
+            <div className="divider mt-2 whitespace-nowrap text-xs uppercase tracking-[0.2em]">Вход для команды</div>
           </div>
 
           {error && (
@@ -84,17 +85,17 @@ export default function TeamPhone({
             </div>
           )}
 
-          <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Код комнаты</label>
+          <label className="relative block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Код комнаты</label>
           <input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
             placeholder="НАПРИМЕР K7M4P"
-            className="w-full bg-[#0d2818] border-2 border-[#c9a84c]/30 rounded-xl px-4 py-3.5 text-center text-[#c9a84c] text-2xl font-black tracking-[0.3em] uppercase focus:outline-none focus:border-[#c9a84c] mb-5"
+            className="relative w-full bg-[#0d2818] border-2 border-[#c9a84c]/30 rounded-xl px-4 py-3.5 text-center text-[#c9a84c] text-2xl font-black tracking-[0.3em] uppercase focus:outline-none focus:border-[#c9a84c] mb-5"
           />
 
           {passwordRequired && (
             <>
-              <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Пароль для подключения</label>
+              <label className="relative block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Пароль для подключения</label>
               <input
                 type="password"
                 value={password}
@@ -102,14 +103,14 @@ export default function TeamPhone({
                 placeholder="Пароль от ведущего"
                 minLength={4}
                 maxLength={12}
-                className="w-full bg-[#0d2818] border-2 border-[#c9a84c]/30 rounded-xl px-4 py-3 text-center text-[#c9a84c] text-xl font-black tracking-widest uppercase focus:outline-none focus:border-[#c9a84c] mb-5"
+                className="relative w-full bg-[#0d2818] border-2 border-[#c9a84c]/30 rounded-xl px-4 py-3 text-center text-[#c9a84c] text-xl font-black tracking-widest uppercase focus:outline-none focus:border-[#c9a84c] mb-5"
               />
               <p className="-mt-3 mb-5 text-xs text-[#e8dcc8]/35">Пароль показывает ведущий на экране.</p>
             </>
           )}
 
-          <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Выберите аватар</label>
-          <div className="grid grid-cols-6 gap-2 mb-5">
+          <label className="relative block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Выберите аватар</label>
+          <div className="relative grid grid-cols-6 gap-2 mb-5">
             {EMOJIS.map((e) => (
               <button
                 key={e}
@@ -121,19 +122,19 @@ export default function TeamPhone({
             ))}
           </div>
 
-          <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Название команды</label>
+          <label className="relative block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Название команды</label>
           <input
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, 24))}
             placeholder="Например: Аура-фармеры"
             maxLength={24}
-            className="w-full bg-[#0d2818] border border-[#c9a84c]/30 rounded-xl px-4 py-3 text-[#e8dcc8] focus:outline-none focus:border-[#c9a84c] mb-3"
+            className="relative w-full bg-[#0d2818] border border-[#c9a84c]/30 rounded-xl px-4 py-3 text-[#e8dcc8] focus:outline-none focus:border-[#c9a84c] mb-3"
           />
 
           {room && taken.length > 0 && taken.length < 3 && (
             <>
-              <label className="block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Свободное место</label>
-              <div className="flex gap-2 mb-4">
+              <label className="relative block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Свободное место</label>
+              <div className="relative flex gap-2 mb-4">
                 {[0, 1, 2].map((s) => (
                   <button
                     key={s}
@@ -155,10 +156,13 @@ export default function TeamPhone({
           <button
             disabled={code.length < 4 || status !== 'online' || (passwordRequired && normalizedPassword.length < 4)}
             onClick={() => onJoin({ code, name, emoji, slot, password: normalizedPassword })}
-            className="w-full bg-gradient-to-r from-[#c9a84c] to-[#daa520] text-[#1a3a2a] font-black text-lg py-4 rounded-xl disabled:opacity-40 hover:brightness-110 transition shadow-lg shadow-[#c9a84c]/20"
+            className="btn-gold relative w-full rounded-xl py-4 text-lg font-black"
           >
             {status === 'online' ? '⚡ Подключиться к шоу' : 'Подключаемся...'}
           </button>
+          {!roomCodeFromUrl && (
+            <a href={window.location.pathname} className="relative mt-4 block text-center text-sm text-[#e8dcc8]/55 hover:text-[#f1d67f]">← На главную</a>
+          )}
         </div>
       </div>
     );
@@ -176,13 +180,13 @@ export default function TeamPhone({
   const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1 && !modifierRestricted;
 
   return (
-    <div className="min-h-screen p-3 sm:p-5 flex flex-col max-w-lg mx-auto">
+    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12 sm:px-5">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-2xl">{me.emoji}</span>
+      <div className="flex items-center justify-between gap-2 mb-3 rounded-2xl border border-[#c9a84c]/25 bg-[#0d2818]/85 p-2.5 backdrop-blur">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-xl" style={{ borderColor: me.color }}>{me.emoji}</span>
           <div>
-            <div className="text-[#e8dcc8] font-bold text-base leading-tight truncate max-w-[180px]">{me.name}</div>
+            <div className="text-[#e8dcc8] font-bold text-base leading-tight truncate max-w-[38vw] sm:max-w-[220px]">{me.name}</div>
             <div className="text-[#c9a84c]/60 text-[11px] tracking-widest font-bold">КОД {room.code}</div>
           </div>
         </div>
@@ -206,7 +210,7 @@ export default function TeamPhone({
           <input
             value={editName}
             onChange={(e) => setEditName(e.target.value.slice(0, 24))}
-            className="flex-1 bg-[#0d2818] border border-[#c9a84c]/30 rounded-xl px-3 py-2 text-[#e8dcc8] text-sm"
+            className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/30 rounded-xl px-3 py-2 text-[#e8dcc8] text-sm"
           />
           <button
             onClick={() => { onProfile(editName, emoji); setEditing(false); }}
@@ -216,7 +220,7 @@ export default function TeamPhone({
       )}
 
       {/* Score */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#c9a84c]/15 to-[#daa520]/5 border border-[#c9a84c]/30 p-4 mb-4 flex items-center justify-between">
+      <div className="rounded-2xl bg-gradient-to-r from-[#3b4a27]/95 to-[#0d2818]/95 border border-[#c9a84c]/45 p-4 shadow-xl mb-4 flex items-center justify-between">
         <div>
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Ваш счёт</div>
           <div className="text-[#c9a84c] text-4xl font-black tabular-nums leading-none mt-1">{me.score}</div>
@@ -224,14 +228,14 @@ export default function TeamPhone({
         <div className="text-right">
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Место</div>
           <div className="text-[#e8dcc8] text-2xl font-black">
-            #{rankForScore(sorted.filter((team) => team.claimed), me.score)} <span className="text-sm font-normal opacity-40">из 3</span>
+            #{rankForScore(sorted.filter((team) => team.claimed), me.score)} <span className="text-sm font-normal opacity-40">из {room.teams.filter((team) => team.claimed).length}</span>
           </div>
         </div>
       </div>
 
       {/* Main interactive area */}
       {room.stage === 'question' && question && (
-        <div className="bg-[#1a3a2a]/95 rounded-3xl p-5 border-2 border-[#c9a84c]/40 shadow-2xl mb-4 animate-slide-up">
+        <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="flex items-center justify-center gap-2 mb-3">
             <span className="px-3 py-1 rounded-full bg-[#c9a84c]/15 text-[#c9a84c] text-xs font-bold uppercase tracking-wider">
               {categoryOf(deck!, question.id)}
@@ -266,7 +270,7 @@ export default function TeamPhone({
               <button
                 disabled={!canBuzz}
                 onClick={onBuzz}
-                className={`w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
+                className={`relative w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
                   canBuzz
                     ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
                     : buzzRank === 0
@@ -278,14 +282,14 @@ export default function TeamPhone({
                 {buzzRank === -1 ? 'ЖМУ КНОПКУ!' : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : `Очередь №${buzzRank + 1}`}
               </button>
 
-              <div className="flex gap-2 mt-3">
+              <div className="relative flex gap-2 mt-3">
                 <input
                   value={answerText}
                   disabled={modifierRestricted}
                   onChange={(e) => setAnswerText(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim() && !modifierRestricted) { onAnswer(answerText); setSentAnswer(answerText); } }}
                   placeholder={modifierRestricted ? 'Отвечает другая команда' : 'Написать ответ ведущему...'}
-                  className="flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
+                  className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
                 />
                 <button
                   disabled={!answerText.trim() || modifierRestricted}
@@ -300,14 +304,14 @@ export default function TeamPhone({
       )}
 
       {room.stage === 'final-bets' && (
-        <div className="bg-[#1a3a2a]/95 rounded-3xl p-5 border-2 border-[#c9a84c]/40 shadow-2xl mb-4 animate-slide-up">
+        <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="text-center mb-3">
             <div className="text-[#c9a84c] text-2xl font-black" style={{ fontFamily: "'Playfair Display', serif" }}>
               🎯 ФИНАЛ · СТАВКА
             </div>
             <div className="text-[#e8dcc8]/60 text-xs mt-1">Тема: {finalTheme?.theme}</div>
           </div>
-          <div className="flex flex-wrap gap-2 justify-center mb-4">
+          <div className="relative flex flex-wrap gap-2 justify-center mb-4">
             {[0, 0.25, 0.5, 1].map((p) => (
               <button
                 key={p}
@@ -322,11 +326,11 @@ export default function TeamPhone({
             max={Math.max(0, me.score)}
             value={betValue}
             onChange={(e) => setBetValue(Math.min(Math.max(0, Number(e.target.value) || 0), Math.max(0, me.score)))}
-            className="w-full bg-[#0d2818] border-2 border-[#c9a84c]/40 rounded-xl px-4 py-3 text-center text-[#c9a84c] text-3xl font-black mb-3 focus:outline-none focus:border-[#c9a84c]"
+            className="relative w-full bg-[#0d2818] border-2 border-[#c9a84c]/40 rounded-xl px-4 py-3 text-center text-[#c9a84c] text-3xl font-black mb-3 focus:outline-none focus:border-[#c9a84c]"
           />
           <button
             onClick={() => { onBet(betValue); setBetSent(true); }}
-            className="w-full bg-gradient-to-r from-[#c9a84c] to-[#daa520] text-[#1a3a2a] font-black text-lg py-4 rounded-xl shadow-lg shadow-[#c9a84c]/20"
+            className="btn-gold relative w-full rounded-xl py-4 text-lg font-black"
           >
             {betSent && me.bet === betValue ? <span className="inline-flex items-center gap-2"><Check className="w-5 h-5" /> Ставка {me.bet} принята</span> : 'ПОДТВЕРДИТЬ СТАВКУ'}
           </button>
@@ -335,19 +339,19 @@ export default function TeamPhone({
       )}
 
       {(room.stage === 'final-question' || room.stage === 'final-answer') && finalTheme && (
-        <div className="bg-[#1a3a2a]/95 rounded-3xl p-5 border-2 border-[#c9a84c]/40 shadow-2xl mb-4 animate-slide-up">
+        <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="text-center text-[#c9a84c] text-xs uppercase tracking-widest mb-2">
             Финал · {finalTheme.theme} · ставка {me.bet}
           </div>
           <p className="text-[#e8dcc8] text-lg leading-relaxed text-center mb-4">{finalTheme.question}</p>
           {room.stage === 'final-question' ? (
-            <div className="flex gap-2">
+            <div className="relative flex gap-2">
               <input
                 value={answerText}
                 onChange={(e) => setAnswerText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) onAnswer(answerText); }}
                 placeholder="Ваш ответ..."
-                className="flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm"
+                className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm"
               />
               <button disabled={!answerText.trim()} onClick={() => onAnswer(answerText)} className="px-4 rounded-xl bg-[#c9a84c]/20 text-[#c9a84c] disabled:opacity-30">
                 <Send className="w-4 h-4" />
@@ -363,12 +367,12 @@ export default function TeamPhone({
       )}
 
       {room.stage === 'results' && (
-        <div className="bg-[#1a3a2a]/95 rounded-3xl p-5 border-2 border-[#c9a84c]/40 mb-4 text-center animate-slide-up">
+        <div className="ny-card mb-4 animate-slide-up p-5 text-center">
           <Trophy className="w-12 h-12 text-[#c9a84c] mx-auto mb-2" />
           <h2 className="text-2xl font-black text-[#c9a84c] mb-3">Игра окончена!</h2>
-          {sorted.map((t, i) => (
+          {sorted.map((t) => (
             <div key={t.id} className={`flex items-center gap-2 rounded-xl p-2.5 mb-1.5 ${t.id === me.id ? 'bg-[#c9a84c]/15 border border-[#c9a84c]/30' : 'bg-[#0d2818]/50'}`}>
-              <span className="text-xl">{['🥇', '🥈', '🥉'][i]}</span>
+              <span className="text-xl">{t.claimed ? ['🥇', '🥈', '🥉'][rankForScore(ranked, t.score) - 1] : '—'}</span>
               <span>{t.emoji}</span>
               <span className="flex-1 text-left text-[#e8dcc8] text-sm font-semibold truncate">{t.name}</span>
               <span className="text-[#c9a84c] font-bold">{t.score}</span>
@@ -378,8 +382,8 @@ export default function TeamPhone({
       )}
 
       {(room.stage === 'lobby' || room.stage === 'board' || room.stage === 'final-themes') && (
-        <div className="rounded-3xl bg-[#1a3a2a]/70 border border-[#c9a84c]/25 p-8 text-center mb-4">
-          <Radio className="w-10 h-10 text-[#c9a84c]/60 mx-auto mb-3 animate-pulse" />
+        <div className="ny-card mb-4 p-8 text-center">
+          <div className="mb-3 animate-float text-5xl">🎄</div>
           <p className="text-[#e8dcc8] font-semibold">Вы в команде — ждём вопрос от ведущего</p>
           <p className="text-[#e8dcc8]/40 text-xs mt-1">Как только откроется вопрос, появится кнопка ответа</p>
         </div>

@@ -74,17 +74,17 @@ export default function AdminPanel({
   };
 
   const panelClass = standalone
-    ? 'mx-auto w-full max-w-6xl rounded-3xl border-2 border-[#c9a84c]/40 bg-[#1a3a2a] p-4 sm:p-6 shadow-2xl'
-    : 'relative max-h-[95vh] w-full max-w-6xl overflow-y-auto rounded-3xl border-2 border-[#c9a84c]/40 bg-[#1a3a2a] p-5 sm:p-7 shadow-2xl';
+    ? 'ny-card mx-auto w-full max-w-6xl p-4 sm:p-6'
+    : 'ny-card max-h-[95vh] w-full max-w-6xl overflow-y-auto p-5 sm:p-7';
 
   return (
     <div className={standalone
-      ? 'min-h-screen bg-gradient-to-br from-[#0d2818] via-[#1a3a2a] to-[#0d2818] p-3 sm:p-6'
+      ? 'min-h-screen px-3 pb-6 pt-12 sm:px-6'
       : 'fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm sm:p-4'}>
       <div className={panelClass}>
-        <div className="mb-5 flex items-start justify-between gap-3 pr-2">
+        <div className="relative mb-5 flex items-start justify-between gap-3 pr-2">
           <div>
-            <h2 className="text-2xl font-black text-[#c9a84c] sm:text-3xl">СВОЯ ИГРА · Админ-пульт</h2>
+            <h2 className="title-gold text-2xl sm:text-3xl">СВОЯ ИГРА · Админ-пульт</h2>
             <p className="mt-1 text-sm text-[#e8dcc8]/55">
               Комната {room.code} · {stageName[room.stage]} · раунд {room.roundIndex + 1}
             </p>
@@ -98,7 +98,7 @@ export default function AdminPanel({
           ><X className="h-5 w-5" /></button>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="min-w-0 rounded-2xl border border-[#c9a84c]/20 bg-[#0d2818]/35 p-4">
             <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-[#e8dcc8]/65">Управление игрой</h3>
 
@@ -117,7 +117,7 @@ export default function AdminPanel({
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:start' })}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#c9a84c] py-3 font-black text-[#1a3a2a] hover:bg-[#daa520]"
+                  className="flex w-full items-center justify-center gap-2 btn-gold rounded-xl py-3 font-black"
                 ><Play className="h-5 w-5" /> Начать игру</button>
                 <p className="text-xs leading-relaxed text-[#e8dcc8]/40">
                   После запуска выберите вопрос на табло. Команды подключаются на телефонах по коду и паролю.
@@ -189,7 +189,7 @@ export default function AdminPanel({
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:close' })}
-                  className="w-full rounded-xl bg-[#c9a84c] py-3 font-black text-[#1a3a2a] hover:bg-[#daa520]"
+                  className="w-full btn-gold rounded-xl py-3 font-black"
                 >Закрыть вопрос → табло</button>
               </div>
             )}
@@ -224,7 +224,7 @@ export default function AdminPanel({
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:final-open' })}
-                  className="w-full rounded-xl bg-[#c9a84c] py-3 font-black text-[#1a3a2a] hover:bg-[#daa520]"
+                  className="w-full btn-gold rounded-xl py-3 font-black"
                 >Открыть финальный вопрос</button>
               </div>
             )}
@@ -255,12 +255,12 @@ export default function AdminPanel({
                         <button
                           type="button"
                           onClick={() => onAction({ t: 'host:final-verdict', teamId: team.id, verdict: team.finalVerdict === 'wrong' ? null : 'wrong' })}
-                          className={`rounded-lg px-3 py-1.5 text-sm font-bold ${team.finalVerdict === 'wrong' ? 'bg-red-600 text-white' : 'bg-red-500/10 text-red-300'}`}
+                          className={`rounded-lg px-3 py-1.5 text-sm font-bold disabled:opacity-30 ${team.finalVerdict === 'wrong' ? 'bg-red-600 text-white' : 'bg-red-500/10 text-red-300'}`}
                         >Неверно</button>
                         <button
                           type="button"
                           onClick={() => onAction({ t: 'host:final-verdict', teamId: team.id, verdict: team.finalVerdict === 'correct' ? null : 'correct' })}
-                          className={`rounded-lg px-3 py-1.5 text-sm font-bold ${team.finalVerdict === 'correct' ? 'bg-green-600 text-white' : 'bg-green-500/10 text-green-300'}`}
+                          className={`rounded-lg px-3 py-1.5 text-sm font-bold disabled:opacity-30 ${team.finalVerdict === 'correct' ? 'bg-green-600 text-white' : 'bg-green-500/10 text-green-300'}`}
                         >Верно</button>
                       </div>
                     </div>
@@ -269,7 +269,7 @@ export default function AdminPanel({
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:finish' })}
-                  className="w-full rounded-xl bg-[#c9a84c] py-3 font-black text-[#1a3a2a] hover:bg-[#daa520]"
+                  className="w-full btn-gold rounded-xl py-3 font-black"
                 >Подвести итоги</button>
               </div>
             )}
@@ -280,7 +280,7 @@ export default function AdminPanel({
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:restart' })}
-                  className="w-full rounded-xl bg-[#c9a84c] py-3 font-black text-[#1a3a2a] hover:bg-[#daa520]"
+                  className="w-full btn-gold rounded-xl py-3 font-black"
                 >Начать новую игру</button>
               </div>
             )}

@@ -1,6 +1,7 @@
 export interface Team {
   id: number;
   name: string;
+  emoji: string;
   score: number;
   color: string;
   finalBet: number;
@@ -122,6 +123,7 @@ export const toUiTeams = (room: RoomState): Team[] =>
   room.teams.map((t) => ({
     id: t.slot,
     name: t.name,
+    emoji: t.emoji,
     score: t.score,
     color: t.color,
     finalBet: t.bet,

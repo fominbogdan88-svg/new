@@ -1,4 +1,7 @@
-// Generated from source data — do not edit by hand.
+// Board questions are generated from source data. The approved New Year
+// final bank is kept in a separate module so it is easy to review.
+import newYearFinal from './newyear-final.js';
+
 export default {
   "id": "zoomer",
   "title": "Своя игра",
@@ -549,23 +552,5 @@ export default {
       ]
     }
   ],
-  "final": {
-    "themes": [
-      {
-        "theme": "Слово года 2026",
-        "question": "Словарь Collins назвал словом 2026 года слово про то, как один человек затмевает другого. В русском ТикТоке оно стало песней группы ЦУ Е ФА. Назовите и слово, и песню.",
-        "answer": "Mogging («могнуть»); трек «Я тебя могну»"
-      },
-      {
-        "theme": "Арифметика мема",
-        "question": "Мем «6–7» вырос из песни Skrilla и роста баскетболиста ЛаМело Болла. Сколько футов и дюймов составлял его рост и как называлась песня?",
-        "answer": "6 футов 7 дюймов (около 201 см); «Doot Doot (6 7)»"
-      },
-      {
-        "theme": "Прайм-эра 2027",
-        "question": "Командам по 17 лет (2009 год рождения). Сколько им исполнится в 2027-м и какое слово Oxford выбрал словом 2024 года про «гниение мозга» от коротких видео?",
-        "answer": "18 лет; brain rot (брейнрот)"
-      }
-    ]
-  }
+  "final": newYearFinal
 };

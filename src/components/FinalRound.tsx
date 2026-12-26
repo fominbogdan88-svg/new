@@ -9,42 +9,70 @@ import { fixedSlotOrder, fixedTeamOrder } from '../shared/team-order.mjs';
 
 export function FinalThemeSelection({
   themes,
-  onSelect,
+  themeIndices = [],
+  teams = [],
+  turnTeamId = null,
+  onEliminate,
 }: {
   themes: string[];
-  onSelect?: (index: number) => void;
+  themeIndices?: number[];
+  teams?: RoomTeam[];
+  turnTeamId?: string | null;
+  onEliminate?: (index: number) => void;
 }) {
+  // Display order is always the fixed slot order, never score/rank order.
+  const orderedTeams = fixedSlotOrder(teams);
+  const turnTeam = orderedTeams.find((team) => team.id === turnTeamId) || null;
   return (
     <div className="screen">
-      <div className="ny-card p-5 sm:p-8 md:p-12 w-full max-w-3xl animate-slide-up">
-        <div className="text-center mb-8">
+      <div className="ny-card p-5 sm:p-8 md:p-10 w-full max-w-5xl animate-slide-up">
+        <div className="text-center mb-6">
           <Star className="w-14 h-14 text-[#c9a84c] mx-auto mb-4 animate-float" />
-          <h1 className="title-gold mb-2 text-3xl md:text-5xl">
-            ФИНАЛ
-          </h1>
-          <p className="text-[#e8dcc8]/70 text-lg">Выберите тему финального вопроса</p>
+          <h1 className="title-gold mb-2 text-3xl md:text-5xl">ФИНАЛ · ОТСЕВ ТЕМ</h1>
+          <p className="text-[#e8dcc8]/70 text-lg">
+            Команды по очереди убирают темы. Останется одна — затем будут ставки.
+          </p>
         </div>
-        <div className="grid gap-3">
-          {themes.map((t, i) => (
-            <button
-              key={t}
-              onClick={() => onSelect?.(i)}
-              className="flex items-center gap-4 bg-[#0d2818]/70 hover:bg-[#c9a84c]/15 border border-[#c9a84c]/25 hover:border-[#c9a84c] rounded-2xl p-5 text-left transition-all hover:scale-[1.01]"
-            >
-              <span className="w-10 h-10 rounded-xl bg-[#c9a84c]/15 text-[#c9a84c] flex items-center justify-center font-black text-lg flex-shrink-0">
-                {i + 1}
-              </span>
-              <span className="text-[#e8dcc8] font-bold text-lg flex-1">{t}</span>
-              {onSelect && <span className="text-[#c9a84c]/60 text-xs uppercase tracking-wider">Выбрать →</span>}
-            </button>
-          ))}
+
+        <div className="mb-5 flex flex-wrap items-center justify-center gap-3 text-sm">
+          <span className="rounded-full border border-[#c9a84c]/25 bg-[#0d2818]/60 px-4 py-2 text-[#c9a84c]">
+            Осталось тем: <b>{themes.length}</b>
+          </span>
+          <span className="rounded-full border border-[#c9a84c]/25 bg-[#0d2818]/60 px-4 py-2 text-[#e8dcc8]">
+            {turnTeam ? `Ход: ${turnTeam.emoji} ${turnTeam.name}` : 'Ожидаем команду'}
+          </span>
         </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {themes.map((theme, poolIndex) => {
+            const index = themeIndices[poolIndex] ?? poolIndex;
+            const enabled = Boolean(onEliminate);
+            return (
+              <button
+                key={`${index}-${theme}`}
+                type="button"
+                disabled={!enabled}
+                onClick={() => onEliminate?.(index)}
+                className="flex items-center gap-3 bg-[#0d2818]/70 border border-[#c9a84c]/25 rounded-2xl p-4 text-left transition-all enabled:hover:bg-[#c9a84c]/15 enabled:hover:border-[#c9a84c] disabled:cursor-default"
+              >
+                <span className="w-9 h-9 rounded-xl bg-[#c9a84c]/15 text-[#c9a84c] flex items-center justify-center font-black text-lg flex-shrink-0">
+                  {poolIndex + 1}
+                </span>
+                <span className="text-[#e8dcc8] font-bold flex-1">{theme}</span>
+                {enabled && <span className="text-[#c9a84c]/70 text-xs uppercase tracking-wider">Убрать →</span>}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-5 text-center text-xs text-[#e8dcc8]/45">
+          Убранные темы исчезают из пула. Ведущий может выполнить ход за команду, если телефон отключён.
+        </p>
       </div>
     </div>
   );
 }
 
-export function FinalBetting({ teams }: { teams: RoomTeam[] }) {
+export function FinalBetting({ teams, theme }: { teams: RoomTeam[]; theme?: string }) {
   return (
     <div className="screen">
       <div className="ny-card p-5 sm:p-8 md:p-12 w-full max-w-2xl animate-slide-up">
@@ -54,6 +82,7 @@ export function FinalBetting({ teams }: { teams: RoomTeam[] }) {
             Ставки
           </h1>
           <p className="text-[#e8dcc8]/70 text-lg">Команды ставят очки со своих телефонов</p>
+          {theme && <p className="text-[#c9a84c] text-lg mt-2">Тема: {theme}</p>}
           <p className="text-[#e8dcc8]/40 text-sm mt-2">Ставка: от 0 до текущего счёта</p>
         </div>
 

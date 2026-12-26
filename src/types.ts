@@ -73,6 +73,18 @@ export interface RoomTeam {
   finalVerdict: 'correct' | 'wrong' | null;
 }
 
+export interface RoomFinalPool {
+  /** Themes still in the elimination pool, aligned with themeIndices. */
+  themes: string[];
+  /** Stable indices into the deck's final question bank. */
+  themeIndices: number[];
+  current: RoomFinal | null;
+  remaining: number;
+  bankSize: number;
+  turnSlot: number | null;
+  turnTeamId: string | null;
+}
+
 export interface RoomEvent {
   id: number;
   kind: string;
@@ -116,7 +128,7 @@ export interface RoomState {
   audioNonce: number;
   board: BoardCategory[];
   question: RoomQuestion | null;
-  final: { themes: string[]; current: RoomFinal | null };
+  final: RoomFinalPool;
   mediaList: MediaItem[] | null;
   teams: RoomTeam[];
   buzzOrder: string[];

@@ -136,16 +136,26 @@ for (let round = 0; round < 3; round++) {
   console.log(`✓ round ${round + 1} completed`);
 }
 
-const finalThemes = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-themes', 'final themes');
-assert(finalThemes.room.finalThemeIndex === null, 'choose one of 3 final themes');
-send(host, { t: 'host:final-theme', index: 1 });
-await waitFor(phones[0].ws, (m) => m.t === 'state' && m.room.stage === 'final-bets', 'final bets');
+let finalState = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-themes', 'final themes');
+assert(finalState.room.finalThemeIndex === null, 'elimination starts without a selected theme');
+assert(finalState.room.final.themes.length === 16, '16 themes enter the elimination pool');
+for (let remaining = 16; remaining > 1; remaining -= 1) {
+  const turnSlot = finalState.room.final.turnSlot;
+  const index = finalState.room.final.themeIndices[0];
+  const nextState = waitFor(host, (m) => m.t === 'state' && (
+    m.room.stage === 'final-bets' || m.room.final.themes.length === remaining - 1
+  ), `elimination ${remaining - 1}`);
+  send(phones[turnSlot].ws, { t: 'team:final-eliminate', index });
+  finalState = await nextState;
+}
+assert(finalState.room.stage === 'final-bets', 'one remaining theme opens betting');
+assert(finalState.room.final.themes.length === 1, 'only one theme remains');
 send(phones[2].ws, { t: 'team:bet', amount: 250 });
 const betState = await waitFor(host, (m) => m.t === 'state' && m.room.teams[2].bet === 250, 'bet');
 assert(betState.room.teams[2].bet === 250, 'bet accepted');
 send(host, { t: 'host:final-open' });
 await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.stage === 'final-question', 'final question');
-send(phones[2].ws, { t: 'team:answer', text: '6 футов 7 дюймов, Doot Doot' });
+send(phones[2].ws, { t: 'team:answer', text: 'ответ на оставшуюся новогоднюю тему' });
 send(host, { t: 'host:final-reveal' });
 await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-answer', 'final answer');
 send(host, { t: 'host:final-verdict', teamId: phones[2].teamId, verdict: 'correct' });

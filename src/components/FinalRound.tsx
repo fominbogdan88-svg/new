@@ -1,15 +1,18 @@
-import { Check, X, Eye, EyeOff, Trophy, Star, Crown, Zap } from 'lucide-react';
+import { Trophy, Star, Crown, Zap } from 'lucide-react';
 import Confetti from './Confetti';
-import type { FinalTheme, RoomTeam } from '../types';
+import type { RoomFinal, RoomTeam } from '../types';
+import MediaBlock from './MediaBlock';
+import ScoreBoard from './ScoreBoard';
 import { toUiTeams } from '../types';
 import { rankForScore } from '../utils/ranking';
+import { fixedSlotOrder, fixedTeamOrder } from '../shared/team-order.mjs';
 
 export function FinalThemeSelection({
   themes,
   onSelect,
 }: {
-  themes: FinalTheme[];
-  onSelect: (index: number) => void;
+  themes: string[];
+  onSelect?: (index: number) => void;
 }) {
   return (
     <div className="screen">
@@ -24,15 +27,15 @@ export function FinalThemeSelection({
         <div className="grid gap-3">
           {themes.map((t, i) => (
             <button
-              key={t.theme}
-              onClick={() => onSelect(i)}
+              key={t}
+              onClick={() => onSelect?.(i)}
               className="flex items-center gap-4 bg-[#0d2818]/70 hover:bg-[#c9a84c]/15 border border-[#c9a84c]/25 hover:border-[#c9a84c] rounded-2xl p-5 text-left transition-all hover:scale-[1.01]"
             >
               <span className="w-10 h-10 rounded-xl bg-[#c9a84c]/15 text-[#c9a84c] flex items-center justify-center font-black text-lg flex-shrink-0">
                 {i + 1}
               </span>
-              <span className="text-[#e8dcc8] font-bold text-lg flex-1">{t.theme}</span>
-              <span className="text-[#c9a84c]/60 text-xs uppercase tracking-wider">Выбрать →</span>
+              <span className="text-[#e8dcc8] font-bold text-lg flex-1">{t}</span>
+              {onSelect && <span className="text-[#c9a84c]/60 text-xs uppercase tracking-wider">Выбрать →</span>}
             </button>
           ))}
         </div>
@@ -41,13 +44,7 @@ export function FinalThemeSelection({
   );
 }
 
-export function FinalBetting({
-  teams,
-  onOpenQuestion,
-}: {
-  teams: RoomTeam[];
-  onOpenQuestion: () => void;
-}) {
+export function FinalBetting({ teams }: { teams: RoomTeam[] }) {
   return (
     <div className="screen">
       <div className="ny-card p-5 sm:p-8 md:p-12 w-full max-w-2xl animate-slide-up">
@@ -61,7 +58,7 @@ export function FinalBetting({
         </div>
 
         <div className="space-y-3 mb-8">
-          {teams.map((team) => (
+          {fixedSlotOrder(teams).map((team) => (
             <div
               key={team.id}
               className="flex items-center gap-3 bg-[#0d2818]/60 rounded-xl p-4 border border-[#c9a84c]/15"
@@ -75,39 +72,29 @@ export function FinalBetting({
               </div>
               <div className="text-right">
                 <div className="text-[#e8dcc8]/40 text-[10px] uppercase tracking-wider">ставка</div>
-                <div className={`text-2xl font-black tabular-nums ${team.bet > 0 ? 'text-[#c9a84c]' : 'text-[#e8dcc8]/25'}`}>
-                  {team.bet}
+                {/* Сумма ставки видна только ведущему. */}
+                <div className={`text-2xl font-black tabular-nums ${team.betPlaced ? 'text-[#c9a84c]' : 'text-[#e8dcc8]/25'}`}>
+                  {team.betPlaced ? '✓' : '…'}
                 </div>
               </div>
             </div>
           ))}
         </div>
 
-        <button
-          onClick={onOpenQuestion}
-          className="btn-gold relative w-full rounded-2xl px-10 py-4 text-xl font-black"
-        >
-          🎯 Открыть финальный вопрос
-        </button>
       </div>
     </div>
   );
 }
 
+/** Общий экран: только вопрос, открытый ведущим ответ и очки. */
 export function FinalQuestionView({
   finalQ,
   teams,
-  showAnswer,
-  onReveal,
-  onVerdict,
-  onFinish,
+  audioNonce,
 }: {
-  finalQ: FinalTheme;
+  finalQ: RoomFinal;
   teams: RoomTeam[];
-  showAnswer: boolean;
-  onReveal: () => void;
-  onVerdict: (teamId: string, verdict: 'correct' | 'wrong' | null) => void;
-  onFinish: () => void;
+  audioNonce: number;
 }) {
   return (
     <div className="screen">
@@ -123,87 +110,28 @@ export function FinalQuestionView({
 
         <div className="bg-[#0d2818]/60 rounded-2xl p-6 md:p-8 mb-6 border border-[#c9a84c]/15">
           <p className="text-[#e8dcc8] text-xl md:text-2xl text-center leading-relaxed">{finalQ.question}</p>
+          <MediaBlock image={finalQ.image} audio={finalQ.audio} autoPlay replayKey={audioNonce} />
         </div>
 
-        <div className="space-y-3 mb-6">
-          <p className="text-[#e8dcc8]/40 text-sm text-center uppercase tracking-wider">{showAnswer ? 'Ответы команд — проверьте каждый' : 'Оценить ответы можно после показа правильного'}</p>
-          {teams.map((team) => {
-            const res = team.finalVerdict;
-            return (
-              <div
-                key={team.id}
-                className={`flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl p-3 border transition-all ${
-                  res === 'correct'
-                    ? 'border-green-500/40 bg-green-900/20'
-                    : res === 'wrong'
-                      ? 'border-red-500/40 bg-red-900/20'
-                      : 'border-[#c9a84c]/10 bg-[#0d2818]/60'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xl">{team.emoji}</span>
-                  <span className="text-[#e8dcc8] font-medium text-sm truncate">
-                    {team.name} <span className="text-[#c9a84c]/50 text-xs">(ставка: {team.bet})</span>
-                  </span>
-                </div>
-                <div className="flex-1 text-sm text-[#e8dcc8]/70 sm:px-3 truncate">
-                  {team.answer ? `«${team.answer}»` : <span className="opacity-35">ответ не отправлен</span>}
-                </div>
-                <div className="flex gap-1 flex-shrink-0">
-                  <button
-                    onClick={() => onVerdict(team.id, res === 'wrong' ? null : 'wrong')}
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
-                      res === 'wrong'
-                        ? 'bg-red-600 text-white scale-110 shadow-lg shadow-red-600/30'
-                        : 'bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20'
-                    }`}
-                    title="Неправильно"
-                  ><X className="w-4 h-4" /></button>
-                  <button
-                    onClick={() => onVerdict(team.id, res === 'correct' ? null : 'correct')}
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
-                      res === 'correct'
-                        ? 'bg-green-600 text-white scale-110 shadow-lg shadow-green-600/30'
-                        : 'bg-green-500/10 border border-green-500/20 text-green-400 hover:bg-green-500/20'
-                    }`}
-                    title="Правильно"
-                  ><Check className="w-4 h-4" /></button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {finalQ.answer && (
+          <div className="relative mb-6 bg-gradient-to-r from-[#c9a84c]/10 to-[#daa520]/10 border border-[#c9a84c]/30 rounded-xl p-5 text-center animate-slide-up">
+            <p className="text-[#c9a84c] text-xl md:text-2xl font-bold">✨ {finalQ.answer}</p>
+          </div>
+        )}
 
-        <div className="text-center mb-6">
-          <button
-            onClick={onReveal}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 text-[#f1d67f] font-semibold hover:bg-[#c9a84c]/25 transition-all"
-          >
-            {showAnswer ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-            {showAnswer ? 'Скрыть ответ' : 'Показать правильный ответ'}
-          </button>
-          {showAnswer && (
-            <div className="mt-4 bg-gradient-to-r from-[#c9a84c]/10 to-[#daa520]/10 border border-[#c9a84c]/30 rounded-xl p-5 animate-slide-up">
-              <p className="text-[#c9a84c] text-xl md:text-2xl font-bold">✨ {finalQ.answer}</p>
-            </div>
-          )}
+        <div className="relative">
+          <ScoreBoard teams={toUiTeams({ teams })} compact />
         </div>
-
-        <button
-          onClick={onFinish}
-          className="btn-gold relative w-full rounded-2xl px-10 py-4 text-xl font-black"
-        >
-          🏆 Подвести итоги
-        </button>
       </div>
     </div>
   );
 }
 
-export function GameOver({ room, onRestart }: { room: RoomStateLike; onRestart: () => void }) {
-  const sorted = [...toUiTeams(room as any)].sort((a, b) => b.score - a.score);
-  const ranked = sorted.filter((team) => team.claimed);
-  const winners = ranked.filter((team) => team.score === ranked[0]?.score);
+export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onRestart?: () => void }) {
+  const ordered = fixedTeamOrder(toUiTeams(room));
+  const ranked = ordered.filter((team) => team.claimed);
+  const topScore = ranked.length ? Math.max(...ranked.map((team) => team.score)) : 0;
+  const winners = ranked.filter((team) => team.score === topScore);
   const medal = (score: number) => ['🥇', '🥈', '🥉'][rankForScore(ranked, score) - 1];
   return (
     <>
@@ -228,16 +156,16 @@ export function GameOver({ room, onRestart }: { room: RoomStateLike; onRestart: 
                 <span className="mr-2 text-white">{team.emoji}</span>{team.name}
               </div>
             ))}
-            <p className="mt-2 text-6xl font-black tabular-nums text-[#f1d67f]">{ranked[0]?.score ?? 0}</p>
+            <p className="mt-2 text-6xl font-black tabular-nums text-[#f1d67f]">{topScore}</p>
             <p className="text-sm text-[#e8dcc8]/50">очков</p>
           </div>
 
           <div className="relative space-y-2 mb-8">
-            {sorted.map((team) => {
+            {ordered.map((team) => {
               return (
                 <div
                   key={team.id}
-                  className={`flex items-center gap-3 rounded-xl p-4 ${team.claimed && team.score === ranked[0]?.score ? 'bg-[#c9a84c]/10 border border-[#c9a84c]/30' : 'bg-[#0d2818]/40 border border-white/5'}`}
+                  className={`flex items-center gap-3 rounded-xl p-4 ${team.claimed && team.score === topScore ? 'bg-[#c9a84c]/10 border border-[#c9a84c]/30' : 'bg-[#0d2818]/40 border border-white/5'}`}
                 >
                   <span className="text-2xl w-10">{team.claimed ? medal(team.score) : '—'}</span>
                   <span className="text-xl">{team.emoji}</span>
@@ -248,19 +176,16 @@ export function GameOver({ room, onRestart }: { room: RoomStateLike; onRestart: 
             })}
           </div>
 
+          {onRestart && (
           <button
             onClick={onRestart}
             className="btn-gold relative rounded-2xl px-10 py-4 text-xl font-black"
           >
             🔄 Играть снова
           </button>
+          )}
         </div>
       </div>
     </>
   );
 }
-
-type RoomStateLike = {
-  teams: { id: string; slot: number; name: string; emoji: string; score: number; color: string }[];
-};
-

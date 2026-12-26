@@ -1,9 +1,9 @@
 // Generated from source data — do not edit by hand.
 export default {
   "id": "zoomer",
-  "title": "ТикТок · Поколение 2009",
-  "subtitle": "Зумер-шоу: мемы, сленг и тренды 2025–2026 для 17-летних",
-  "badge": "НОВОЕ",
+  "title": "Своя игра",
+  "subtitle": "Мемы, сленг и тренды в одной игре",
+  "badge": "СВОЯ ИГРА",
   "rounds": [
     {
       "name": "На волне",

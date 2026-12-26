@@ -3,7 +3,11 @@
  * Uses WebSocket hibernation + storage so 3 phones + a host stay synced
  * with zero servers to maintain on Cloudflare's free tier.
  */
-import { createRoom, handleAction, publicRoom } from '../src/shared/engine.mjs';
+import { createRoom, handleAction, normalizeRoom, publicRoom, randomToken } from '../src/shared/engine.mjs';
+import { MAX_MEDIA_BYTES, cleanType, mediaError, mediaParts } from '../src/shared/media.mjs';
+
+// Значение в хранилище Durable Object ограничено 2 МБ, поэтому файл режется.
+const CHUNK = 1024 * 1024;
 
 export class GameRoom {
   constructor(state) {
@@ -12,7 +16,7 @@ export class GameRoom {
   }
 
   async load() {
-    if (!this.room) this.room = await this.state.storage.get('room');
+    if (!this.room) this.room = normalizeRoom(await this.state.storage.get('room'));
     return this.room;
   }
 
@@ -30,20 +34,52 @@ export class GameRoom {
 
   broadcast() {
     if (!this.room) return;
-    const payload = JSON.stringify({ t: 'state', room: publicRoom(this.room) });
     for (const ws of this.state.getWebSockets()) {
-      try { ws.send(payload); } catch { /* dead socket */ }
+      try { ws.send(JSON.stringify({ t: 'state', room: publicRoom(this.room, ws.deserializeAttachment()) })); } catch { /* dead socket */ }
     }
+  }
+
+  async media(request, id) {
+    const room = await this.load();
+    if (request.method === 'GET' && id) {
+      const meta = await this.state.storage.get(`media:${id}`);
+      if (!meta) return new Response('Файл не найден', { status: 404 });
+      const bytes = new Uint8Array(meta.size);
+      for (let i = 0; i * CHUNK < meta.size; i += 1) {
+        bytes.set(new Uint8Array(await this.state.storage.get(`media:${id}:${i}`)), i * CHUNK);
+      }
+      const part = mediaParts(bytes, meta.type, request.headers.get('range'));
+      return new Response(part.body, { status: part.status, headers: part.headers });
+    }
+    if (request.method !== 'POST' || id) return Response.json({ error: 'Метод не поддерживается' }, { status: 405 });
+    if (!room || request.headers.get('x-host-token') !== room.hostToken) {
+      return Response.json({ error: 'Нет прав ведущего' }, { status: 403 });
+    }
+    if (Number(request.headers.get('content-length')) > MAX_MEDIA_BYTES) {
+      return Response.json({ error: 'Файл больше 8 МБ' }, { status: 413 });
+    }
+    const type = cleanType(request.headers.get('content-type'));
+    const buffer = await request.arrayBuffer();
+    const error = mediaError(type, buffer.byteLength);
+    if (error) return Response.json({ error }, { status: 400 });
+    const fileId = randomToken(16);
+    for (let i = 0; i * CHUNK < buffer.byteLength; i += 1) {
+      await this.state.storage.put(`media:${fileId}:${i}`, buffer.slice(i * CHUNK, (i + 1) * CHUNK));
+    }
+    await this.state.storage.put(`media:${fileId}`, { type, size: buffer.byteLength });
+    return Response.json({ url: `/api/media/${room.code}/${fileId}` });
   }
 
   async fetch(request) {
     const url = new URL(request.url);
+    const mediaPath = /^\/api\/media\/[A-Z0-9]{4,8}(?:\/([A-Z0-9]+))?$/.exec(url.pathname);
+    if (mediaPath) return this.media(request, mediaPath[1]);
     const code = url.searchParams.get('room');
     const isCreate = url.searchParams.get('create') === '1';
     const room = await this.load();
 
     if (isCreate && !room) {
-      this.room = createRoom(code, url.searchParams.get('deck') || 'zoomer');
+      this.room = createRoom(code);
       await this.state.storage.put('room', this.room);
     } else if (!room) {
       return new Response('Комната не найдена', { status: 404 });
@@ -57,6 +93,7 @@ export class GameRoom {
     server.serializeAttachment({
       role: isCreate ? 'host' : null,
       token: isCreate ? this.room.hostToken : null,
+      view: isCreate ? 'admin' : null,
       teamId: null,
       slot: null,
     });
@@ -68,7 +105,7 @@ export class GameRoom {
         hostToken: this.room.hostToken,
         joinPassword: this.room.joinPassword,
         adminPassword: this.room.adminPassword,
-        room: publicRoom(this.room),
+        room: publicRoom(this.room, server.deserializeAttachment()),
       }));
     } else {
       server.send(JSON.stringify({ t: 'state', room: publicRoom(this.room) }));
@@ -109,6 +146,8 @@ export class GameRoom {
       ws.serializeAttachment(result.authPatch);
       ws.send(JSON.stringify(result.response));
     }
+    // Пересчитать «на связи» уже с новой ролью этого соединения.
+    handleAction(room, { t: 'noop' }, null, this.connectedSlots());
     await this.state.storage.put('room', room);
     this.broadcast();
   }

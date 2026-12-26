@@ -1,48 +1,38 @@
-import { RoundData } from '../types';
+import type { BoardCategory } from '../types';
 import { Team } from '../types';
 import ScoreBoard from './ScoreBoard';
-import { ChevronRight } from 'lucide-react';
 import { modifiersForRound } from '../shared/modifiers.mjs';
 
 interface Props {
-  roundData: RoundData;
+  categories: BoardCategory[];
   answeredQuestions: Set<string>;
   teams: Team[];
-  onSelectQuestion: (id: string) => void;
-  onScoreChange: (teamId: number, delta: number) => void;
-  onNextRound: () => void;
+  /** Задаётся только на устройстве ведущего: без него клетки не открываются. */
+  onSelectQuestion?: (id: string) => void;
   roundLabel: string;
   roundIndex: number;
-  nextLabel: string;
 }
 
 export default function GameBoard({
-  roundData,
+  categories,
   answeredQuestions,
   teams,
   onSelectQuestion,
-  onScoreChange,
-  onNextRound,
   roundLabel,
   roundIndex,
-  nextLabel,
 }: Props) {
-  const allAnswered = roundData.categories.every((cat) =>
-    cat.questions.every((q) => answeredQuestions.has(q.id))
-  );
-
-  const answeredCount = roundData.categories.reduce(
+  const answeredCount = categories.reduce(
     (acc, cat) => acc + cat.questions.filter((q) => answeredQuestions.has(q.id)).length,
     0
   );
-  const totalCount = roundData.categories.reduce((acc, cat) => acc + cat.questions.length, 0);
+  const totalCount = categories.reduce((acc, cat) => acc + cat.questions.length, 0);
 
-  const cell = (q: RoundData['categories'][number]['questions'][number], className: string) => {
+  const cell = (q: BoardCategory['questions'][number], className: string) => {
     const isAnswered = answeredQuestions.has(q.id);
     return (
       <button
         key={q.id}
-        onClick={() => onSelectQuestion(q.id)}
+        onClick={() => onSelectQuestion?.(q.id)}
         disabled={isAnswered}
         aria-label={isAnswered ? `Вопрос за ${q.value} уже сыгран` : `Открыть вопрос за ${q.value}`}
         className={`cell rounded-lg text-center font-black md:rounded-xl ${className}`}
@@ -74,7 +64,7 @@ export default function GameBoard({
           <span className="font-bold uppercase tracking-wider text-[#c9a84c]/70">Места и очки</span>
           <span className="text-[#e8dcc8]/40">{teams.filter((team) => team.claimed).length} из 3 команд подключено</span>
         </div>
-        <ScoreBoard teams={teams} onScoreChange={onScoreChange} compact />
+        <ScoreBoard teams={teams} compact />
       </div>
 
       <div className="flex flex-1 items-start justify-center">
@@ -82,9 +72,9 @@ export default function GameBoard({
           {/* Широкие экраны: классическое табло */}
           <div
             className="relative hidden gap-2.5 md:grid"
-            style={{ gridTemplateColumns: `repeat(${roundData.categories.length}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `repeat(${categories.length}, minmax(0, 1fr))` }}
           >
-            {roundData.categories.map((cat) => (
+            {categories.map((cat) => (
               <div key={cat.name} className="board-head flex min-h-[78px] items-center justify-center rounded-xl border border-[#c9a84c]/45 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center">
                 <span className="hyphens-auto break-words text-sm font-bold leading-tight text-[#fff1d6] lg:text-base" style={{ fontFamily: 'var(--font-heading)' }}>
                   {cat.name}
@@ -92,13 +82,13 @@ export default function GameBoard({
               </div>
             ))}
             {[0, 1, 2, 3, 4].map((qIndex) =>
-              roundData.categories.map((cat) => cell(cat.questions[qIndex], 'board-cell min-h-[68px] p-3 text-2xl lg:text-3xl'))
+              categories.map((cat) => cell(cat.questions[qIndex], 'board-cell min-h-[68px] p-3 text-2xl lg:text-3xl'))
             )}
           </div>
 
           {/* Телефоны: тема и её вопросы в ряд */}
           <div className="relative space-y-3 md:hidden">
-            {roundData.categories.map((cat) => (
+            {categories.map((cat) => (
               <div key={cat.name}>
                 <div className="mb-1.5 text-center text-sm font-bold text-[#e8dcc8]" style={{ fontFamily: 'var(--font-heading)' }}>{cat.name}</div>
                 <div className="grid grid-cols-5 gap-1.5">
@@ -110,19 +100,6 @@ export default function GameBoard({
         </div>
       </div>
 
-      <div className="mt-4 text-center">
-        <button
-          onClick={onNextRound}
-          className={`inline-flex items-center gap-2 rounded-full px-8 py-3 font-bold transition-all ${
-            allAnswered
-              ? 'btn-gold animate-glow'
-              : 'border border-[#c9a84c]/40 bg-[#0d2818]/90 text-[#c9a84c] hover:border-[#c9a84c] hover:text-[#f1d67f]'
-          }`}
-        >
-          {nextLabel.replace(' →', '')}
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
     </div>
   );
 }

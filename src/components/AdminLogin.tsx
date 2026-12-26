@@ -4,13 +4,15 @@ import Scenery from './Scenery';
 
 interface Props {
   roomCode: string;
+  screen?: boolean;
   status: ConnStatus;
   error: string | null;
-  onLogin: (password: string) => void;
+  onLogin: (code: string, password: string) => void;
 }
 
-export default function AdminLogin({ roomCode, status, error, onLogin }: Props) {
+export default function AdminLogin({ roomCode, screen = false, status, error, onLogin }: Props) {
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState(roomCode);
   const normalized = password.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   return (
@@ -19,9 +21,9 @@ export default function AdminLogin({ roomCode, status, error, onLogin }: Props) 
       <div className="screen relative z-10">
       <div className="ny-card w-full max-w-md animate-slide-up p-6 sm:p-8">
         <div className="text-center mb-6">
-          <div className="text-5xl mb-3">🛡️</div>
+          <div className="text-5xl mb-3">{screen ? '📺' : '🛡️'}</div>
           <h1 className="title-gold text-4xl">СВОЯ ИГРА</h1>
-          <p className="text-[#e8dcc8]/55 text-sm mt-2">Админ-пульт · комната {roomCode}</p>
+          <p className="text-[#e8dcc8]/55 text-sm mt-2">{screen ? 'Общий экран' : 'Админ-пульт'} {roomCode && `· комната ${roomCode}`}</p>
         </div>
 
         {error && (
@@ -30,30 +32,41 @@ export default function AdminLogin({ roomCode, status, error, onLogin }: Props) 
           </div>
         )}
 
-        <form className="relative" onSubmit={(event) => { event.preventDefault(); if (normalized.length >= 4) onLogin(normalized); }}>
+        <form className="relative" onSubmit={(event) => { event.preventDefault(); if (code.length >= 4 && normalized.length >= 4) onLogin(code, normalized); }}>
           <label className="block text-xs uppercase tracking-widest text-[#e8dcc8]/50 mb-2">
-            Пароль админа
+            Код комнаты
+          </label>
+          <input
+            value={code}
+            autoFocus={!roomCode}
+            onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
+            placeholder="НАПРИМЕР K7M4P"
+            className="mb-4 w-full rounded-xl border-2 border-[#c9a84c]/30 bg-[#0d2818] px-4 py-3 text-center text-xl font-black uppercase tracking-[0.3em] text-[#c9a84c] focus:outline-none focus:border-[#c9a84c]"
+          />
+          <label className="block text-xs uppercase tracking-widest text-[#e8dcc8]/50 mb-2">
+            {screen ? 'Пароль команд' : 'Пароль админа'}
           </label>
           <input
             type="password"
-            autoFocus
+            autoFocus={Boolean(roomCode)}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            placeholder="Введите пароль ведущего"
+            placeholder={screen ? 'Пароль для команд' : 'Введите пароль ведущего'}
             minLength={4}
             maxLength={12}
             className="w-full rounded-xl border-2 border-[#c9a84c]/30 bg-[#0d2818] px-4 py-3 text-center text-xl font-bold tracking-widest text-[#c9a84c] focus:outline-none focus:border-[#c9a84c]"
           />
           <p className="mt-2 text-xs text-[#e8dcc8]/35">
-            Пароль не записан в ссылке. Его показывает ведущий в настройках доступа.
+            {screen ? 'Пароль команд показан в админ-пульте ведущего.' : 'Пароль админа показан в админ-пульте после создания комнаты.'}
           </p>
           <button
             type="submit"
-            disabled={normalized.length < 4 || status === 'connecting'}
+            disabled={code.length < 4 || normalized.length < 4}
             className="btn-gold mt-5 w-full rounded-xl py-3.5 text-lg font-black"
           >
-            {status === 'connecting' ? 'Проверяем...' : 'Открыть админ-пульт'}
+            {status === 'connecting' ? 'Проверяем...' : screen ? 'Открыть общий экран' : 'Открыть админ-пульт'}
           </button>
+          <a href={window.location.pathname} className="mt-4 block text-center text-sm text-[#e8dcc8]/55 hover:text-[#f1d67f]">← На главную</a>
         </form>
       </div>
       </div>

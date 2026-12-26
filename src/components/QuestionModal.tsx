@@ -1,42 +1,37 @@
-import { X, Eye, EyeOff, Zap } from 'lucide-react';
-import type { ModifierConfig, RoomModifier, RoomTeam } from '../types';
-import ModifierPanel from './ModifierPanel';
-import AnswerReview from './AnswerReview';
+import { Eye, EyeOff, X, Zap } from 'lucide-react';
+import type { RoomModifier, RoomQuestion, RoomTeam } from '../types';
+import MediaBlock from './MediaBlock';
 
 interface Props {
-  question: {
-    id: string;
-    category: string;
-    value: number;
-    question: string;
-    answer: string;
-  };
+  question: RoomQuestion;
   teams: RoomTeam[];
   buzzOrder: string[];
   showAnswer: boolean;
   modifier: RoomModifier | null;
-  roundIndex: number;
-  onReveal: () => void;
-  onVerdict: (teamId: string, verdict: 'correct' | 'wrong' | 'zero' | null) => void;
-  onModifier: (id: string, config: ModifierConfig) => void;
-  onClose: () => void;
+  audioNonce: number;
+  /** Только авторизованный ведущий может показать или скрыть ответ. */
+  onReveal?: () => void;
+  /** Только на устройстве ведущего: крестик «закрыть вопрос». */
+  onClose?: () => void;
 }
 
+/** Общий экран: только вопрос. Вердикты и модификаторы — в админ-пульте. */
 export default function QuestionModal({
-  question, teams, buzzOrder, showAnswer, modifier, roundIndex, onReveal, onVerdict, onModifier, onClose,
+  question, teams, buzzOrder, showAnswer, modifier, audioNonce, onReveal, onClose,
 }: Props) {
   const firstBuzzer = teams.find((t) => t.id === buzzOrder[0]);
-  const modifierDisabled = buzzOrder.length > 0 || teams.some((team) => team.verdict) || Boolean(modifier?.applied);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 animate-fade-in">
       <div className="absolute inset-0 bg-[#04120b]/85 backdrop-blur-md" />
-      <div className="ny-card z-10 max-h-[94vh] w-full max-w-4xl animate-slide-up overflow-y-auto p-5 sm:p-9">
-        <button
+      <div className="ny-card z-10 flex max-h-[94vh] w-full max-w-4xl animate-slide-up flex-col">
+        {onClose && <button
           onClick={onClose}
           className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/5 text-[#e8dcc8]/60 flex items-center justify-center hover:bg-white/10 hover:text-[#e8dcc8] transition-all"
           aria-label="Закрыть вопрос"
-        ><X className="w-5 h-5" /></button>
+        ><X className="w-5 h-5" /></button>}
+        {/* Прокручивается только содержимое, золотая рамка остаётся на месте. */}
+        <div className="min-h-0 overflow-y-auto p-5 sm:p-9">
 
         {/* Category & Value */}
         <div className="text-center mb-5">
@@ -55,6 +50,7 @@ export default function QuestionModal({
           <p className="text-balance text-center text-xl leading-relaxed text-[#fff6e3] sm:text-3xl">
             {question.question}
           </p>
+          <MediaBlock image={question.image} audio={question.audio} autoPlay replayKey={audioNonce} />
         </div>
 
         {/* Buzzer priority */}
@@ -72,50 +68,31 @@ export default function QuestionModal({
           </div>
         )}
 
-        {/* Answer */}
-        <div className="relative mb-5 text-center">
-          <button onClick={onReveal} className="btn-gold inline-flex items-center gap-2 rounded-xl px-6 py-3 font-bold">
-            {showAnswer ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-            {showAnswer ? 'Скрыть ответ' : 'Показать ответ'}
-            <kbd className="hidden rounded bg-[#173324]/15 px-1.5 text-xs sm:inline">Пробел</kbd>
-          </button>
-          {showAnswer && (
-            <div className="animate-slide-up mt-4 rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-r from-[#c9a84c]/20 to-[#daa520]/10 p-5">
-              <p className="text-xs uppercase tracking-widest text-[#e8dcc8]/55">Правильный ответ</p>
-              <p className="mt-1 text-2xl font-bold text-[#f1d67f] sm:text-3xl">✨ {question.answer}</p>
-            </div>
-          )}
-        </div>
+        {modifier && (
+          <div className="relative mb-4 rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 p-3 text-center">
+            <div className="text-sm font-bold text-[#c9a84c]">{modifier.emoji} {modifier.name}</div>
+            <div className="mt-1 text-xs leading-relaxed text-[#e8dcc8]/65">{modifier.description}</div>
+          </div>
+        )}
 
-        {/* Модификаторы свёрнуты, чтобы не отвлекать от вопроса */}
-        <details className="group relative mb-4" open={modifier ? true : undefined}>
-          <summary className="mb-2 list-none text-center text-sm font-bold text-[#c9a84c]/85 hover:text-[#f1d67f]">
-            🎭 Модификаторы <span className="inline-block transition group-open:rotate-180">▾</span>
-          </summary>
-        <ModifierPanel
-          teams={teams}
-          roundIndex={roundIndex}
-          modifier={modifier}
-          questionValue={question.value}
-          disabled={modifierDisabled}
-          onApply={onModifier}
-        />
-        </details>
-
-        <AnswerReview
-          teams={teams}
-          modifier={modifier}
-          questionValue={question.value}
-          onVerdict={onVerdict}
-        />
-
-        <div className="relative mt-5 text-center">
-          <button
-            onClick={onClose}
-            className="btn-gold rounded-xl px-10 py-3.5 text-lg font-bold"
-          >
-            Закрыть вопрос → табло
-          </button>
+        {onReveal && (
+          <div className="relative mb-5 text-center">
+            <button
+              type="button"
+              onClick={onReveal}
+              className="btn-gold inline-flex items-center gap-2 rounded-xl px-6 py-3 font-bold"
+            >
+              {showAnswer ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              {showAnswer ? 'Скрыть ответ' : 'Показать ответ'}
+            </button>
+          </div>
+        )}
+        {showAnswer && question.answer && (
+          <div className="relative animate-slide-up rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-r from-[#c9a84c]/20 to-[#daa520]/10 p-5 text-center">
+            <p className="text-xs uppercase tracking-widest text-[#e8dcc8]/55">Правильный ответ</p>
+            <p className="mt-1 text-2xl font-bold text-[#f1d67f] sm:text-3xl">✨ {question.answer}</p>
+          </div>
+        )}
         </div>
       </div>
     </div>

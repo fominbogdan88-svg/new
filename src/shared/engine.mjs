@@ -1,10 +1,12 @@
 import zoomer from '../data/decks/zoomer.js';
-import classic from '../data/decks/classic.js';
-import newyear76 from '../data/decks/newyear76.js';
+import MEDIA from '../data/media.js';
 import { MODIFIER_MAP } from './modifiers.mjs';
 
-export const DECKS = { zoomer, classic, newyear76 };
-export const DECK_LIST = [zoomer, classic, newyear76];
+// В игре всегда один набор вопросов. Старые id колод остаются только для
+// совместимости с сохранёнными комнатами, но выбор колоды больше не существует.
+export const DEFAULT_DECK_ID = 'zoomer';
+export const DECKS = { zoomer };
+export const DECK_LIST = [zoomer];
 export const TEAM_SLOTS = [
   { color: '#e74c3c', emoji: '🦊' },
   { color: '#3498db', emoji: '⚡' },
@@ -28,11 +30,10 @@ export const questionById = (deck, id) => allQuestions(deck).find((q) => q.id ==
 export const roundOfQuestion = (deck, id) =>
   deck.rounds.findIndex((r) => r.categories.some((c) => c.questions.some((q) => q.id === id)));
 
-export function createRoom(code = randomToken(5), deckId = 'zoomer') {
-  if (!DECKS[deckId]) deckId = 'zoomer';
+export function createRoom(code = randomToken(5)) {
   return {
     code,
-    deckId,
+    deckId: DEFAULT_DECK_ID,
     hostToken: randomToken(24),
     joinPassword: randomToken(4),
     adminPassword: randomToken(8),
@@ -57,12 +58,33 @@ export function createRoom(code = randomToken(5), deckId = 'zoomer') {
       buzzAt: null,
       answer: '',
       bet: 0,
+      betPlaced: false,
       verdict: null,
       finalVerdict: null,
     })),
     buzzOrder: [],
     events: [],
+    media: {},
+    audioNonce: 0,
   };
+}
+
+/**
+ * Rooms saved before the single-game update may still contain another deck id.
+ * Move them to «Своя игра» without losing teams or scores, and restart only the
+ * question progress so no old question id can leak into the new deck.
+ */
+export function normalizeRoom(room) {
+  if (!room || DECKS[room.deckId]) return room;
+  room.deckId = DEFAULT_DECK_ID;
+  room.roundIndex = 0;
+  room.answered = [];
+  room.currentId = null;
+  room.answerVisible = false;
+  room.modifier = null;
+  room.finalThemeIndex = null;
+  if (room.stage !== 'lobby' && room.stage !== 'results') room.stage = 'board';
+  return room;
 }
 
 function pushEvent(room, kind, text, teamId = null) {
@@ -80,6 +102,7 @@ function resetQuestionFlags(room) {
     t.verdict = null;
     t.finalVerdict = null;
     t.bet = 0;
+    t.betPlaced = false;
   }
 }
 
@@ -132,11 +155,79 @@ function verdictValue(room, question, team, verdict) {
   return -auctionValue;
 }
 
-/** Public, safe-to-send view of the room (never leaks tokens). */
-export function publicRoom(room) {
+const finalKey = (deckId, index) => `final-${deckId}-${index}`;
+
+function mediaFor(room, key, source) {
+  const own = room.media?.[key] || {};
+  return {
+    image: own.image || MEDIA[key]?.image || source?.image || null,
+    audio: own.audio || MEDIA[key]?.audio || source?.audio || null,
+  };
+}
+
+/** Список всех вопросов колоды для прикрепления файлов (только ведущему). */
+function mediaList(room, deck) {
+  const item = (key, label, source) => ({ key, label, ...mediaFor(room, key, source) });
+  return [
+    ...deck.rounds.flatMap((round, r) => round.categories.flatMap((c) =>
+      c.questions.map((q) => item(q.id, `Раунд ${r + 1} · ${c.name} · ${q.value} — ${q.question.slice(0, 60)}`, q)))),
+    ...deck.final.themes.map((theme, i) => item(finalKey(room.deckId, i), `Финал · ${theme.theme}`, theme)),
+  ];
+}
+
+/**
+ * View of the room for one connection. Tokens are never sent.
+ *  - host (admin panel): everything, including answers;
+ *  - screen (common display): game content only, no team answers or bets;
+ *  - team (phone): the question plus its own answer and bet;
+ *  - anonymous: only the lobby data needed to join.
+ */
+export function publicRoom(room, viewer = null) {
+  normalizeRoom(room);
+  const isHost = viewer?.role === 'host' && viewer.token === room.hostToken;
+  const own = viewer?.role === 'team'
+    ? room.teams.find((t) => t.id === viewer.teamId && t.token && t.token === viewer.token) || null
+    : null;
+  const admin = isHost && viewer.view !== 'screen';
+  const insider = isHost || viewer?.role === 'screen' || Boolean(own);
+  const deck = DECKS[room.deckId];
+  const round = deck.rounds[room.roundIndex];
+  const inFinal = room.stage === 'final-question' || room.stage === 'final-answer';
+
+  let question = null;
+  if (insider && room.stage === 'question') {
+    const q = questionById(deck, room.currentId);
+    if (q) {
+      question = {
+        id: q.id,
+        category: round.categories.find((c) => c.questions.some((x) => x.id === q.id))?.name || '',
+        value: q.value,
+        question: q.question,
+        answer: admin || room.answerVisible ? q.answer : null,
+        ...mediaFor(room, q.id, q),
+      };
+    }
+  }
+
+  let finalCurrent = null;
+  const theme = room.finalThemeIndex === null ? null : deck.final.themes[room.finalThemeIndex];
+  if (insider && theme) {
+    const shown = admin || inFinal;
+    finalCurrent = {
+      theme: theme.theme,
+      question: shown ? theme.question : null,
+      answer: admin || (inFinal && room.answerVisible) ? theme.answer : null,
+      ...(shown ? mediaFor(room, finalKey(room.deckId, room.finalThemeIndex), theme) : { image: null, audio: null }),
+    };
+  }
+
   return {
     code: room.code,
     deckId: room.deckId,
+    deckTitle: deck.title,
+    // Пароль команд показывают только ведущий и общий экран.
+    joinPassword: isHost || viewer?.role === 'screen' ? room.joinPassword : null,
+    roundCount: deck.rounds.length,
     // Password entry is mandatory even for rooms saved before this feature.
     joinPasswordRequired: true,
     adminPasswordRequired: true,
@@ -145,23 +236,34 @@ export function publicRoom(room) {
     answered: room.answered,
     currentId: room.currentId,
     answerVisible: room.answerVisible,
+    audioNonce: room.audioNonce || 0,
     modifier: publicModifier(room.modifier),
     finalThemeIndex: room.finalThemeIndex,
-    teams: room.teams.map((t) => ({
-      id: t.id,
-      slot: t.slot,
-      name: t.name,
-      emoji: t.emoji,
-      color: t.color,
-      score: t.score,
-      claimed: t.claimed,
-      connected: t.connected,
-      buzzAt: t.buzzAt,
-      answer: t.answer,
-      bet: t.bet,
-      verdict: t.verdict,
-      finalVerdict: t.finalVerdict,
-    })),
+    board: insider && round
+      ? round.categories.map((c) => ({ name: c.name, questions: c.questions.map((q) => ({ id: q.id, value: q.value })) }))
+      : [],
+    question,
+    final: insider ? { themes: deck.final.themes.map((t) => t.theme), current: finalCurrent } : { themes: [], current: null },
+    mediaList: admin ? mediaList(room, deck) : null,
+    teams: room.teams.map((t) => {
+      const mine = own?.id === t.id;
+      return {
+        id: t.id,
+        slot: t.slot,
+        name: t.name,
+        emoji: t.emoji,
+        color: t.color,
+        score: t.score,
+        claimed: t.claimed,
+        connected: t.connected,
+        buzzAt: t.buzzAt,
+        answer: admin || mine ? t.answer : '',
+        bet: admin || mine || room.stage === 'results' ? t.bet : 0,
+        betPlaced: Boolean(t.betPlaced),
+        verdict: t.verdict,
+        finalVerdict: t.finalVerdict,
+      };
+    }),
     buzzOrder: room.buzzOrder,
     events: room.events,
     seq: room.seq,
@@ -174,6 +276,7 @@ export function publicRoom(room) {
  */
 export function handleAction(room, msg, auth = null, connectedSlots = null) {
   if (!room) return { room: null, response: { t: 'error', message: 'Комната не найдена' } };
+  normalizeRoom(room);
   const ok = { room, response: null };
   const isHost = () => auth?.role === 'host' && auth.token === room.hostToken;
   const teamOf = () => {
@@ -189,35 +292,51 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       const isHostToken = msg.token && msg.token === room.hostToken;
       if (isHostToken) ensureLegacyAccess(room);
       const isAdminPassword = msg.token && room.adminPassword && msg.token === room.adminPassword;
-      if (isHostToken || isAdminPassword) {
+      const wantsScreen = msg.view === 'screen';
+      if (isHostToken || (isAdminPassword && !wantsScreen)) {
+        const viewer = { role: 'host', view: wantsScreen ? 'screen' : 'admin', token: room.hostToken, teamId: null, slot: null };
         return {
           room,
           response: {
-            t: 'authed', role: 'host', publicRoom: publicRoom(room),
+            t: 'authed', role: 'host', publicRoom: publicRoom(room, viewer),
             token: room.hostToken, access: accessFor(room),
           },
-          authPatch: { role: 'host', token: room.hostToken, teamId: null, slot: null },
+          authPatch: viewer,
         };
       }
-      const team = room.teams.find((t) => t.token && t.token === msg.token);
-      if (team) {
+      // The common screen may connect with the team password: read-only.
+      if (wantsScreen && msg.token && msg.token === room.joinPassword) {
+        const viewer = { role: 'screen', view: 'screen', token: null, teamId: null, slot: null };
         return {
           room,
-          response: { t: 'authed', role: 'team', teamId: team.id, slot: team.slot, publicRoom: publicRoom(room) },
-          authPatch: { role: 'team', token: team.token, teamId: team.id, slot: team.slot },
+          response: {
+            t: 'authed', role: 'screen', publicRoom: publicRoom(room, viewer),
+            access: { joinPassword: room.joinPassword, adminPassword: '' },
+          },
+          authPatch: viewer,
         };
       }
-      return { room, response: { t: 'error', message: 'Сессия не найдена' } };
+      const team = !wantsScreen && room.teams.find((t) => t.token && t.token === msg.token);
+      if (team) {
+        const viewer = { role: 'team', view: null, token: team.token, teamId: team.id, slot: team.slot };
+        return {
+          room,
+          response: { t: 'authed', role: 'team', teamId: team.id, slot: team.slot, publicRoom: publicRoom(room, viewer) },
+          authPatch: viewer,
+        };
+      }
+      return { room, response: { t: 'error', message: wantsScreen || isAdminPassword ? 'Неверный пароль' : 'Сессия не найдена' } };
     }
     case 'host:set-deck': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      if (!DECKS[msg.deckId]) return { room, response: { t: 'error', message: 'Неизвестная колода' } };
-      room.deckId = msg.deckId;
+      if (room.stage !== 'lobby') return ok;
+      // Compatibility with old clients: a deck request can never select another game.
+      room.deckId = DEFAULT_DECK_ID;
       room.answered = [];
       room.roundIndex = 0;
       room.stage = 'lobby';
       room.modifier = null;
-      pushEvent(room, 'system', `Выбрана колода: ${DECKS[msg.deckId].title}`);
+      pushEvent(room, 'system', `Игра: ${DECKS[DEFAULT_DECK_ID].title}`);
       return ok;
     }
     case 'host:set-access': {
@@ -237,6 +356,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     }
     case 'host:start': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      if (room.stage !== 'lobby') return ok;
       room.stage = 'board';
       room.roundIndex = 0;
       room.answered = [];
@@ -420,6 +540,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     }
     case 'host:next-round': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      if (room.stage !== 'board') return ok;
       const deck = DECKS[room.deckId];
       if (room.roundIndex >= deck.rounds.length - 1) {
         room.stage = 'final-themes';
@@ -455,10 +576,37 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     }
     case 'host:final-reveal': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      if (room.stage !== 'final-question') return ok;
+      if (room.stage !== 'final-question' && room.stage !== 'final-answer') return ok;
       room.stage = 'final-answer';
       room.answerVisible = true;
       pushEvent(room, 'reveal', 'Ответ финала открыт');
+      return ok;
+    }
+    case 'host:final-hide': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      if (room.stage !== 'final-answer') return ok;
+      room.answerVisible = false;
+      return ok;
+    }
+    case 'host:set-media': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      const kind = msg.kind === 'audio' ? 'audio' : msg.kind === 'image' ? 'image' : null;
+      const key = String(msg.key || '');
+      if (!kind || !mediaList(room, DECKS[room.deckId]).some((item) => item.key === key)) return ok;
+      const url = msg.url ? String(msg.url).trim() : '';
+      if (url && (url.length > 500 || !/^(https?:\/\/|\/(?!\/))/.test(url))) {
+        return { room, response: { t: 'error', message: 'Ссылка должна начинаться с https:// или /' } };
+      }
+      room.media = room.media || {};
+      const entry = { ...room.media[key] };
+      if (url) entry[kind] = url;
+      else delete entry[kind];
+      room.media[key] = entry;
+      return ok;
+    }
+    case 'host:replay-audio': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      room.audioNonce = (room.audioNonce || 0) + 1;
       return ok;
     }
     case 'host:final-verdict': {
@@ -476,6 +624,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     }
     case 'host:finish': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      if (room.stage !== 'final-question' && room.stage !== 'final-answer') return ok;
       room.stage = 'results';
       pushEvent(room, 'results', 'Игра окончена! Объявляем победителя');
       return ok;
@@ -521,7 +670,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       pushEvent(room, 'join', `${team.emoji} ${team.name} подключилась`, team.id);
       return {
         room,
-        response: { t: 'joined', teamId: team.id, slot, token, publicRoom: publicRoom(room) },
+        response: { t: 'joined', teamId: team.id, slot, token, publicRoom: publicRoom(room, { role: 'team', teamId: team.id, token }) },
       };
     }
     case 'team:profile': {
@@ -551,6 +700,8 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (!team || (room.stage !== 'question' && room.stage !== 'final-question')) return ok;
       const restricted = restrictedTeamId(room);
       if (restricted && team.id !== restricted) return ok;
+      // После показа правильного ответа переписать свой уже нельзя.
+      if (room.stage === 'question' && room.answerVisible) return ok;
       team.answer = String(msg.text || '').trim().slice(0, 180);
       return ok;
     }
@@ -558,6 +709,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       const team = teamOf();
       if (!team || room.stage !== 'final-bets') return ok;
       team.bet = Math.min(Math.max(0, Math.round(Number(msg.amount) || 0)), Math.max(0, team.score));
+      team.betPlaced = true;
       return ok;
     }
     default:

@@ -17,37 +17,33 @@ export interface RoomAccess {
 
 export const TEAM_COLORS = ['#e74c3c', '#3498db', '#2ecc71'];
 
-export interface Question {
+export interface Media {
+  image: string | null;
+  audio: string | null;
+}
+
+export interface BoardCategory {
+  name: string;
+  questions: { id: string; value: number }[];
+}
+
+export interface RoomQuestion extends Media {
   id: string;
+  category: string;
   value: number;
   question: string;
-  answer: string;
+  answer: string | null;
 }
 
-export interface Category {
-  name: string;
-  questions: Question[];
-}
-
-export interface RoundData {
-  name: string;
-  multiplier: number;
-  categories: Category[];
-}
-
-export interface FinalTheme {
+export interface RoomFinal extends Media {
   theme: string;
-  question: string;
-  answer: string;
+  question: string | null;
+  answer: string | null;
 }
 
-export interface Deck {
-  id: string;
-  title: string;
-  subtitle: string;
-  badge: string;
-  rounds: RoundData[];
-  final: { themes: FinalTheme[] };
+export interface MediaItem extends Media {
+  key: string;
+  label: string;
 }
 
 export type Stage =
@@ -72,6 +68,7 @@ export interface RoomTeam {
   buzzAt: number | null;
   answer: string;
   bet: number;
+  betPlaced: boolean;
   verdict: 'correct' | 'wrong' | 'zero' | null;
   finalVerdict: 'correct' | 'wrong' | null;
 }
@@ -113,13 +110,21 @@ export interface RoomState {
   answerVisible: boolean;
   modifier: RoomModifier | null;
   finalThemeIndex: number | null;
+  deckTitle: string;
+  joinPassword: string | null;
+  roundCount: number;
+  audioNonce: number;
+  board: BoardCategory[];
+  question: RoomQuestion | null;
+  final: { themes: string[]; current: RoomFinal | null };
+  mediaList: MediaItem[] | null;
   teams: RoomTeam[];
   buzzOrder: string[];
   events: RoomEvent[];
   seq: number;
 }
 
-export const toUiTeams = (room: RoomState): Team[] =>
+export const toUiTeams = (room: Pick<RoomState, 'teams'>): Team[] =>
   room.teams.map((t) => ({
     id: t.slot,
     name: t.name,

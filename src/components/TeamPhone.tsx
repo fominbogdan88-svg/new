@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Zap, Send, Trophy, Wifi, WifiOff, Check, Edit3 } from 'lucide-react';
-import { DECKS, findQuestion, categoryOf } from '../data';
+import MediaBlock from './MediaBlock';
 import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
-import { rankForScore, sortByScore } from '../utils/ranking';
+import { rankForScore } from '../utils/ranking';
+import { fixedSlotOrder } from '../shared/team-order.mjs';
 
 const EMOJIS = ['🦊', '⚡', '🐼', '🚀', '🔥', '🐸', '👾', '🎧', '💎', '🍕', '🦈', '🐉'];
 
@@ -37,9 +38,8 @@ export default function TeamPhone({
   const lastSeq = useRef(0);
 
   const me = room?.teams.find((t) => t.id === teamId && t.claimed) || null;
-  const deck = room ? DECKS[room.deckId] : null;
-  const question = room && deck && room.stage === 'question' ? findQuestion(deck, room.currentId) : null;
-  const finalTheme = room && deck && room.finalThemeIndex !== null ? deck.final.themes[room.finalThemeIndex] : null;
+  const question = room?.stage === 'question' ? room.question : null;
+  const finalTheme = room?.final.current || null;
   const passwordRequired = room?.joinPasswordRequired ?? true;
   const normalizedPassword = password.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -64,8 +64,8 @@ export default function TeamPhone({
   useEffect(() => { if (room?.stage !== 'final-bets') setBetSent(false); }, [room?.stage]);
 
   const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
-  const sorted = useMemo(() => (room ? sortByScore(room.teams) : []), [room]);
-  const ranked = useMemo(() => sorted.filter((team) => team.claimed), [sorted]);
+  const displayTeams = useMemo(() => (room ? fixedSlotOrder(room.teams) : []), [room]);
+  const ranked = useMemo(() => displayTeams.filter((team) => team.claimed), [displayTeams]);
   const recentEvents: RoomEvent[] = room ? room.events.slice(-5).reverse() : [];
 
   if (!me || !room) {
@@ -135,7 +135,7 @@ export default function TeamPhone({
             <>
               <label className="relative block text-[#e8dcc8]/60 text-xs uppercase tracking-widest mb-2">Свободное место</label>
               <div className="relative flex gap-2 mb-4">
-                {[0, 1, 2].map((s) => (
+                {[2, 1, 0].map((s) => (
                   <button
                     key={s}
                     disabled={taken.includes(s)}
@@ -228,7 +228,7 @@ export default function TeamPhone({
         <div className="text-right">
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Место</div>
           <div className="text-[#e8dcc8] text-2xl font-black">
-            #{rankForScore(sorted.filter((team) => team.claimed), me.score)} <span className="text-sm font-normal opacity-40">из {room.teams.filter((team) => team.claimed).length}</span>
+            #{rankForScore(ranked, me.score)} <span className="text-sm font-normal opacity-40">из {room.teams.filter((team) => team.claimed).length}</span>
           </div>
         </div>
       </div>
@@ -238,7 +238,7 @@ export default function TeamPhone({
         <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="flex items-center justify-center gap-2 mb-3">
             <span className="px-3 py-1 rounded-full bg-[#c9a84c]/15 text-[#c9a84c] text-xs font-bold uppercase tracking-wider">
-              {categoryOf(deck!, question.id)}
+              {question.category}
             </span>
             <span className="px-3 py-1 rounded-full bg-[#c9a84c] text-[#1a3a2a] text-sm font-black">
               {questionValue}
@@ -259,6 +259,7 @@ export default function TeamPhone({
           <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
             {question.question}
           </p>
+          <MediaBlock image={question.image} audio={question.audio} phone />
 
           {room.answerVisible ? (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center animate-slide-up">
@@ -344,6 +345,7 @@ export default function TeamPhone({
             Финал · {finalTheme.theme} · ставка {me.bet}
           </div>
           <p className="text-[#e8dcc8] text-lg leading-relaxed text-center mb-4">{finalTheme.question}</p>
+          <MediaBlock image={finalTheme.image} audio={finalTheme.audio} phone />
           {room.stage === 'final-question' ? (
             <div className="relative flex gap-2">
               <input
@@ -370,7 +372,7 @@ export default function TeamPhone({
         <div className="ny-card mb-4 animate-slide-up p-5 text-center">
           <Trophy className="w-12 h-12 text-[#c9a84c] mx-auto mb-2" />
           <h2 className="text-2xl font-black text-[#c9a84c] mb-3">Игра окончена!</h2>
-          {sorted.map((t) => (
+          {displayTeams.map((t) => (
             <div key={t.id} className={`flex items-center gap-2 rounded-xl p-2.5 mb-1.5 ${t.id === me.id ? 'bg-[#c9a84c]/15 border border-[#c9a84c]/30' : 'bg-[#0d2818]/50'}`}>
               <span className="text-xl">{t.claimed ? ['🥇', '🥈', '🥉'][rankForScore(ranked, t.score) - 1] : '—'}</span>
               <span>{t.emoji}</span>

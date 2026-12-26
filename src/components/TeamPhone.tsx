@@ -5,7 +5,7 @@ import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedSlotOrder } from '../shared/team-order.mjs';
-import { isTeamWithResult } from '../shared/results.mjs';
+import { isTeamWithResult, totalScore } from '../shared/results.mjs';
 
 const EMOJIS = ['🦊', '⚡', '🐼', '🚀', '🔥', '🐸', '👾', '🎧', '💎', '🍕', '🦈', '🐉'];
 
@@ -229,12 +229,12 @@ export default function TeamPhone({
       <div className="rounded-2xl bg-gradient-to-r from-[#3b4a27]/95 to-[#0d2818]/95 border border-[#c9a84c]/45 p-4 shadow-xl mb-4 flex items-center justify-between">
         <div>
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Ваш счёт</div>
-          <div className="text-[#c9a84c] text-4xl font-black tabular-nums leading-none mt-1">{me.score}</div>
+          <div className="text-[#c9a84c] text-4xl font-black tabular-nums leading-none mt-1">{totalScore(me)}</div>
         </div>
         <div className="text-right">
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Место</div>
           <div className="text-[#e8dcc8] text-2xl font-black">
-            #{rankForScore(ranked, me.score)} <span className="text-sm font-normal opacity-40">из {ranked.length}</span>
+            #{rankForScore(ranked, totalScore(me))} <span className="text-sm font-normal opacity-40">из {ranked.length}</span>
           </div>
         </div>
       </div>
@@ -419,10 +419,10 @@ export default function TeamPhone({
           <h2 className="text-2xl font-black text-[#c9a84c] mb-3">Игра окончена!</h2>
           {displayTeams.map((t) => (
             <div key={t.id} className={`flex items-center gap-2 rounded-xl p-2.5 mb-1.5 ${t.id === me.id ? 'bg-[#c9a84c]/15 border border-[#c9a84c]/30' : 'bg-[#0d2818]/50'}`}>
-              <span className="text-xl">{isTeamWithResult(t) ? ['🥇', '🥈', '🥉'][rankForScore(ranked, t.score) - 1] : '—'}</span>
+              <span className="text-xl">{isTeamWithResult(t) ? ['🥇', '🥈', '🥉'][rankForScore(ranked, totalScore(t)) - 1] : '—'}</span>
               <span>{t.emoji}</span>
               <span className="flex-1 text-left text-[#e8dcc8] text-sm font-semibold truncate">{t.name}</span>
-              <span className="text-[#c9a84c] font-bold">{t.score}</span>
+              <span className="text-[#c9a84c] font-bold">{totalScore(t)}</span>
             </div>
           ))}
         </div>

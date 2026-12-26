@@ -1,0 +1,273 @@
+diff --git a/scripts/test-results.mjs b/scripts/test-results.mjs
+index cb3af59..8c675c0 100644
+--- a/scripts/test-results.mjs
++++ b/scripts/test-results.mjs
+@@ -10,6 +10,7 @@ import {
+   isTeamWithResult,
+   rankForScore,
+   resultSummary,
++  totalScore,
+ } from '../src/shared/results.mjs';
+ 
+ const screen = { role: 'screen', view: 'screen', token: null };
+@@ -43,6 +44,33 @@ assert.equal(rankForScore(tied.ranked, 500), 3);
+ assert.deepEqual(fixedSlotOrder(publicRoom(room, screen).teams).map((team) => team.id), ['t3', 't2', 't1']);
+ console.log('✓ ties share medals without changing fixed team positions');
+ 
++// Legacy rooms can contain numeric strings. They must still participate in
++// standings and manual scoring must perform arithmetic, not concatenation.
++const legacy = createRoom('LEGACY_SCORES');
++legacy.teams[0].score = '100';
++legacy.teams[1].score = '300';
++legacy.teams[2].score = '200';
++legacy.teams[1].verdict = 'wrong';
++const legacyView = publicRoom(legacy, screen);
++assert.ok(legacyView.teams.every((team) => typeof team.score === 'number'));
++const legacySummary = resultSummary(fixedSlotOrder(legacyView.teams));
++assert.equal(legacySummary.topScore, 300);
++assert.deepEqual(legacySummary.winners.map((team) => team.id), ['t2']);
++assert.equal(rankForScore(legacySummary.ranked, 300), 1);
++assert.equal(rankForScore(legacySummary.ranked, 200), 2);
++assert.equal(rankForScore(legacySummary.ranked, 100), 3);
++handleAction(legacy, { t: 'host:score', teamId: 't1', delta: 50 }, { role: 'host', token: legacy.hostToken });
++assert.equal(legacy.teams[0].score, 150);
++const directStringSummary = resultSummary([
++  { id: 3, score: '200', claimed: false },
++  { id: 2, score: '300', claimed: false },
++  { id: 1, score: '100', claimed: false },
++]);
++assert.equal(directStringSummary.topScore, 300);
++assert.deepEqual(directStringSummary.winners.map((team) => team.id), [2]);
++assert.equal(totalScore(directStringSummary.winners[0]), 300);
++console.log('✓ total scores determine winners even for legacy string scores');
++
+ // An entirely untouched game has no fabricated zero-point winner.
+ const empty = createRoom('EMPTY');
+ const emptySummary = resultSummary(fixedSlotOrder(publicRoom(empty, screen).teams));
+diff --git a/src/components/FinalRound.tsx b/src/components/FinalRound.tsx
+index f884b60..f20889e 100644
+--- a/src/components/FinalRound.tsx
++++ b/src/components/FinalRound.tsx
+@@ -1,4 +1,4 @@
+-import { Trophy, Star, Crown, Zap } from 'lucide-react';
++import { Trophy, Star, Zap } from 'lucide-react';
+ import Confetti from './Confetti';
+ import type { RoomFinal, RoomTeam } from '../types';
+ import MediaBlock from './MediaBlock';
+@@ -6,7 +6,7 @@ import ScoreBoard from './ScoreBoard';
+ import { toUiTeams } from '../types';
+ import { rankForScore } from '../utils/ranking';
+ import { fixedSlotOrder, fixedTeamOrder } from '../shared/team-order.mjs';
+-import { isTeamWithResult, resultSummary } from '../shared/results.mjs';
++import { isTeamWithResult, resultSummary, totalScore } from '../shared/results.mjs';
+ 
+ export function FinalThemeSelection({
+   themes,
+@@ -173,7 +173,6 @@ export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onR
+           <div className="mb-8">
+             <div className="relative inline-block">
+               <Trophy className="w-24 h-24 text-[#c9a84c] mx-auto mb-4 animate-float" />
+-              {hasWinners && <Crown className="w-10 h-10 text-yellow-400 absolute -top-4 left-1/2 -translate-x-1/2 animate-bounce" />}
+             </div>
+             <h1 className="title-gold mb-2 text-4xl sm:text-5xl md:text-6xl">
+               Игра окончена!
+@@ -183,7 +182,7 @@ export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onR
+ 
+           <div className="relative mb-8 rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-b from-[#c9a84c]/20 to-[#6e1f24]/20 p-6 animate-glow">
+             <p className="mb-2 text-sm uppercase tracking-widest text-[#e8dcc8]/60">
+-              🏆 {winners.length > 1 ? 'Победители' : hasWinners ? 'Победитель' : 'Итоги игры'}
++              🏆 {winners.length > 1 ? 'Победители по общему счёту' : hasWinners ? 'Победитель по общему счёту' : 'Итоги игры'}
+             </p>
+             {hasWinners ? winners.map((team) => (
+               <div key={team.id} className="title-gold text-3xl md:text-4xl">
+@@ -204,10 +203,10 @@ export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onR
+                   key={team.id}
+                   className={`flex items-center gap-3 rounded-xl p-4 ${isWinner ? 'bg-[#c9a84c]/10 border border-[#c9a84c]/30' : 'bg-[#0d2818]/40 border border-white/5'}`}
+                 >
+-                  <span className="text-2xl w-10">{isTeamWithResult(team) ? medal(team.score) : '—'}</span>
++                  <span className="text-2xl w-10">{isTeamWithResult(team) ? medal(totalScore(team)) : '—'}</span>
+                   <span className="text-xl">{team.emoji}</span>
+                   <span className="text-[#e8dcc8] font-semibold min-w-0 flex-1 truncate text-left text-lg">{team.name}</span>
+-                  <span className="text-[#c9a84c] font-bold text-xl tabular-nums">{team.score}</span>
++                  <span className="text-[#c9a84c] font-bold text-xl tabular-nums">{totalScore(team)}</span>
+                 </div>
+               );
+             })}
+diff --git a/src/components/ScoreBoard.tsx b/src/components/ScoreBoard.tsx
+index 646d086..9751dff 100644
+--- a/src/components/ScoreBoard.tsx
++++ b/src/components/ScoreBoard.tsx
+@@ -3,7 +3,7 @@ import { Edit3, Minus, Plus, Trophy } from 'lucide-react';
+ import { Team } from '../types';
+ import { rankForScore } from '../utils/ranking';
+ import { fixedTeamOrder } from '../shared/team-order.mjs';
+-import { isTeamWithResult } from '../shared/results.mjs';
++import { isTeamWithResult, totalScore } from '../shared/results.mjs';
+ 
+ interface Props {
+   teams: Team[];
+@@ -14,7 +14,7 @@ interface Props {
+ }
+ 
+ const statusFor = (team: Team) => !team.claimed
+-  ? team.manuallyScored || team.score !== 0 ? 'начислено вручную' : 'свободно'
++  ? team.manuallyScored || totalScore(team) !== 0 ? 'начислено вручную' : 'свободно'
+   : team.connected ? 'на связи' : 'отключена';
+ 
+ export default function ScoreBoard({ teams, onScoreChange, compact = false, sharedAmount = false }: Props) {
+@@ -101,7 +101,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
+           const rank = isTeamWithResult(team) ? rankForScore(rankedTeams, team.score) : null;
+           const status = statusFor(team);
+           return (
+-            <div key={team.id} className={`min-w-0 rounded-2xl border bg-[#0d2818]/90 px-3 py-2 shadow-lg backdrop-blur ${rank === 1 && team.score > 0 ? 'border-[#f1d67f]/70' : 'border-[#c9a84c]/20'}`}
++            <div key={team.id} className={`min-w-0 rounded-2xl border bg-[#0d2818]/90 px-3 py-2 shadow-lg backdrop-blur ${rank === 1 && totalScore(team) > 0 ? 'border-[#f1d67f]/70' : 'border-[#c9a84c]/20'}`}
+               style={{ borderTop: `3px solid ${team.color}` }}>
+               <div className="flex items-center gap-2">
+                 <span className="flex h-6 min-w-6 items-center justify-center rounded-lg bg-[#c9a84c]/15 px-1 text-xs font-black text-[#c9a84c]">
+@@ -117,7 +117,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
+               </div>
+               <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
+                 <div className="flex items-baseline gap-1">
+-                  <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{team.score}</span>
++                  <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{totalScore(team)}</span>
+                   <span className="text-[10px] uppercase text-[#e8dcc8]/40">очк.</span>
+                 </div>
+                 {onScoreChange && controls(team)}
+@@ -170,7 +170,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
+                   </div>
+                 </div>
+                 <div className="min-w-[80px] text-right">
+-                  <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{team.score}</span>
++                  <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{totalScore(team)}</span>
+                   <span className="ml-1 text-[10px] uppercase text-[#e8dcc8]/40">очк.</span>
+                 </div>
+                 {onScoreChange && controls(team)}
+diff --git a/src/components/TeamPhone.tsx b/src/components/TeamPhone.tsx
+index 9e52dc1..b64afa9 100644
+--- a/src/components/TeamPhone.tsx
++++ b/src/components/TeamPhone.tsx
+@@ -5,7 +5,7 @@ import { playTone } from '../lib/sound';
+ import type { RoomEvent, RoomState } from '../types';
+ import { rankForScore } from '../utils/ranking';
+ import { fixedSlotOrder } from '../shared/team-order.mjs';
+-import { isTeamWithResult } from '../shared/results.mjs';
++import { isTeamWithResult, totalScore } from '../shared/results.mjs';
+ 
+ const EMOJIS = ['🦊', '⚡', '🐼', '🚀', '🔥', '🐸', '👾', '🎧', '💎', '🍕', '🦈', '🐉'];
+ 
+@@ -229,12 +229,12 @@ export default function TeamPhone({
+       <div className="rounded-2xl bg-gradient-to-r from-[#3b4a27]/95 to-[#0d2818]/95 border border-[#c9a84c]/45 p-4 shadow-xl mb-4 flex items-center justify-between">
+         <div>
+           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Ваш счёт</div>
+-          <div className="text-[#c9a84c] text-4xl font-black tabular-nums leading-none mt-1">{me.score}</div>
++          <div className="text-[#c9a84c] text-4xl font-black tabular-nums leading-none mt-1">{totalScore(me)}</div>
+         </div>
+         <div className="text-right">
+           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Место</div>
+           <div className="text-[#e8dcc8] text-2xl font-black">
+-            #{rankForScore(ranked, me.score)} <span className="text-sm font-normal opacity-40">из {ranked.length}</span>
++            #{rankForScore(ranked, totalScore(me))} <span className="text-sm font-normal opacity-40">из {ranked.length}</span>
+           </div>
+         </div>
+       </div>
+@@ -419,10 +419,10 @@ export default function TeamPhone({
+           <h2 className="text-2xl font-black text-[#c9a84c] mb-3">Игра окончена!</h2>
+           {displayTeams.map((t) => (
+             <div key={t.id} className={`flex items-center gap-2 rounded-xl p-2.5 mb-1.5 ${t.id === me.id ? 'bg-[#c9a84c]/15 border border-[#c9a84c]/30' : 'bg-[#0d2818]/50'}`}>
+-              <span className="text-xl">{isTeamWithResult(t) ? ['🥇', '🥈', '🥉'][rankForScore(ranked, t.score) - 1] : '—'}</span>
++              <span className="text-xl">{isTeamWithResult(t) ? ['🥇', '🥈', '🥉'][rankForScore(ranked, totalScore(t)) - 1] : '—'}</span>
+               <span>{t.emoji}</span>
+               <span className="flex-1 text-left text-[#e8dcc8] text-sm font-semibold truncate">{t.name}</span>
+-              <span className="text-[#c9a84c] font-bold">{t.score}</span>
++              <span className="text-[#c9a84c] font-bold">{totalScore(t)}</span>
+             </div>
+           ))}
+         </div>
+diff --git a/src/shared/engine.mjs b/src/shared/engine.mjs
+index 12cc570..71ba1ef 100644
+--- a/src/shared/engine.mjs
++++ b/src/shared/engine.mjs
+@@ -99,6 +99,12 @@ export function createRoom(code = randomToken(5)) {
+  */
+ export function normalizeRoom(room) {
+   if (!room) return room;
++  // Older saved rooms could contain numeric strings. Normalize scores before
++  // any arithmetic so manual scoring cannot concatenate strings instead.
++  for (const team of room.teams || []) {
++    const score = Number(team.score);
++    team.score = Number.isFinite(score) ? score : 0;
++  }
+   if (!DECKS[room.deckId]) {
+     room.deckId = DEFAULT_DECK_ID;
+     room.roundIndex = 0;
+diff --git a/src/shared/results.mjs b/src/shared/results.mjs
+index f13054b..43ee11b 100644
+--- a/src/shared/results.mjs
++++ b/src/shared/results.mjs
+@@ -1,39 +1,58 @@
++/**
++ * The total score displayed for a team. Older saved rooms could contain
++ * numeric strings, so normalize them here as well as in the engine.
++ * @param {{ score: number | string }} team
++ * @returns {number}
++ */
++export function totalScore(team) {
++  const value = Number(team.score);
++  return Number.isFinite(value) ? value : 0;
++}
++
+ /**
+  * A slot can have a result without a currently connected phone:
+  * the host may award points manually, and a disconnected team keeps its score.
+  * Completely untouched slots are not participants in the final standings.
+  * `manuallyScored` also preserves a team whose manual score later returns to 0.
++ * @param {{ claimed?: boolean, manuallyScored?: boolean, score: number | string }} team
+  */
+ export function isTeamWithResult(team) {
+   return Boolean(
+     team.claimed ||
+     team.manuallyScored ||
+-    (Number.isFinite(team.score) && team.score !== 0),
++    totalScore(team) !== 0,
+   );
+ }
+ 
+ /**
+  * Competition ranking: equal scores share a place, e.g. 1, 1, 3.
+- * @template {{ score: number }} T
++ * @template {{ score: number | string }} T
+  * @param {T[]} teams
+- * @param {number} score
++ * @param {number | string} score
+  * @returns {number}
+  */
+ export function rankForScore(teams, score) {
+-  return 1 + teams.filter((team) => team.score > score).length;
++  const target = Number(score);
++  return 1 + teams.filter((team) => totalScore(team) > target).length;
+ }
+ 
+ /**
+- * Calculate standings without changing the fixed slot order supplied by the caller.
++ * Calculate standings from the teams' total scores without changing the fixed
++ * slot order supplied by the caller. Answer verdicts and connection status do
++ * not participate in this calculation.
+  * `topScore` is null when there are no participants, so the UI must not invent
+  * a zero-point winner.
+- * @template {{ claimed: boolean, manuallyScored?: boolean, score: number }} T
++ * @template {{ claimed?: boolean, manuallyScored?: boolean, score: number | string }} T
+  * @param {T[]} teams
+  * @returns {{ ranked: T[], topScore: number | null, winners: T[] }}
+  */
+ export function resultSummary(teams) {
+   const ranked = teams.filter(isTeamWithResult);
+-  const topScore = ranked.length ? Math.max(...ranked.map((team) => team.score)) : null;
+-  const winners = topScore === null ? [] : ranked.filter((team) => team.score === topScore);
++  const topScore = ranked.length
++    ? Math.max(...ranked.map((team) => totalScore(team)))
++    : null;
++  const winners = topScore === null
++    ? []
++    : ranked.filter((team) => totalScore(team) === topScore);
+   return { ranked, topScore, winners };
+ }

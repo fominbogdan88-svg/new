@@ -99,6 +99,12 @@ export function createRoom(code = randomToken(5)) {
  */
 export function normalizeRoom(room) {
   if (!room) return room;
+  // Older saved rooms could contain numeric strings. Normalize scores before
+  // any arithmetic so manual scoring cannot concatenate strings instead.
+  for (const team of room.teams || []) {
+    const score = Number(team.score);
+    team.score = Number.isFinite(score) ? score : 0;
+  }
   if (!DECKS[room.deckId]) {
     room.deckId = DEFAULT_DECK_ID;
     room.roundIndex = 0;

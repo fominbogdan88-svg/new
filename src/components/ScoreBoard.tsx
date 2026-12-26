@@ -3,7 +3,7 @@ import { Edit3, Minus, Plus, Trophy } from 'lucide-react';
 import { Team } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedTeamOrder } from '../shared/team-order.mjs';
-import { isTeamWithResult } from '../shared/results.mjs';
+import { isTeamWithResult, totalScore } from '../shared/results.mjs';
 
 interface Props {
   teams: Team[];
@@ -14,7 +14,7 @@ interface Props {
 }
 
 const statusFor = (team: Team) => !team.claimed
-  ? team.manuallyScored || team.score !== 0 ? 'начислено вручную' : 'свободно'
+  ? team.manuallyScored || totalScore(team) !== 0 ? 'начислено вручную' : 'свободно'
   : team.connected ? 'на связи' : 'отключена';
 
 export default function ScoreBoard({ teams, onScoreChange, compact = false, sharedAmount = false }: Props) {
@@ -101,7 +101,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
           const rank = isTeamWithResult(team) ? rankForScore(rankedTeams, team.score) : null;
           const status = statusFor(team);
           return (
-            <div key={team.id} className={`min-w-0 rounded-2xl border bg-[#0d2818]/90 px-3 py-2 shadow-lg backdrop-blur ${rank === 1 && team.score > 0 ? 'border-[#f1d67f]/70' : 'border-[#c9a84c]/20'}`}
+            <div key={team.id} className={`min-w-0 rounded-2xl border bg-[#0d2818]/90 px-3 py-2 shadow-lg backdrop-blur ${rank === 1 && totalScore(team) > 0 ? 'border-[#f1d67f]/70' : 'border-[#c9a84c]/20'}`}
               style={{ borderTop: `3px solid ${team.color}` }}>
               <div className="flex items-center gap-2">
                 <span className="flex h-6 min-w-6 items-center justify-center rounded-lg bg-[#c9a84c]/15 px-1 text-xs font-black text-[#c9a84c]">
@@ -117,7 +117,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
               </div>
               <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
                 <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{team.score}</span>
+                  <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{totalScore(team)}</span>
                   <span className="text-[10px] uppercase text-[#e8dcc8]/40">очк.</span>
                 </div>
                 {onScoreChange && controls(team)}
@@ -170,7 +170,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
                   </div>
                 </div>
                 <div className="min-w-[80px] text-right">
-                  <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{team.score}</span>
+                  <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{totalScore(team)}</span>
                   <span className="ml-1 text-[10px] uppercase text-[#e8dcc8]/40">очк.</span>
                 </div>
                 {onScoreChange && controls(team)}

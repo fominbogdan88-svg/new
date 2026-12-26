@@ -1,4 +1,4 @@
-import { Trophy, Star, Crown, Zap } from 'lucide-react';
+import { Trophy, Star, Zap } from 'lucide-react';
 import Confetti from './Confetti';
 import type { RoomFinal, RoomTeam } from '../types';
 import MediaBlock from './MediaBlock';
@@ -6,7 +6,7 @@ import ScoreBoard from './ScoreBoard';
 import { toUiTeams } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedSlotOrder, fixedTeamOrder } from '../shared/team-order.mjs';
-import { isTeamWithResult, resultSummary } from '../shared/results.mjs';
+import { isTeamWithResult, resultSummary, totalScore } from '../shared/results.mjs';
 
 export function FinalThemeSelection({
   themes,
@@ -173,7 +173,6 @@ export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onR
           <div className="mb-8">
             <div className="relative inline-block">
               <Trophy className="w-24 h-24 text-[#c9a84c] mx-auto mb-4 animate-float" />
-              {hasWinners && <Crown className="w-10 h-10 text-yellow-400 absolute -top-4 left-1/2 -translate-x-1/2 animate-bounce" />}
             </div>
             <h1 className="title-gold mb-2 text-4xl sm:text-5xl md:text-6xl">
               Игра окончена!
@@ -183,7 +182,7 @@ export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onR
 
           <div className="relative mb-8 rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-b from-[#c9a84c]/20 to-[#6e1f24]/20 p-6 animate-glow">
             <p className="mb-2 text-sm uppercase tracking-widest text-[#e8dcc8]/60">
-              🏆 {winners.length > 1 ? 'Победители' : hasWinners ? 'Победитель' : 'Итоги игры'}
+              🏆 {winners.length > 1 ? 'Победители по общему счёту' : hasWinners ? 'Победитель по общему счёту' : 'Итоги игры'}
             </p>
             {hasWinners ? winners.map((team) => (
               <div key={team.id} className="title-gold text-3xl md:text-4xl">
@@ -204,10 +203,10 @@ export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onR
                   key={team.id}
                   className={`flex items-center gap-3 rounded-xl p-4 ${isWinner ? 'bg-[#c9a84c]/10 border border-[#c9a84c]/30' : 'bg-[#0d2818]/40 border border-white/5'}`}
                 >
-                  <span className="text-2xl w-10">{isTeamWithResult(team) ? medal(team.score) : '—'}</span>
+                  <span className="text-2xl w-10">{isTeamWithResult(team) ? medal(totalScore(team)) : '—'}</span>
                   <span className="text-xl">{team.emoji}</span>
                   <span className="text-[#e8dcc8] font-semibold min-w-0 flex-1 truncate text-left text-lg">{team.name}</span>
-                  <span className="text-[#c9a84c] font-bold text-xl tabular-nums">{team.score}</span>
+                  <span className="text-[#c9a84c] font-bold text-xl tabular-nums">{totalScore(team)}</span>
                 </div>
               );
             })}

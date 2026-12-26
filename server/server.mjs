@@ -86,9 +86,10 @@ server.on('upgrade', (req, socket, head) => {
 function connectedSlots(room) {
   const slots = new Set();
   for (const client of wss.clients) {
-    if (client.readyState === WebSocket.OPEN && client.meta?.code === room.code && client.meta?.slot !== null) {
-      slots.add(client.meta.slot);
-    }
+    const meta = client.meta;
+    if (client.readyState !== WebSocket.OPEN || meta?.code !== room.code || meta?.role !== 'team' || meta?.slot == null) continue;
+    const team = room.teams.find((item) => item.slot === meta.slot);
+    if (team?.claimed && team.id === meta.teamId && team.token === meta.token) slots.add(meta.slot);
   }
   return slots;
 }

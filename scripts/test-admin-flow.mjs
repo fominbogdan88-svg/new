@@ -1,0 +1,78 @@
+/** WebSocket smoke test for the admin dashboard actions on the local server. */
+import { WebSocket } from 'ws';
+import { randomToken } from '../src/shared/engine.mjs';
+
+const url = process.env.WS_URL || 'ws://127.0.0.1:3000/ws';
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const open = (suffix = '') => new Promise((resolve, reject) => {
+  const ws = new WebSocket(url + suffix);
+  ws.on('open', () => resolve(ws));
+  ws.on('error', reject);
+});
+const waitFor = (ws, predicate, label, ms = 4000) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => {
+    ws.off('message', onMessage);
+    reject(new Error(`timeout waiting for ${label}`));
+  }, ms);
+  const onMessage = (raw) => {
+    const message = JSON.parse(String(raw));
+    if (!predicate(message)) return;
+    clearTimeout(timer);
+    ws.off('message', onMessage);
+    resolve(message);
+  };
+  ws.on('message', onMessage);
+});
+const send = (ws, message) => ws.send(JSON.stringify(message));
+const action = async (ws, message, predicate, label) => {
+  const pending = waitFor(ws, predicate, label);
+  send(ws, message);
+  return pending;
+};
+
+const code = randomToken(5);
+const host = await open(`?room=${code}&create=1&deck=zoomer`);
+const createdPending = waitFor(host, (message) => message.t === 'created', 'created');
+send(host, { t: 'create', deckId: 'zoomer' });
+const created = await createdPending;
+
+const phone = await open(`?room=${code}`);
+const joinedPending = waitFor(phone, (message) => message.t === 'joined', 'phone join');
+send(phone, {
+  t: 'join', code, name: 'Аура', emoji: '🦊', slot: 0, password: created.joinPassword,
+});
+const joined = await joinedPending;
+assert(joined.slot === 0, 'phone did not join slot 0');
+
+await action(host, { t: 'host:start' }, (message) => message.t === 'state' && message.room.stage === 'board', 'start');
+await action(host, { t: 'host:select', qId: 'z1c1q1' }, (message) => message.t === 'state' && message.room.stage === 'question', 'question');
+await action(host, { t: 'host:reveal' }, (message) => message.t === 'state' && message.room.answerVisible, 'reveal');
+const hidden = await action(host, { t: 'host:hide' }, (message) => message.t === 'state' && !message.room.answerVisible, 'hide');
+assert(hidden.room.stage === 'question', 'hide changed the stage');
+console.log('✓ server reveal/hide toggle');
+
+await action(host, { t: 'host:score', teamId: joined.teamId, delta: 125 }, (message) => message.t === 'state' && message.room.teams[0].score === 125, 'score');
+await action(host, { t: 'host:rename-team', teamId: joined.teamId, name: 'Новые Ауры' }, (message) => message.t === 'state' && message.room.teams[0].name === 'Новые Ауры', 'rename');
+console.log('✓ server scoring and rename');
+
+const kicked = await action(host, { t: 'host:kick-team', teamId: joined.teamId }, (message) => message.t === 'state' && !message.room.teams[0].claimed, 'kick');
+assert(!kicked.room.teams[0].connected, 'kicked phone is still marked online');
+assert(kicked.room.buzzOrder.length === 0, 'unexpected buzz before revocation');
+console.log('✓ server revokes the old phone connection');
+
+const stale = await open(`?room=${code}`);
+const staleError = waitFor(stale, (message) => message.t === 'error', 'stale token rejection');
+send(stale, { t: 'auth', token: joined.token });
+await staleError;
+const replacement = await open(`?room=${code}`);
+const replacementJoinedPending = waitFor(replacement, (message) => message.t === 'joined', 'replacement join');
+send(replacement, {
+  t: 'join', code, name: 'Аура 2', emoji: '⚡', slot: 0, password: created.joinPassword,
+});
+const replacementJoined = await replacementJoinedPending;
+assert(replacementJoined.slot === 0 && replacementJoined.token !== joined.token, 'replacement did not reclaim slot');
+console.log('✓ server rejects stale token and allows slot rejoin');
+
+for (const ws of [host, phone, stale, replacement]) ws.close();
+console.log('\nALL ADMIN WEBSOCKET CHECKS PASSED 🎉');
+process.exit(0);

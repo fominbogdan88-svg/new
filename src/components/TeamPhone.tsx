@@ -36,7 +36,7 @@ export default function TeamPhone({
   const [editName, setEditName] = useState('');
   const lastSeq = useRef(0);
 
-  const me = room?.teams.find((t) => t.id === teamId) || null;
+  const me = room?.teams.find((t) => t.id === teamId && t.claimed) || null;
   const deck = room ? DECKS[room.deckId] : null;
   const question = room && deck && room.stage === 'question' ? findQuestion(deck, room.currentId) : null;
   const finalTheme = room && deck && room.finalThemeIndex !== null ? deck.final.themes[room.finalThemeIndex] : null;

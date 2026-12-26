@@ -340,6 +340,13 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       pushEvent(room, 'reveal', 'Правильный ответ открыт');
       return ok;
     }
+    case 'host:hide': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      if (room.stage !== 'question') return ok;
+      room.answerVisible = false;
+      pushEvent(room, 'hide', 'Правильный ответ скрыт');
+      return ok;
+    }
     case 'host:verdict': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question' || !room.currentId) return ok;
@@ -369,10 +376,36 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     case 'host:score': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       const team = room.teams.find((t) => t.id === msg.teamId);
-      const delta = Number(msg.delta);
-      if (!team || !Number.isFinite(delta) || delta === 0) return ok;
+      const delta = Math.round(Number(msg.delta));
+      if (!Number.isFinite(delta) || Math.abs(delta) > 1_000_000) {
+        return { room, response: { t: 'error', message: 'Неверная сумма очков' } };
+      }
+      if (!team || delta === 0) return ok;
       team.score += delta;
       pushEvent(room, 'score', `${team.name}: ${delta > 0 ? '+' : '−'}${Math.abs(delta)}`, team.id);
+      return ok;
+    }
+    case 'host:rename-team': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      const team = room.teams.find((t) => t.id === msg.teamId);
+      const name = String(msg.name || '').trim().slice(0, 24);
+      if (!team) return ok;
+      if (!name) return { room, response: { t: 'error', message: 'Введите название команды' } };
+      team.name = name;
+      pushEvent(room, 'system', `Команда переименована: ${name}`, team.id);
+      return ok;
+    }
+    case 'host:kick-team': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      const team = room.teams.find((t) => t.id === msg.teamId);
+      if (!team || !team.claimed) return ok;
+      const name = team.name;
+      // Match the archive: revoke the session and free the slot without
+      // destroying the team's score or the current round state.
+      team.token = null;
+      team.claimed = false;
+      team.connected = false;
+      pushEvent(room, 'system', `${team.emoji} ${name} отключена`, team.id);
       return ok;
     }
     case 'host:close': {

@@ -87,4 +87,36 @@ await revived.webSocketMessage(ws2, JSON.stringify({ t: 'host:select', qId: 'z1c
 if (!ws2.sent.some((m) => m.t === 'error')) throw new Error('auth check failed in DO');
 console.log('✓ DO enforces host authorization');
 
+// Admin revokes a phone session; the old socket must not keep the slot online.
+await revived.webSocketMessage(hostWs, JSON.stringify({ t: 'host:kick-team', teamId: joined.teamId }));
+const kickedState = phoneWs.sent.filter((m) => m.t === 'state').at(-1).room;
+if (kickedState.teams[0].claimed || kickedState.teams[0].connected) {
+  throw new Error('kicked team should be disconnected');
+}
+const staleAuth = makeWs();
+sockets.push(staleAuth);
+await revived.webSocketMessage(staleAuth, JSON.stringify({ t: 'auth', token: joined.token }));
+if (!staleAuth.sent.some((m) => m.t === 'error')) throw new Error('revoked token was accepted');
+await revived.webSocketMessage(phoneWs, JSON.stringify({ t: 'team:buzz' }));
+const afterOldBuzz = phoneWs.sent.filter((m) => m.t === 'state').at(-1).room;
+if (afterOldBuzz.buzzOrder.length !== 0) throw new Error('revoked socket could buzz');
+console.log('✓ DO revokes the old phone socket and slot');
+
+// A replacement phone can claim the freed slot and becomes the only online session.
+const replacement = makeWs();
+sockets.push(replacement);
+await revived.webSocketMessage(replacement, JSON.stringify({
+  t: 'join', code: 'DO123', name: 'Новая команда', emoji: '⚡', slot: 0, password: created.joinPassword,
+}));
+const replacementJoined = replacement.sent.find((m) => m.t === 'joined');
+if (!replacementJoined || replacementJoined.slot !== 0 || replacementJoined.token === joined.token) {
+  throw new Error('replacement could not reclaim the slot');
+}
+await revived.webSocketMessage(hostWs, JSON.stringify({ t: 'host:rename-team', teamId: joined.teamId, name: 'Обновлённые' }));
+const onlineState = replacement.sent.filter((m) => m.t === 'state').at(-1).room;
+if (!onlineState.teams[0].connected || onlineState.teams[0].name !== 'Обновлённые') {
+  throw new Error('replacement connection was not tracked');
+}
+console.log('✓ DO tracks only the replacement phone connection');
+
 console.log('\nCLOUDFLARE DO CHECKS PASSED ☁️');

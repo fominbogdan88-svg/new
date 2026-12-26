@@ -73,7 +73,9 @@ export default function TeamManagement({ teams, onAction }: Props) {
                     {team.emoji} {team.name}
                   </div>
                   <div className="text-xs text-[#e8dcc8]/40">
-                    {!team.claimed ? 'без телефона' : team.connected ? 'онлайн' : 'не в сети'}
+                    {!team.claimed
+                      ? team.manuallyScored ? 'без телефона · очки ведущего' : 'без телефона'
+                      : team.connected ? 'онлайн' : 'не в сети'}
                   </div>
                 </div>
                 <button

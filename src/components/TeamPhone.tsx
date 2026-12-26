@@ -5,6 +5,7 @@ import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedSlotOrder } from '../shared/team-order.mjs';
+import { isTeamWithResult } from '../shared/results.mjs';
 
 const EMOJIS = ['🦊', '⚡', '🐼', '🚀', '🔥', '🐸', '👾', '🎧', '💎', '🍕', '🦈', '🐉'];
 
@@ -70,7 +71,7 @@ export default function TeamPhone({
 
   const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
   const displayTeams = useMemo(() => (room ? fixedSlotOrder(room.teams) : []), [room]);
-  const ranked = useMemo(() => displayTeams.filter((team) => team.claimed), [displayTeams]);
+  const ranked = useMemo(() => displayTeams.filter(isTeamWithResult), [displayTeams]);
   const recentEvents: RoomEvent[] = room ? room.events.slice(-5).reverse() : [];
 
   if (!me || !room) {
@@ -233,7 +234,7 @@ export default function TeamPhone({
         <div className="text-right">
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Место</div>
           <div className="text-[#e8dcc8] text-2xl font-black">
-            #{rankForScore(ranked, me.score)} <span className="text-sm font-normal opacity-40">из {room.teams.filter((team) => team.claimed).length}</span>
+            #{rankForScore(ranked, me.score)} <span className="text-sm font-normal opacity-40">из {ranked.length}</span>
           </div>
         </div>
       </div>
@@ -418,7 +419,7 @@ export default function TeamPhone({
           <h2 className="text-2xl font-black text-[#c9a84c] mb-3">Игра окончена!</h2>
           {displayTeams.map((t) => (
             <div key={t.id} className={`flex items-center gap-2 rounded-xl p-2.5 mb-1.5 ${t.id === me.id ? 'bg-[#c9a84c]/15 border border-[#c9a84c]/30' : 'bg-[#0d2818]/50'}`}>
-              <span className="text-xl">{t.claimed ? ['🥇', '🥈', '🥉'][rankForScore(ranked, t.score) - 1] : '—'}</span>
+              <span className="text-xl">{isTeamWithResult(t) ? ['🥇', '🥈', '🥉'][rankForScore(ranked, t.score) - 1] : '—'}</span>
               <span>{t.emoji}</span>
               <span className="flex-1 text-left text-[#e8dcc8] text-sm font-semibold truncate">{t.name}</span>
               <span className="text-[#c9a84c] font-bold">{t.score}</span>

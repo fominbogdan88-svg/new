@@ -28,6 +28,7 @@ export default function SetupScreen({ onStart }: Props) {
       finalBet: 0,
       finalAnswer: '',
       claimed: false,
+      manuallyScored: false,
       connected: false,
     }));
     onStart(teams);

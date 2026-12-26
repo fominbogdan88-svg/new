@@ -7,6 +7,7 @@ export interface Team {
   finalBet: number;
   finalAnswer: string;
   claimed: boolean;
+  manuallyScored: boolean;
   connected: boolean;
 }
 
@@ -64,6 +65,7 @@ export interface RoomTeam {
   color: string;
   score: number;
   claimed: boolean;
+  manuallyScored: boolean;
   connected: boolean;
   buzzAt: number | null;
   answer: string;
@@ -146,5 +148,6 @@ export const toUiTeams = (room: Pick<RoomState, 'teams'>): Team[] =>
     finalBet: t.bet,
     finalAnswer: t.answer,
     claimed: t.claimed,
+    manuallyScored: t.manuallyScored,
     connected: t.connected,
   }));

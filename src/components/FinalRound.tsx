@@ -6,6 +6,7 @@ import ScoreBoard from './ScoreBoard';
 import { toUiTeams } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedSlotOrder, fixedTeamOrder } from '../shared/team-order.mjs';
+import { isTeamWithResult, resultSummary } from '../shared/results.mjs';
 
 export function FinalThemeSelection({
   themes,
@@ -158,45 +159,52 @@ export function FinalQuestionView({
 
 export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onRestart?: () => void }) {
   const ordered = fixedTeamOrder(toUiTeams(room));
-  const ranked = ordered.filter((team) => team.claimed);
-  const topScore = ranked.length ? Math.max(...ranked.map((team) => team.score)) : 0;
-  const winners = ranked.filter((team) => team.score === topScore);
+  const { ranked, topScore, winners } = resultSummary(ordered);
+  const hasWinners = winners.length > 0;
   const medal = (score: number) => ['🥇', '🥈', '🥉'][rankForScore(ranked, score) - 1];
+  const subtitle = winners.length > 1
+    ? 'Ничья — победа общая!'
+    : hasWinners ? 'С наступающим!' : 'Победитель не определён';
   return (
     <>
-      <Confetti />
+      {hasWinners && <Confetti />}
       <div className="screen">
         <div className="ny-card w-full max-w-2xl animate-slide-up p-5 text-center sm:p-8 md:p-12">
           <div className="mb-8">
             <div className="relative inline-block">
               <Trophy className="w-24 h-24 text-[#c9a84c] mx-auto mb-4 animate-float" />
-              <Crown className="w-10 h-10 text-yellow-400 absolute -top-4 left-1/2 -translate-x-1/2 animate-bounce" />
+              {hasWinners && <Crown className="w-10 h-10 text-yellow-400 absolute -top-4 left-1/2 -translate-x-1/2 animate-bounce" />}
             </div>
             <h1 className="title-gold mb-2 text-4xl sm:text-5xl md:text-6xl">
               Игра окончена!
             </h1>
-            <div className="divider text-base">{winners.length > 1 ? 'Ничья — победа общая!' : 'С наступающим!'}</div>
+            <div className="divider text-base">{subtitle}</div>
           </div>
 
           <div className="relative mb-8 rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-b from-[#c9a84c]/20 to-[#6e1f24]/20 p-6 animate-glow">
-            <p className="mb-2 text-sm uppercase tracking-widest text-[#e8dcc8]/60">🏆 {winners.length > 1 ? 'Победители' : 'Победитель'}</p>
-            {winners.map((team) => (
+            <p className="mb-2 text-sm uppercase tracking-widest text-[#e8dcc8]/60">
+              🏆 {winners.length > 1 ? 'Победители' : hasWinners ? 'Победитель' : 'Итоги игры'}
+            </p>
+            {hasWinners ? winners.map((team) => (
               <div key={team.id} className="title-gold text-3xl md:text-4xl">
                 <span className="mr-2 text-white">{team.emoji}</span>{team.name}
               </div>
-            ))}
-            <p className="mt-2 text-6xl font-black tabular-nums text-[#f1d67f]">{topScore}</p>
-            <p className="text-sm text-[#e8dcc8]/50">очков</p>
+            )) : (
+              <p className="py-3 text-lg text-[#e8dcc8]/60">Команды не подключались или не набрали очков</p>
+            )}
+            <p className="mt-2 text-6xl font-black tabular-nums text-[#f1d67f]">{topScore ?? '—'}</p>
+            {topScore !== null && <p className="text-sm text-[#e8dcc8]/50">очков</p>}
           </div>
 
           <div className="relative space-y-2 mb-8">
             {ordered.map((team) => {
+              const isWinner = winners.some((winner) => winner.id === team.id);
               return (
                 <div
                   key={team.id}
-                  className={`flex items-center gap-3 rounded-xl p-4 ${team.claimed && team.score === topScore ? 'bg-[#c9a84c]/10 border border-[#c9a84c]/30' : 'bg-[#0d2818]/40 border border-white/5'}`}
+                  className={`flex items-center gap-3 rounded-xl p-4 ${isWinner ? 'bg-[#c9a84c]/10 border border-[#c9a84c]/30' : 'bg-[#0d2818]/40 border border-white/5'}`}
                 >
-                  <span className="text-2xl w-10">{team.claimed ? medal(team.score) : '—'}</span>
+                  <span className="text-2xl w-10">{isTeamWithResult(team) ? medal(team.score) : '—'}</span>
                   <span className="text-xl">{team.emoji}</span>
                   <span className="text-[#e8dcc8] font-semibold min-w-0 flex-1 truncate text-left text-lg">{team.name}</span>
                   <span className="text-[#c9a84c] font-bold text-xl tabular-nums">{team.score}</span>

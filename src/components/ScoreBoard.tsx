@@ -3,6 +3,7 @@ import { Edit3, Minus, Plus, Trophy } from 'lucide-react';
 import { Team } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedTeamOrder } from '../shared/team-order.mjs';
+import { isTeamWithResult } from '../shared/results.mjs';
 
 interface Props {
   teams: Team[];
@@ -13,7 +14,7 @@ interface Props {
 }
 
 const statusFor = (team: Team) => !team.claimed
-  ? 'свободно'
+  ? team.manuallyScored || team.score !== 0 ? 'начислено вручную' : 'свободно'
   : team.connected ? 'на связи' : 'отключена';
 
 export default function ScoreBoard({ teams, onScoreChange, compact = false, sharedAmount = false }: Props) {
@@ -27,7 +28,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
   // Фиксированный порядок: слева команда 3, в центре 2, справа 1.
   // Очки используются только для рангов, а не для расположения карточек.
   const orderedTeams = fixedTeamOrder(teams);
-  const rankedTeams = orderedTeams.filter((team) => team.claimed);
+  const rankedTeams = orderedTeams.filter(isTeamWithResult);
   const [editingTeam, setEditingTeam] = useState<number | null>(null);
   const [customDelta, setCustomDelta] = useState('');
 
@@ -97,7 +98,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
     return (
       <div className="grid grid-cols-3 gap-2" aria-label="Очки и места команд: слева команда 3, в центре команда 2, справа команда 1">
         {orderedTeams.map((team) => {
-          const rank = team.claimed ? rankForScore(rankedTeams, team.score) : null;
+          const rank = isTeamWithResult(team) ? rankForScore(rankedTeams, team.score) : null;
           const status = statusFor(team);
           return (
             <div key={team.id} className={`min-w-0 rounded-2xl border bg-[#0d2818]/90 px-3 py-2 shadow-lg backdrop-blur ${rank === 1 && team.score > 0 ? 'border-[#f1d67f]/70' : 'border-[#c9a84c]/20'}`}
@@ -155,7 +156,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
       )}
       <div className="space-y-2">
         {orderedTeams.map((team) => {
-          const rank = team.claimed ? rankForScore(rankedTeams, team.score) : null;
+          const rank = isTeamWithResult(team) ? rankForScore(rankedTeams, team.score) : null;
           const status = statusFor(team);
           return (
             <div key={team.id} className="rounded-xl bg-[#0d2818]/70 px-3 py-2.5">

@@ -75,6 +75,7 @@ export function createRoom(code = randomToken(5)) {
       color: s.color,
       score: 0,
       claimed: false,
+      manuallyScored: false,
       token: null,
       connected: false,
       buzzAt: null,
@@ -358,6 +359,7 @@ export function publicRoom(room, viewer = null) {
         color: t.color,
         score: t.score,
         claimed: t.claimed,
+        manuallyScored: Boolean(t.manuallyScored),
         connected: t.connected,
         buzzAt: t.buzzAt,
         answer: admin || mine ? t.answer : '',
@@ -668,6 +670,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
         return { room, response: { t: 'error', message: 'Неверная сумма очков' } };
       }
       if (!team || delta === 0) return ok;
+      team.manuallyScored = true;
       team.score += delta;
       pushEvent(room, 'score', `${team.name}: ${delta > 0 ? '+' : '−'}${Math.abs(delta)}`, team.id);
       return ok;
@@ -818,7 +821,10 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.currentId = null;
       room.answerVisible = false;
       resetFinalState(room);
-      for (const t of room.teams) t.score = 0;
+      for (const t of room.teams) {
+        t.score = 0;
+        t.manuallyScored = false;
+      }
       resetQuestionFlags(room);
       pushEvent(room, 'start', 'Новая игра!');
       return ok;

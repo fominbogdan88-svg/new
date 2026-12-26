@@ -1,6 +1,8 @@
 /** WebSocket smoke test for the admin dashboard actions on the local server. */
 import { WebSocket } from 'ws';
 import { randomToken } from '../src/shared/engine.mjs';
+import { fixedSlotOrder } from '../src/shared/team-order.mjs';
+import { resultSummary } from '../src/shared/results.mjs';
 
 const url = process.env.WS_URL || 'ws://127.0.0.1:3000/ws';
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
@@ -59,6 +61,17 @@ const kicked = await action(host, { t: 'host:kick-team', teamId: joined.teamId }
 assert(!kicked.room.teams[0].connected, 'kicked phone is still marked online');
 assert(kicked.room.buzzOrder.length === 0, 'unexpected buzz before revocation');
 console.log('✓ server revokes the old phone connection');
+
+// Reproduce the reported screen: all slots are unclaimed, but the host scored them.
+await action(host, { t: 'host:score', teamId: 't1', delta: 475 }, (message) => message.t === 'state' && message.room.teams[0].score === 600, 'manual score t1');
+await action(host, { t: 'host:score', teamId: 't2', delta: 500 }, (message) => message.t === 'state' && message.room.teams[1].score === 500, 'manual score t2');
+const manualState = await action(host, { t: 'host:score', teamId: 't3', delta: 500 }, (message) => message.t === 'state' && message.room.teams[2].score === 500, 'manual score t3');
+assert(manualState.room.teams.every((team) => !team.claimed), 'manual scoring unexpectedly claimed a phone slot');
+assert(manualState.room.teams.every((team) => team.manuallyScored), 'manual scoring was not preserved in public state');
+const manualSummary = resultSummary(fixedSlotOrder(manualState.room.teams));
+assert(manualSummary.topScore === 600, 'manual top score is incorrect');
+assert(manualSummary.winners.length === 1 && manualSummary.winners[0].id === 't1', 'manual winner is incorrect');
+console.log('✓ server includes manually scored unclaimed teams in final standings');
 
 const stale = await open(`?room=${code}`);
 const staleError = waitFor(stale, (message) => message.t === 'error', 'stale token rejection');

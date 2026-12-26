@@ -6,6 +6,7 @@ import { toUiTeams, type Deck, type ModifierConfig, type RoomAccess, type RoomSt
 import AnswerReview from './AnswerReview';
 import ModifierPanel from './ModifierPanel';
 import ScoreBoard from './ScoreBoard';
+import TeamManagement from './TeamManagement';
 
 interface Props {
   room: RoomState;
@@ -60,6 +61,11 @@ export default function AdminPanel({
   const question = deck ? findQuestion(deck, room.currentId) : null;
   const finalTheme = deck && room.finalThemeIndex !== null ? deck.final.themes[room.finalThemeIndex] : null;
   const modifierDisabled = room.buzzOrder.length > 0 || room.teams.some((team) => team.verdict) || Boolean(room.modifier?.applied);
+  const firstBuzzer = room.teams.find((team) => team.id === room.buzzOrder[0]);
+  const buzzerQueue = room.buzzOrder.slice(1)
+    .map((id) => room.teams.find((team) => team.id === id)?.name)
+    .filter(Boolean)
+    .join(' → ');
   const nextLabel = !deck || !room
     ? ''
     : room.roundIndex < deck.rounds.length - 1
@@ -163,15 +169,25 @@ export default function AdminPanel({
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{categoryOf(deck, question.id)} · {question.value} очк.</div>
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{question.question}</p>
                 </div>
+                <div className="rounded-xl border border-green-500/30 bg-green-900/20 p-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-green-300">Правильный ответ</div>
+                  <p className="mt-1 text-lg font-bold text-green-200">✨ {question.answer}</p>
+                </div>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
-                    disabled={room.answerVisible}
-                    onClick={() => onAction({ t: 'host:reveal' })}
-                    className="rounded-lg border border-[#c9a84c]/35 bg-[#c9a84c]/15 px-4 py-2 text-sm font-bold text-[#c9a84c] disabled:opacity-40"
-                  >Показать ответ</button>
-                  {room.answerVisible && <span className="rounded-lg bg-[#c9a84c]/15 px-4 py-2 text-sm font-bold text-[#c9a84c]">✨ {question.answer}</span>}
+                    onClick={() => onAction({ t: room.answerVisible ? 'host:hide' : 'host:reveal' })}
+                    className="rounded-lg border border-[#c9a84c]/35 bg-[#c9a84c]/15 px-4 py-2 text-sm font-bold text-[#c9a84c] hover:bg-[#c9a84c]/25"
+                  >{room.answerVisible ? 'Скрыть ответ на табло' : 'Показать ответ на табло'}</button>
                 </div>
+                {room.buzzOrder.length > 0 && (
+                  <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-center text-sm">
+                    <div className="font-bold text-red-300">
+                      {firstBuzzer?.emoji} {firstBuzzer?.name} — первый на кнопке
+                    </div>
+                    {buzzerQueue && <div className="mt-1 text-xs text-[#e8dcc8]/50">Очередь: {buzzerQueue}</div>}
+                  </div>
+                )}
                 <ModifierPanel
                   teams={room.teams}
                   roundIndex={room.roundIndex}
@@ -235,14 +251,18 @@ export default function AdminPanel({
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">Финал · {finalTheme.theme}</div>
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{finalTheme.question}</p>
                 </div>
+                <div className="rounded-xl border border-green-500/30 bg-green-900/20 p-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-green-300">Правильный ответ финала</div>
+                  <p className="mt-1 text-lg font-bold text-green-200">✨ {finalTheme.answer}</p>
+                </div>
                 {room.stage === 'final-question' ? (
                   <button
                     type="button"
                     onClick={() => onAction({ t: 'host:final-reveal' })}
                     className="rounded-lg border border-[#c9a84c]/35 bg-[#c9a84c]/15 px-4 py-2 text-sm font-bold text-[#c9a84c]"
-                  >Показать правильный ответ</button>
+                  >Показать ответ на табло</button>
                 ) : (
-                  <div className="rounded-xl bg-[#c9a84c]/15 p-3 text-[#c9a84c]">✨ {finalTheme.answer}</div>
+                  <p className="text-center text-sm text-green-300">Ответ открыт на табло</p>
                 )}
                 <div className="space-y-2">
                   {room.teams.map((team) => (
@@ -290,7 +310,9 @@ export default function AdminPanel({
             <ScoreBoard
               teams={toUiTeams(room)}
               onScoreChange={onScoreChange}
+              sharedAmount
             />
+            <TeamManagement teams={room.teams} onAction={onAction} />
 
             <section className="rounded-2xl border border-[#c9a84c]/20 bg-[#0d2818]/45 p-4">
               <h3 className="mb-2 text-sm font-bold uppercase tracking-wider text-[#e8dcc8]/60">Ссылка админ-пульта</h3>

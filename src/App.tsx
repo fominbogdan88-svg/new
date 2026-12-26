@@ -75,6 +75,7 @@ export default function App() {
             setHostToken(null);
             saveSession(null);
           } else if (roomParam) {
+            saveSession(null);
             setRole('team');
             setTeamId(null);
           }
@@ -155,7 +156,10 @@ export default function App() {
         return;
       }
       if (room.stage === 'question') {
-        if (e.code === 'Space') { e.preventDefault(); send({ t: 'host:reveal' }); }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          send({ t: room.answerVisible ? 'host:hide' : 'host:reveal' });
+        }
         if (e.key === 'Escape') send({ t: 'host:close' });
         if (['1', '2', '3'].includes(e.key)) {
           const team = room.teams[Number(e.key) - 1];
@@ -422,7 +426,7 @@ export default function App() {
             showAnswer={room.answerVisible}
             modifier={room.modifier}
             roundIndex={room.roundIndex}
-            onReveal={() => send({ t: 'host:reveal' })}
+            onReveal={() => send({ t: room.answerVisible ? 'host:hide' : 'host:reveal' })}
             onVerdict={(teamId, verdict) => send({ t: 'host:verdict', teamId, verdict })}
             onModifier={(id, config) => send({ t: 'host:modifier', id, ...config })}
             onClose={() => send({ t: 'host:close' })}

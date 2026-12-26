@@ -7,13 +7,21 @@ interface Props {
   teams: Team[];
   onScoreChange: (teamId: number, delta: number) => void;
   compact?: boolean;
+  sharedAmount?: boolean;
 }
 
 const statusFor = (team: Team) => !team.claimed
   ? 'свободно'
   : team.connected ? 'на связи' : 'отключена';
 
-export default function ScoreBoard({ teams, onScoreChange, compact = false }: Props) {
+export default function ScoreBoard({ teams, onScoreChange, compact = false, sharedAmount = false }: Props) {
+  const [amount, setAmount] = useState('100');
+  const parsedAmount = Number(amount);
+  const scoreStep = sharedAmount
+    ? Number.isFinite(parsedAmount)
+      ? Math.min(Math.abs(Math.round(parsedAmount)), 1_000_000)
+      : 0
+    : 50;
   const sortedTeams = [
     ...sortByScore(teams.filter((team) => team.claimed)),
     ...sortByScore(teams.filter((team) => !team.claimed)),
@@ -38,18 +46,20 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false }: Pr
       <div className="flex gap-1">
         <button
           type="button"
-          onClick={() => onScoreChange(team.id, -50)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-900/40 text-red-300 hover:bg-red-800/50"
-          title="Снять 50 очков"
-          aria-label={`${team.name}: снять 50`}
-        ><Minus className="h-3.5 w-3.5" /></button>
+          disabled={!scoreStep}
+          onClick={() => onScoreChange(team.id, -scoreStep)}
+          className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-red-900/40 px-1.5 text-xs font-bold text-red-300 hover:bg-red-800/50 disabled:opacity-30"
+          title={`Снять ${scoreStep} очков`}
+          aria-label={`${team.name}: снять ${scoreStep}`}
+        ><Minus className="h-3.5 w-3.5" />{sharedAmount && scoreStep}</button>
         <button
           type="button"
-          onClick={() => onScoreChange(team.id, 50)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg bg-green-900/40 text-green-300 hover:bg-green-800/50"
-          title="Прибавить 50 очков"
-          aria-label={`${team.name}: прибавить 50`}
-        ><Plus className="h-3.5 w-3.5" /></button>
+          disabled={!scoreStep}
+          onClick={() => onScoreChange(team.id, scoreStep)}
+          className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-green-900/40 px-1.5 text-xs font-bold text-green-300 hover:bg-green-800/50 disabled:opacity-30"
+          title={`Прибавить ${scoreStep} очков`}
+          aria-label={`${team.name}: прибавить ${scoreStep}`}
+        ><Plus className="h-3.5 w-3.5" />{sharedAmount && scoreStep}</button>
         <button
           type="button"
           onClick={() => { setEditingTeam(editingTeam === team.id ? null : team.id); setCustomDelta(''); }}
@@ -125,6 +135,21 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false }: Pr
       <h3 className="mb-3 flex items-center justify-center gap-2 text-lg font-bold text-[#c9a84c]">
         <Trophy className="h-5 w-5" /> Места и очки
       </h3>
+      {sharedAmount && (
+        <label className="mb-3 flex items-center justify-center gap-2 text-sm text-[#e8dcc8]/60">
+          Сколько баллов
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={1_000_000}
+            step={1}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            className="w-28 rounded-lg border border-[#c9a84c]/40 bg-[#0d2818] px-3 py-2 text-center font-bold text-[#e8dcc8]"
+          />
+        </label>
+      )}
       <div className="space-y-2">
         {sortedTeams.map((team) => {
           const rank = team.claimed ? rankForScore(rankedTeams, team.score) : null;

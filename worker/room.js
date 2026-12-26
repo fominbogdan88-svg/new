@@ -18,11 +18,12 @@ export class GameRoom {
 
   connectedSlots() {
     const slots = new Set();
+    const room = this.room;
     for (const ws of this.state.getWebSockets()) {
       const auth = ws.deserializeAttachment();
-      if (auth?.role === 'team' && auth.slot !== null && auth.slot !== undefined) {
-        slots.add(auth.slot);
-      }
+      if (auth?.role !== 'team' || auth.slot === null || auth.slot === undefined || !room) continue;
+      const team = room.teams.find((item) => item.slot === auth.slot);
+      if (team?.claimed && team.id === auth.teamId && team.token === auth.token) slots.add(auth.slot);
     }
     return slots;
   }

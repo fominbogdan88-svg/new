@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
-import { createRoom, handleAction, publicRoom } from '../src/shared/engine.mjs';
+import { createRoom, handleAction, publicRoom, randomToken } from '../src/shared/engine.mjs';
+import { MAX_MEDIA_BYTES, cleanType, mediaError, mediaParts } from '../src/shared/media.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(root, 'dist');
@@ -17,6 +18,38 @@ const port = Number(process.env.PORT || 3000);
 const host = '0.0.0.0';
 
 const rooms = new Map();
+const media = new Map(); // `${room}/${id}` → { type, bytes }
+
+function handleMedia(req, res, code, id) {
+  const reply = (status, data) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(data));
+  };
+  const room = rooms.get(code);
+  if (req.method === 'GET' && id) {
+    const file = media.get(`${code}/${id}`);
+    if (!file) return reply(404, { error: 'Файл не найден' });
+    const part = mediaParts(file.bytes, file.type, req.headers.range);
+    res.writeHead(part.status, part.headers);
+    return res.end(part.body);
+  }
+  if (req.method !== 'POST' || id) return reply(405, { error: 'Метод не поддерживается' });
+  if (!room || req.headers['x-host-token'] !== room.hostToken) return reply(403, { error: 'Нет прав ведущего' });
+  const chunks = [];
+  let size = 0;
+  req.on('data', (chunk) => {
+    size += chunk.length;
+    if (size <= MAX_MEDIA_BYTES) chunks.push(chunk);
+  });
+  req.on('end', () => {
+    const type = cleanType(req.headers['content-type']);
+    const error = mediaError(type, size);
+    if (error) return reply(400, { error });
+    const fileId = randomToken(16);
+    media.set(`${code}/${fileId}`, { type, bytes: Buffer.concat(chunks) });
+    reply(200, { url: `/api/media/${code}/${fileId}` });
+  });
+}
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -27,6 +60,12 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
 };
 
 const server = http.createServer((req, res) => {
@@ -34,6 +73,11 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+    return;
+  }
+  const mediaPath = /^\/api\/media\/([A-Z0-9]{4,8})(?:\/([A-Z0-9]+))?$/.exec(url.pathname);
+  if (mediaPath) {
+    handleMedia(req, res, mediaPath[1], mediaPath[2]);
     return;
   }
   let filePath = path.join(distDir, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname));
@@ -95,10 +139,10 @@ function connectedSlots(room) {
 }
 
 function broadcast(room) {
-  const payload = JSON.stringify({ t: 'state', room: publicRoom(room) });
   for (const client of wss.clients) {
     if (client.readyState === WebSocket.OPEN && client.meta?.code === room.code) {
-      client.send(payload);
+      // Каждому соединению — только то, что положено его роли.
+      client.send(JSON.stringify({ t: 'state', room: publicRoom(room, client.meta) }));
     }
   }
 }
@@ -112,7 +156,7 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(String(raw)); } catch { return; }
-    const auth = { role: ws.meta.role, token: ws.meta.token, teamId: ws.meta.teamId };
+    const auth = { role: ws.meta.role, view: ws.meta.view, token: ws.meta.token, teamId: ws.meta.teamId };
 
     if (msg.t === 'create') {
       const existing = rooms.get(ws.meta.code);
@@ -123,14 +167,14 @@ wss.on('connection', (ws) => {
         ws.send(JSON.stringify({ t: 'error', message: 'Этот код уже занят, создайте новый.' }));
         return;
       }
-      const fresh = createRoom(ws.meta.code || undefined, msg.deckId);
+      const fresh = createRoom(ws.meta.code || undefined);
       rooms.set(fresh.code, fresh);
       ws.meta.code = fresh.code;
-      ws.meta = { code: fresh.code, role: 'host', token: fresh.hostToken, teamId: null, slot: null, alive: true };
+      ws.meta = { code: fresh.code, role: 'host', view: 'admin', token: fresh.hostToken, teamId: null, slot: null, alive: true };
       ws.send(JSON.stringify({
         t: 'created', code: fresh.code, hostToken: fresh.hostToken,
         joinPassword: fresh.joinPassword, adminPassword: fresh.adminPassword,
-        room: publicRoom(fresh),
+        room: publicRoom(fresh, ws.meta),
       }));
       return;
     }
@@ -156,6 +200,8 @@ wss.on('connection', (ws) => {
       Object.assign(ws.meta, result.authPatch);
       ws.send(JSON.stringify(result.response));
     }
+    // Пересчитать «на связи» уже с новой ролью этого соединения.
+    handleAction(room, { t: 'noop' }, null, connectedSlots(room));
     broadcast(room);
   });
 

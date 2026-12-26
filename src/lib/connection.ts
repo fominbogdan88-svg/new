@@ -6,7 +6,7 @@ export type Handlers = {
   onState?: (room: RoomState) => void;
   onCreated?: (code: string, hostToken: string, room: RoomState, access?: RoomAccess) => void;
   onJoined?: (teamId: string, slot: number, token: string, room: RoomState) => void;
-  onAuthed?: (role: 'host' | 'team', room: RoomState, token?: string, access?: RoomAccess, teamId?: string) => void;
+  onAuthed?: (role: 'host' | 'screen' | 'team', room: RoomState, token?: string, access?: RoomAccess, teamId?: string) => void;
   onError?: (message: string) => void;
   onStatus?: (status: ConnStatus) => void;
 };
@@ -21,7 +21,10 @@ export class ShowConnection {
   private timer: number | null = null;
   private queue: object[] = [];
 
-  constructor(url: string, token: string | null, handlers: Partial<Handlers>) {
+  private view?: 'screen';
+
+  constructor(url: string, token: string | null, handlers: Partial<Handlers>, view?: 'screen') {
+    this.view = view;
     this.url = url;
     this.token = token;
     this.handlers = handlers;
@@ -36,7 +39,7 @@ export class ShowConnection {
     ws.onopen = () => {
       this.retry = 0;
       this.handlers.onStatus?.('online');
-      if (this.token) this.send({ t: 'auth', token: this.token });
+      if (this.token) this.send({ t: 'auth', token: this.token, view: this.view });
       const queued = this.queue.splice(0);
       for (const msg of queued) this.send(msg);
     };
@@ -102,22 +105,28 @@ export class ShowConnection {
   }
 }
 
-export const wsUrl = (roomCode: string | null, create = false, deckId?: string) => {
+export const wsUrl = (roomCode: string | null, create = false) => {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const params = new URLSearchParams();
   if (roomCode) params.set('room', roomCode);
-  if (create) {
-    params.set('create', '1');
-    if (deckId) params.set('deck', deckId);
-  }
+  if (create) params.set('create', '1');
   return `${proto}//${location.host}/ws?${params.toString()}`;
 };
 
-export const roomShareUrl = (code: string) =>
-  `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
+const pageUrl = (query: string) => `${location.origin}${location.pathname}?${query}`;
 
-export const hostShareUrl = (code: string) =>
-  `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&host=1`;
+export const roomShareUrl = (code: string) => pageUrl(`room=${encodeURIComponent(code)}`);
+export const screenShareUrl = (code: string) => pageUrl(`room=${encodeURIComponent(code)}&screen=1`);
+export const adminShareUrl = (code: string) => pageUrl(`room=${encodeURIComponent(code)}&admin=1`);
 
-export const adminShareUrl = (code: string) =>
-  `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&admin=1`;
+/** Загрузка фото/аудио ведущим. Возвращает адрес файла. */
+export async function uploadMedia(code: string, hostToken: string, file: File): Promise<string> {
+  const response = await fetch(`/api/media/${code}`, {
+    method: 'POST',
+    headers: { 'content-type': file.type, 'x-host-token': hostToken },
+    body: file,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.url) throw new Error(data.error || 'Не удалось загрузить файл');
+  return data.url;
+}

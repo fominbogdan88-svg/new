@@ -21,6 +21,10 @@ export default {
       const id = env.GAME_ROOM.idFromName(code);
       return env.GAME_ROOM.get(id).fetch(request);
     }
+    const media = /^\/api\/media\/([A-Z0-9]{4,8})(?:\/[A-Z0-9]+)?$/.exec(url.pathname);
+    if (media) {
+      return env.GAME_ROOM.get(env.GAME_ROOM.idFromName(media[1])).fetch(request);
+    }
     return env.ASSETS.fetch(request);
   },
 };

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { modifiersForRound } from '../shared/modifiers.mjs';
+import { fixedSlotOrder } from '../shared/team-order.mjs';
 import type { ModifierConfig, RoomModifier, RoomTeam } from '../types';
 
 interface Props {
@@ -113,7 +114,7 @@ export default function ModifierPanel({
               onChange={(event) => setTeamId(event.target.value)}
               className="w-full bg-[#0d2818] border border-[#c9a84c]/30 rounded-lg px-2 py-2 text-[#e8dcc8] text-sm disabled:opacity-50"
             >
-              {teams.map((team) => <option key={team.id} value={team.id}>{team.emoji} {team.name}</option>)}
+              {fixedSlotOrder(teams).map((team) => <option key={team.id} value={team.id}>{team.emoji} {team.name}</option>)}
             </select>
           </label>
         )}
@@ -127,7 +128,7 @@ export default function ModifierPanel({
               onChange={(event) => setTeamId2(event.target.value)}
               className="w-full bg-[#0d2818] border border-[#c9a84c]/30 rounded-lg px-2 py-2 text-[#e8dcc8] text-sm disabled:opacity-50"
             >
-              {teams.map((team) => <option key={team.id} value={team.id}>{team.emoji} {team.name}</option>)}
+              {fixedSlotOrder(teams).map((team) => <option key={team.id} value={team.id}>{team.emoji} {team.name}</option>)}
             </select>
           </label>
         )}

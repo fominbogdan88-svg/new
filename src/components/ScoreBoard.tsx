@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Edit3, Minus, Plus, Trophy } from 'lucide-react';
 import { Team } from '../types';
-import { rankForScore, sortByScore } from '../utils/ranking';
+import { rankForScore } from '../utils/ranking';
+import { fixedTeamOrder } from '../shared/team-order.mjs';
 
 interface Props {
   teams: Team[];
-  onScoreChange: (teamId: number, delta: number) => void;
+  /** Без обработчика табло только показывает очки (общий экран). */
+  onScoreChange?: (teamId: number, delta: number) => void;
   compact?: boolean;
   sharedAmount?: boolean;
 }
@@ -22,11 +24,10 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
       ? Math.min(Math.abs(Math.round(parsedAmount)), 1_000_000)
       : 0
     : 50;
-  const sortedTeams = [
-    ...sortByScore(teams.filter((team) => team.claimed)),
-    ...sortByScore(teams.filter((team) => !team.claimed)),
-  ];
-  const rankedTeams = sortedTeams.filter((team) => team.claimed);
+  // Фиксированный порядок: слева команда 3, в центре 2, справа 1.
+  // Очки используются только для рангов, а не для расположения карточек.
+  const orderedTeams = fixedTeamOrder(teams);
+  const rankedTeams = orderedTeams.filter((team) => team.claimed);
   const [editingTeam, setEditingTeam] = useState<number | null>(null);
   const [customDelta, setCustomDelta] = useState('');
 
@@ -37,7 +38,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
 
   const applyCustomDelta = (teamId: number) => {
     const delta = Number(customDelta);
-    if (Number.isFinite(delta) && delta !== 0) onScoreChange(teamId, Math.round(delta));
+    if (Number.isFinite(delta) && delta !== 0) onScoreChange?.(teamId, Math.round(delta));
     closeEditor();
   };
 
@@ -47,7 +48,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
         <button
           type="button"
           disabled={!scoreStep}
-          onClick={() => onScoreChange(team.id, -scoreStep)}
+          onClick={() => onScoreChange?.(team.id, -scoreStep)}
           className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-red-900/40 px-1.5 text-xs font-bold text-red-300 hover:bg-red-800/50 disabled:opacity-30"
           title={`Снять ${scoreStep} очков`}
           aria-label={`${team.name}: снять ${scoreStep}`}
@@ -55,7 +56,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
         <button
           type="button"
           disabled={!scoreStep}
-          onClick={() => onScoreChange(team.id, scoreStep)}
+          onClick={() => onScoreChange?.(team.id, scoreStep)}
           className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-green-900/40 px-1.5 text-xs font-bold text-green-300 hover:bg-green-800/50 disabled:opacity-30"
           title={`Прибавить ${scoreStep} очков`}
           aria-label={`${team.name}: прибавить ${scoreStep}`}
@@ -94,8 +95,8 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
 
   if (compact) {
     return (
-      <div className="grid gap-2 sm:grid-cols-3" aria-label="Очки и места команд">
-        {sortedTeams.map((team) => {
+      <div className="grid grid-cols-3 gap-2" aria-label="Очки и места команд: слева команда 3, в центре команда 2, справа команда 1">
+        {orderedTeams.map((team) => {
           const rank = team.claimed ? rankForScore(rankedTeams, team.score) : null;
           const status = statusFor(team);
           return (
@@ -118,11 +119,13 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
                   <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{team.score}</span>
                   <span className="text-[10px] uppercase text-[#e8dcc8]/40">очк.</span>
                 </div>
-                {controls(team)}
+                {onScoreChange && controls(team)}
               </div>
-              <div className={`mt-1 text-[10px] ${team.claimed && team.connected ? 'text-green-400/70' : 'text-[#e8dcc8]/35'}`}>
-                {status}
-              </div>
+              {onScoreChange && (
+                <div className={`mt-1 text-[10px] ${team.claimed && team.connected ? 'text-green-400/70' : 'text-[#e8dcc8]/35'}`}>
+                  {status}
+                </div>
+              )}
             </div>
           );
         })}
@@ -151,7 +154,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
         </label>
       )}
       <div className="space-y-2">
-        {sortedTeams.map((team) => {
+        {orderedTeams.map((team) => {
           const rank = team.claimed ? rankForScore(rankedTeams, team.score) : null;
           const status = statusFor(team);
           return (
@@ -169,7 +172,7 @@ export default function ScoreBoard({ teams, onScoreChange, compact = false, shar
                   <span className="text-2xl font-black tabular-nums text-[#c9a84c]">{team.score}</span>
                   <span className="ml-1 text-[10px] uppercase text-[#e8dcc8]/40">очк.</span>
                 </div>
-                {controls(team)}
+                {onScoreChange && controls(team)}
               </div>
             </div>
           );

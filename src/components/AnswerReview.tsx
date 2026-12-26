@@ -27,7 +27,7 @@ export default function AnswerReview({ teams, modifier, questionValue, onVerdict
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
-        {teams.map((team, index) => {
+        {teams.map((team) => {
           const status = team.verdict;
           const isRestricted = Boolean(restrictedTeamId && team.id !== restrictedTeamId);
           const hasImmunity = modifier?.id === 'immunity' && modifier.teamId === team.id;
@@ -59,7 +59,7 @@ export default function AnswerReview({ teams, modifier, questionValue, onVerdict
               }`}
             >
               <div className="flex items-center gap-2">
-                <span className="text-[#c9a84c]/50 text-xs w-4">{index + 1}.</span>
+                <span className="text-[#c9a84c]/50 text-xs w-4">{team.slot + 1}.</span>
                 <span className="text-[#e8dcc8] font-medium flex-1 truncate text-sm">
                   {team.emoji} {team.name}
                 </span>

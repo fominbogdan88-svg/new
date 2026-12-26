@@ -19,10 +19,11 @@ interface Props {
   onAnswer: (text: string) => void;
   onBet: (amount: number) => void;
   onProfile: (name: string, emoji: string) => void;
+  onEliminate: (index: number) => void;
 }
 
 export default function TeamPhone({
-  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onBet, onProfile,
+  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onBet, onProfile, onEliminate,
 }: Props) {
   const [code, setCode] = useState(roomCodeFromUrl || '');
   const [name, setName] = useState('');
@@ -40,6 +41,10 @@ export default function TeamPhone({
   const me = room?.teams.find((t) => t.id === teamId && t.claimed) || null;
   const question = room?.stage === 'question' ? room.question : null;
   const finalTheme = room?.final.current || null;
+  const finalTurnTeam = room?.final.turnTeamId
+    ? room.teams.find((team) => team.id === room.final.turnTeamId) || null
+    : null;
+  const myFinalTurn = Boolean(room && me && room.final.turnTeamId === me.id);
   const passwordRequired = room?.joinPasswordRequired ?? true;
   const normalizedPassword = password.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -304,6 +309,45 @@ export default function TeamPhone({
         </div>
       )}
 
+      {room.stage === 'final-themes' && (
+        <div className="ny-card mb-4 animate-slide-up p-5">
+          <div className="text-center mb-3">
+            <div className="text-[#c9a84c] text-2xl font-black">🎄 ФИНАЛ · ОТСЕВ ТЕМ</div>
+            <div className="text-[#e8dcc8]/60 text-xs mt-1">Осталось тем: {room.final.remaining}</div>
+          </div>
+          <p className="text-center text-sm text-[#e8dcc8]/70 mb-4">
+            {myFinalTurn
+              ? 'Твой ход — нажми на тему, которую нужно убрать.'
+              : finalTurnTeam
+                ? `Сейчас ход команды ${finalTurnTeam.emoji} ${finalTurnTeam.name}.`
+                : 'Ожидаем подключение команды.'}
+          </p>
+          <div className="grid gap-2">
+            {room.final.themes.map((theme, poolIndex) => {
+              const index = room.final.themeIndices[poolIndex] ?? poolIndex;
+              return (
+                <button
+                  type="button"
+                  key={`${index}-${theme}`}
+                  disabled={!myFinalTurn}
+                  onClick={() => onEliminate(index)}
+                  className="flex items-center gap-3 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/60 p-3 text-left text-[#e8dcc8] enabled:hover:border-[#c9a84c] enabled:hover:bg-[#c9a84c]/10 disabled:cursor-default"
+                >
+                  <span className="w-8 h-8 shrink-0 rounded-lg bg-[#c9a84c]/15 text-[#c9a84c] flex items-center justify-center font-black">
+                    {poolIndex + 1}
+                  </span>
+                  <span className="flex-1 font-bold">{theme}</span>
+                  {myFinalTurn && <span className="text-xs text-[#c9a84c]">Убрать →</span>}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-center text-[#e8dcc8]/40 text-xs mt-3">
+            Ходы по очереди: команда 1 → команда 2 → команда 3. Когда останется одна тема, начнутся ставки.
+          </p>
+        </div>
+      )}
+
       {room.stage === 'final-bets' && (
         <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="text-center mb-3">
@@ -383,7 +427,7 @@ export default function TeamPhone({
         </div>
       )}
 
-      {(room.stage === 'lobby' || room.stage === 'board' || room.stage === 'final-themes') && (
+      {(room.stage === 'lobby' || room.stage === 'board') && (
         <div className="ny-card mb-4 p-8 text-center">
           <div className="mb-3 animate-float text-5xl">🎄</div>
           <p className="text-[#e8dcc8] font-semibold">Вы в команде — ждём вопрос от ведущего</p>

@@ -261,6 +261,7 @@ export default function App() {
             onAnswer={(text) => send({ t: 'team:answer', text })}
             onBet={(amount) => send({ t: 'team:bet', amount })}
             onProfile={(name, emoji) => send({ t: 'team:profile', name, emoji })}
+            onEliminate={(index) => send({ t: 'team:final-eliminate', index })}
           />
         </div>
       </div>
@@ -375,11 +376,14 @@ export default function App() {
         {screen?.stage === 'final-themes' && (
           <FinalThemeSelection
             themes={screen.final.themes}
-            onSelect={canControl ? (index) => send({ t: 'host:final-theme', index }) : undefined}
+            themeIndices={screen.final.themeIndices}
+            teams={screen.teams}
+            turnTeamId={screen.final.turnTeamId}
+            onEliminate={canControl ? (index) => send({ t: 'host:final-eliminate', index }) : undefined}
           />
         )}
 
-        {screen?.stage === 'final-bets' && <FinalBetting teams={screen.teams} />}
+        {screen?.stage === 'final-bets' && <FinalBetting teams={screen.teams} theme={screen.final.current?.theme} />}
 
         {(screen?.stage === 'final-question' || screen?.stage === 'final-answer') && screen.final.current && (
           <FinalQuestionView finalQ={screen.final.current} teams={screen.teams} audioNonce={screen.audioNonce} />

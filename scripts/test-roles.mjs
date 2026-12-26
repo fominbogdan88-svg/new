@@ -49,8 +49,14 @@ console.log('✓ photo and audio questions');
 
 act({ t: 'host:close' });
 room.stage = 'final-themes';
+room.finalThemeOrder = [0, 1];
+room.finalEliminated = [];
+room.finalTurnSlot = 0;
 room.teams[0].score = 500;
-act({ t: 'host:final-theme', index: 0 });
+// The current team removes one theme; the last remaining theme goes to bets.
+act({ t: 'team:final-eliminate', index: 1 }, a);
+assert.equal(room.stage, 'final-bets');
+assert.equal(room.finalThemeIndex, 0);
 act({ t: 'team:bet', amount: 200 }, a);
 assert.equal(publicRoom(room, screen).teams[0].bet, 0);
 assert.equal(publicRoom(room, screen).teams[0].betPlaced, true);

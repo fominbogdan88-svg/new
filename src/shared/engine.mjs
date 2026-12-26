@@ -7,6 +7,7 @@ import { MODIFIER_MAP } from './modifiers.mjs';
 export const DEFAULT_DECK_ID = 'zoomer';
 export const DECKS = { zoomer };
 export const DECK_LIST = [zoomer];
+export const FINAL_POOL_SIZE = 16;
 export const TEAM_SLOTS = [
   { color: '#e74c3c', emoji: '🦊' },
   { color: '#3498db', emoji: '⚡' },
@@ -21,6 +22,23 @@ const rand = (n) => {
 };
 export const randomToken = (len = 20) =>
   rand(len).map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+
+/**
+ * Original indices of the themes taking part in the elimination round.
+ * The deck can contain a larger question bank (21 New Year questions), while
+ * every game starts with exactly 16 themes. Indices stay stable after a theme
+ * is removed, so media attachments and reconnects never point at another question.
+ */
+export function finalPoolIndices(deck) {
+  const themes = deck?.final?.themes || [];
+  const configured = deck?.final?.eliminationThemeIndices;
+  const source = Array.isArray(configured) && configured.length
+    ? configured
+    : themes.map((_, index) => index);
+  return [...new Set(source)]
+    .filter((index) => Number.isInteger(index) && index >= 0 && index < themes.length)
+    .slice(0, FINAL_POOL_SIZE);
+}
 
 const normalizePassword = (value) =>
   String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
@@ -45,6 +63,10 @@ export function createRoom(code = randomToken(5)) {
     answerVisible: false,
     modifier: null,
     finalThemeIndex: null,
+    // Original deck indices still in the elimination pool and the audit trail.
+    finalThemeOrder: [],
+    finalEliminated: [],
+    finalTurnSlot: null,
     teams: TEAM_SLOTS.map((s, i) => ({
       id: `t${i + 1}`,
       slot: i,
@@ -75,15 +97,18 @@ export function createRoom(code = randomToken(5)) {
  * question progress so no old question id can leak into the new deck.
  */
 export function normalizeRoom(room) {
-  if (!room || DECKS[room.deckId]) return room;
-  room.deckId = DEFAULT_DECK_ID;
-  room.roundIndex = 0;
-  room.answered = [];
-  room.currentId = null;
-  room.answerVisible = false;
-  room.modifier = null;
-  room.finalThemeIndex = null;
-  if (room.stage !== 'lobby' && room.stage !== 'results') room.stage = 'board';
+  if (!room) return room;
+  if (!DECKS[room.deckId]) {
+    room.deckId = DEFAULT_DECK_ID;
+    room.roundIndex = 0;
+    room.answered = [];
+    room.currentId = null;
+    room.answerVisible = false;
+    room.modifier = null;
+    resetFinalState(room);
+    if (room.stage !== 'lobby' && room.stage !== 'results') room.stage = 'board';
+  }
+  normalizeFinalState(room, DECKS[room.deckId]);
   return room;
 }
 
@@ -104,6 +129,65 @@ function resetQuestionFlags(room) {
     t.bet = 0;
     t.betPlaced = false;
   }
+}
+
+function resetFinalState(room) {
+  room.finalThemeIndex = null;
+  room.finalThemeOrder = [];
+  room.finalEliminated = [];
+  room.finalTurnSlot = null;
+}
+
+function claimedFinalSlots(room) {
+  return room.teams
+    .filter((team) => team.claimed)
+    .map((team) => team.slot)
+    .sort((a, b) => a - b);
+}
+
+function nextFinalSlot(room, fromSlot) {
+  const slots = claimedFinalSlots(room);
+  if (!slots.length) return null;
+  if (fromSlot === null || fromSlot === undefined) return slots[0];
+  return slots.find((slot) => slot > fromSlot) ?? slots[0];
+}
+
+function currentFinalTeam(room) {
+  if (room.finalTurnSlot === null || room.finalTurnSlot === undefined) return null;
+  return room.teams.find((team) => team.slot === room.finalTurnSlot && team.claimed) || null;
+}
+
+/** Keep the turn valid if a team leaves or joins during the elimination. */
+function repairFinalTurn(room) {
+  if (room.stage !== 'final-themes') return;
+  const slots = claimedFinalSlots(room);
+  if (!slots.length) {
+    room.finalTurnSlot = null;
+    return;
+  }
+  if (!currentFinalTeam(room)) room.finalTurnSlot = nextFinalSlot(room, room.finalTurnSlot);
+}
+
+/** Migrate rooms saved before team elimination without resetting live pools. */
+function normalizeFinalState(room, deck) {
+  if (!Array.isArray(room.finalThemeOrder)) room.finalThemeOrder = [];
+  if (!Array.isArray(room.finalEliminated)) room.finalEliminated = [];
+  const validIndices = new Set((deck.final?.themes || []).map((_, index) => index));
+  room.finalThemeOrder = room.finalThemeOrder.filter((index) => validIndices.has(index));
+  room.finalEliminated = room.finalEliminated.filter((index) => validIndices.has(index));
+
+  // A manually restored/old final-themes room gets a fresh 16-theme pool.
+  if (room.stage === 'final-themes') room.finalThemeIndex = null;
+  if (room.stage === 'final-themes' && room.finalThemeOrder.length === 0 && room.finalEliminated.length === 0) {
+    room.finalThemeOrder = finalPoolIndices(deck);
+  }
+  if (room.finalThemeOrder.length === 0 && Number.isInteger(room.finalThemeIndex) && validIndices.has(room.finalThemeIndex)) {
+    room.finalThemeOrder = [room.finalThemeIndex];
+  }
+  if (room.finalThemeIndex !== null && room.finalThemeIndex !== undefined && !validIndices.has(room.finalThemeIndex)) {
+    room.finalThemeIndex = null;
+  }
+  repairFinalTurn(room);
 }
 
 function accessFor(room) {
@@ -193,6 +277,11 @@ export function publicRoom(room, viewer = null) {
   const deck = DECKS[room.deckId];
   const round = deck.rounds[room.roundIndex];
   const inFinal = room.stage === 'final-question' || room.stage === 'final-answer';
+  const finalPool = Array.isArray(room.finalThemeOrder)
+    ? room.finalThemeOrder.filter((index) => Number.isInteger(index) && index >= 0 && index < deck.final.themes.length)
+    : [];
+  const activeFinalThemes = finalPool.map((index) => deck.final.themes[index]).filter(Boolean);
+  const finalTurnTeam = room.stage === 'final-themes' ? currentFinalTeam(room) : null;
 
   let question = null;
   if (insider && room.stage === 'question') {
@@ -210,14 +299,15 @@ export function publicRoom(room, viewer = null) {
   }
 
   let finalCurrent = null;
-  const theme = room.finalThemeIndex === null ? null : deck.final.themes[room.finalThemeIndex];
+  const selectedFinalIndex = Number.isInteger(room.finalThemeIndex) ? room.finalThemeIndex : null;
+  const theme = selectedFinalIndex === null ? null : deck.final.themes[selectedFinalIndex];
   if (insider && theme) {
     const shown = admin || inFinal;
     finalCurrent = {
       theme: theme.theme,
       question: shown ? theme.question : null,
       answer: admin || (inFinal && room.answerVisible) ? theme.answer : null,
-      ...(shown ? mediaFor(room, finalKey(room.deckId, room.finalThemeIndex), theme) : { image: null, audio: null }),
+      ...(shown ? mediaFor(room, finalKey(room.deckId, selectedFinalIndex), theme) : { image: null, audio: null }),
     };
   }
 
@@ -238,12 +328,25 @@ export function publicRoom(room, viewer = null) {
     answerVisible: room.answerVisible,
     audioNonce: room.audioNonce || 0,
     modifier: publicModifier(room.modifier),
-    finalThemeIndex: room.finalThemeIndex,
+    finalThemeIndex: selectedFinalIndex,
     board: insider && round
       ? round.categories.map((c) => ({ name: c.name, questions: c.questions.map((q) => ({ id: q.id, value: q.value })) }))
       : [],
     question,
-    final: insider ? { themes: deck.final.themes.map((t) => t.theme), current: finalCurrent } : { themes: [], current: null },
+    final: insider ? {
+      // Only themes still in the pool are sent. Eliminated themes disappear
+      // from every client instead of remaining as disabled choices.
+      themes: activeFinalThemes.map((theme) => theme.theme),
+      themeIndices: finalPool,
+      current: finalCurrent,
+      remaining: activeFinalThemes.length,
+      bankSize: deck.final.themes.length,
+      turnSlot: finalTurnTeam?.slot ?? null,
+      turnTeamId: finalTurnTeam?.id ?? null,
+    } : {
+      themes: [], themeIndices: [], current: null, remaining: 0, bankSize: 0,
+      turnSlot: null, turnTeamId: null,
+    },
     mediaList: admin ? mediaList(room, deck) : null,
     teams: room.teams.map((t) => {
       const mine = own?.id === t.id;
@@ -268,6 +371,69 @@ export function publicRoom(room, viewer = null) {
     events: room.events,
     seq: room.seq,
   };
+}
+
+function finalThemeIndexFromMessage(room, msg) {
+  if (msg.poolIndex !== undefined) {
+    const poolIndex = Number(msg.poolIndex);
+    return Number.isInteger(poolIndex) ? room.finalThemeOrder[poolIndex] : null;
+  }
+  const rawIndex = msg.themeIndex ?? msg.index;
+  if (rawIndex === undefined || rawIndex === null || rawIndex === '') return null;
+  const index = Number(rawIndex);
+  return Number.isInteger(index) ? index : null;
+}
+
+/**
+ * Remove one theme and advance the fixed slot-based turn: 1 → 2 → 3 → 1.
+ * A host can perform the same action as a fallback for a disconnected phone;
+ * phone actions are accepted only from the team whose turn it is.
+ */
+function eliminateFinalTheme(room, msg, actorTeam, hostFallback = false) {
+  if (room.stage !== 'final-themes') return null;
+  if (!Array.isArray(room.finalThemeOrder)) room.finalThemeOrder = [];
+  if (room.finalThemeOrder.length <= 1) return null;
+
+  const turnTeam = currentFinalTeam(room);
+  if (!hostFallback) {
+    if (!actorTeam || !actorTeam.claimed) return { t: 'error', message: 'Сначала подключите команду' };
+    if (!turnTeam || turnTeam.id !== actorTeam.id) {
+      return {
+        t: 'error',
+        message: turnTeam ? `Сейчас ход команды ${turnTeam.name}` : 'Сейчас нет команды, которая может убрать тему',
+      };
+    }
+  }
+
+  const index = finalThemeIndexFromMessage(room, msg);
+  const poolPosition = room.finalThemeOrder.indexOf(index);
+  if (index === null || poolPosition === -1) {
+    return { t: 'error', message: 'Этой темы уже нет в пуле' };
+  }
+
+  // The host fallback acts for the current team, preserving the same turn order.
+  const actingTeam = hostFallback ? turnTeam : actorTeam;
+  const [removedIndex] = room.finalThemeOrder.splice(poolPosition, 1);
+  if (!room.finalEliminated.includes(removedIndex)) room.finalEliminated.push(removedIndex);
+  const removedTheme = DECKS[room.deckId].final.themes[removedIndex];
+  pushEvent(
+    room,
+    'final-eliminate',
+    `${actingTeam ? `${actingTeam.emoji} ${actingTeam.name}` : 'Ведущий'}: тема «${removedTheme.theme}» убрана`,
+    actingTeam?.id || null,
+  );
+
+  if (room.finalThemeOrder.length === 1) {
+    room.finalThemeIndex = room.finalThemeOrder[0];
+    room.stage = 'final-bets';
+    room.finalTurnSlot = null;
+    resetQuestionFlags(room);
+    const remainingTheme = DECKS[room.deckId].final.themes[room.finalThemeIndex] || removedTheme;
+    pushEvent(room, 'final', `Осталась тема «${remainingTheme.theme}». Команды делают ставки`);
+  } else {
+    room.finalTurnSlot = nextFinalSlot(room, actingTeam?.slot ?? room.finalTurnSlot);
+  }
+  return null;
 }
 
 /**
@@ -336,6 +502,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.roundIndex = 0;
       room.stage = 'lobby';
       room.modifier = null;
+      resetFinalState(room);
       pushEvent(room, 'system', `Игра: ${DECKS[DEFAULT_DECK_ID].title}`);
       return ok;
     }
@@ -362,7 +529,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answered = [];
       room.currentId = null;
       room.answerVisible = false;
-      room.finalThemeIndex = null;
+      resetFinalState(room);
       resetQuestionFlags(room);
       pushEvent(room, 'start', 'Шоу началось!');
       return ok;
@@ -525,6 +692,9 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       team.token = null;
       team.claimed = false;
       team.connected = false;
+      if (room.stage === 'final-themes' && room.finalTurnSlot === team.slot) {
+        room.finalTurnSlot = nextFinalSlot(room, team.slot);
+      }
       pushEvent(room, 'system', `${team.emoji} ${name} отключена`, team.id);
       return ok;
     }
@@ -543,11 +713,25 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (room.stage !== 'board') return ok;
       const deck = DECKS[room.deckId];
       if (room.roundIndex >= deck.rounds.length - 1) {
-        room.stage = 'final-themes';
-        room.finalThemeIndex = deck.final.themes.length === 1 ? 0 : null;
-        if (room.finalThemeIndex !== null) room.stage = 'final-bets';
+        const pool = finalPoolIndices(deck);
+        room.finalThemeOrder = pool;
+        room.finalEliminated = [];
+        room.finalThemeIndex = null;
+        room.finalTurnSlot = claimedFinalSlots(room)[0] ?? null;
         resetQuestionFlags(room);
-        pushEvent(room, 'final', 'Финал! Команды делают ставки');
+        if (pool.length === 1) {
+          room.finalThemeIndex = pool[0];
+          room.finalTurnSlot = null;
+          room.stage = 'final-bets';
+          pushEvent(room, 'final', `Финал! Тема: ${deck.final.themes[pool[0]].theme}. Команды делают ставки`);
+        } else if (pool.length > 1) {
+          room.stage = 'final-themes';
+          pushEvent(room, 'final', `Финал! В пуле ${pool.length} тем. Команды по очереди убирают темы`);
+        } else {
+          room.finalTurnSlot = null;
+          room.stage = 'results';
+          pushEvent(room, 'results', 'В базе финала нет доступных тем');
+        }
       } else {
         room.roundIndex += 1;
         room.stage = 'board';
@@ -556,16 +740,13 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       }
       return ok;
     }
+    case 'host:final-eliminate':
     case 'host:final-theme': {
+      // `host:final-theme` is kept as a protocol alias, but it no longer
+      // selects a theme directly: the host also removes one theme per turn.
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      const deck = DECKS[room.deckId];
-      const idx = Number(msg.index);
-      if (room.stage !== 'final-themes' || idx < 0 || idx >= deck.final.themes.length) return ok;
-      room.finalThemeIndex = idx;
-      room.stage = 'final-bets';
-      resetQuestionFlags(room);
-      pushEvent(room, 'final', `Тема финала: ${deck.final.themes[idx].theme}`);
-      return ok;
+      const error = eliminateFinalTheme(room, msg, null, true);
+      return error ? { room, response: error } : ok;
     }
     case 'host:final-open': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
@@ -636,7 +817,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answered = [];
       room.currentId = null;
       room.answerVisible = false;
-      room.finalThemeIndex = null;
+      resetFinalState(room);
       for (const t of room.teams) t.score = 0;
       resetQuestionFlags(room);
       pushEvent(room, 'start', 'Новая игра!');
@@ -667,6 +848,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       team.claimed = true;
       team.name = String(msg.name || team.name).trim().slice(0, 24) || `Команда ${slot + 1}`;
       team.emoji = String(msg.emoji || team.emoji).slice(0, 8) || TEAM_SLOTS[slot].emoji;
+      if (room.stage === 'final-themes' && room.finalTurnSlot === null) room.finalTurnSlot = slot;
       pushEvent(room, 'join', `${team.emoji} ${team.name} подключилась`, team.id);
       return {
         room,
@@ -704,6 +886,13 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (room.stage === 'question' && room.answerVisible) return ok;
       team.answer = String(msg.text || '').trim().slice(0, 180);
       return ok;
+    }
+    case 'team:final-eliminate':
+    case 'team:eliminate': {
+      const team = teamOf();
+      if (!team) return { room, response: { t: 'error', message: 'Сначала подключитесь' } };
+      const error = eliminateFinalTheme(room, msg, team, false);
+      return error ? { room, response: error } : ok;
     }
     case 'team:bet': {
       const team = teamOf();

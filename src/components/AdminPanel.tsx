@@ -30,7 +30,7 @@ const stageName: Record<RoomState['stage'], string> = {
   lobby: 'Подготовка',
   board: 'Табло и выбор вопроса',
   question: 'Текущий вопрос',
-  'final-themes': 'Выбор темы финала',
+  'final-themes': 'Отсев тем финала',
   'final-bets': 'Ставки команд',
   'final-question': 'Финальный вопрос',
   'final-answer': 'Проверка финала',
@@ -71,6 +71,7 @@ export default function AdminPanel({
     ? `Перейти к раунду ${room.roundIndex + 2}`
     : 'Перейти к финалу';
   const hostTeams = fixedSlotOrder(room.teams);
+  const finalTurnTeam = hostTeams.find((team) => team.id === room.final.turnTeamId) || null;
 
   const save = () => {
     if (!valid) return;
@@ -216,21 +217,41 @@ export default function AdminPanel({
             )}
 
             {room.stage === 'final-themes' && (
-              <div className="space-y-2">
-                <p className="mb-3 text-sm text-[#e8dcc8]/55">Выберите тему финального вопроса:</p>
-                {room.final.themes.map((theme, index) => (
-                  <button
-                    type="button"
-                    key={theme}
-                    onClick={() => onAction({ t: 'host:final-theme', index })}
-                    className="flex w-full items-center gap-3 rounded-xl border border-[#c9a84c]/20 bg-[#0d2818]/60 p-3 text-left text-[#e8dcc8] hover:border-[#c9a84c]"
-                  ><span className="font-black text-[#c9a84c]">{index + 1}</span><span>{theme}</span></button>
-                ))}
+              <div className="space-y-3">
+                <div className="rounded-xl border border-[#c9a84c]/20 bg-[#0d2818]/60 p-3 text-sm">
+                  <div className="font-bold text-[#c9a84c]">В пуле: {room.final.remaining} · в базе: {room.final.bankSize}</div>
+                  <div className="mt-1 text-[#e8dcc8]/65">
+                    {finalTurnTeam ? `Ход: ${finalTurnTeam.emoji} ${finalTurnTeam.name}` : 'Ожидаем подключение команды'}
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-[#e8dcc8]/45">
+                    Команды убирают темы со своих телефонов по очереди: 1 → 2 → 3. Кнопки ниже — запасной ход ведущего за текущую команду.
+                  </p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {room.final.themes.map((theme, poolIndex) => {
+                    const index = room.final.themeIndices[poolIndex] ?? poolIndex;
+                    return (
+                      <button
+                        type="button"
+                        key={`${index}-${theme}`}
+                        onClick={() => onAction({ t: 'host:final-eliminate', index })}
+                        className="flex w-full items-center gap-3 rounded-xl border border-[#c9a84c]/20 bg-[#0d2818]/60 p-3 text-left text-[#e8dcc8] hover:border-[#c9a84c]"
+                      >
+                        <span className="font-black text-[#c9a84c]">{poolIndex + 1}</span>
+                        <span className="flex-1">{theme}</span>
+                        <span className="text-xs text-[#c9a84c]/60">Убрать →</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
             {room.stage === 'final-bets' && (
               <div className="space-y-3">
+                <p className="text-sm text-[#e8dcc8]/65">
+                  Осталась тема: <b className="text-[#c9a84c]">{finalTheme?.theme || '—'}</b>
+                </p>
                 <p className="text-sm text-[#e8dcc8]/55">Команды делают ставки со своих телефонов. Проверьте суммы:</p>
                 {hostTeams.map((team) => (
                   <div key={team.id} className="flex items-center justify-between rounded-xl bg-[#0d2818]/60 px-3 py-2">

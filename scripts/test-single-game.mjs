@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DECKS,
   createRoom,
+  finalPoolIndices,
   handleAction,
   publicRoom,
 } from '../src/shared/engine.mjs';
@@ -12,6 +13,8 @@ const room = createRoom('SINGLE', 'classic');
 assert.equal(room.deckId, 'zoomer', 'a requested old deck must be ignored');
 assert.deepEqual(Object.keys(DECKS), ['zoomer'], 'only one deck is active');
 assert.equal(publicRoom(room).deckTitle, 'Своя игра');
+assert.equal(DECKS.zoomer.final.themes.length, 21, 'the complete New Year final bank is implemented');
+assert.equal(finalPoolIndices(DECKS.zoomer).length, 16, 'the elimination pool has 16 themes');
 
 const host = { role: 'host', token: room.hostToken };
 handleAction(room, { t: 'host:set-deck', deckId: 'classic' }, host);

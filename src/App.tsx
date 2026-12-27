@@ -6,6 +6,7 @@ import Scenery from './components/Scenery';
 import HostLobby from './components/HostLobby';
 import GameBoard from './components/GameBoard';
 import QuestionModal from './components/QuestionModal';
+import GameEventModal from './components/GameEventModal';
 import { FinalThemeSelection, FinalBetting, FinalQuestionView, GameOver } from './components/FinalRound';
 import QRCode from './components/QRCode';
 import TeamPhone from './components/TeamPhone';
@@ -152,7 +153,7 @@ export default function App() {
   }, [error, authed]);
 
   // Новый этап всегда открывается сверху, а не с прежней прокруткой.
-  const scrollStage = room?.stage === 'question' ? 'board' : room?.stage;
+  const scrollStage = room?.stage === 'question' || room?.stage === 'event' ? 'board' : room?.stage;
   useEffect(() => { window.scrollTo(0, 0); }, [scrollStage, room?.roundIndex]);
 
   const canControl = authed && Boolean(controlToken);
@@ -260,6 +261,7 @@ export default function App() {
             onBuzz={() => send({ t: 'team:buzz' })}
             onAnswer={(text) => send({ t: 'team:answer', text })}
             onBet={(amount) => send({ t: 'team:bet', amount })}
+            onAskPoints={(amount) => send({ t: 'team:ask-points', amount })}
             onProfile={(name, emoji) => send({ t: 'team:profile', name, emoji })}
             onEliminate={(index) => send({ t: 'team:final-eliminate', index })}
           />
@@ -349,7 +351,7 @@ export default function App() {
           <HostLobby room={screen} onCreate={createRoom} onOpen={open} />
         )}
 
-        {screen && (screen.stage === 'board' || screen.stage === 'question') && (
+        {screen && (screen.stage === 'board' || screen.stage === 'question' || screen.stage === 'event') && (
           <GameBoard
             categories={screen.board}
             answeredQuestions={new Set(screen.answered)}
@@ -367,9 +369,19 @@ export default function App() {
             buzzOrder={screen.buzzOrder}
             showAnswer={screen.answerVisible}
             modifier={screen.modifier}
+            roundModifier={screen.roundModifier}
             audioNonce={screen.audioNonce}
             onReveal={canControl ? () => send({ t: screen.answerVisible ? 'host:hide' : 'host:reveal' }) : undefined}
             onClose={canControl ? () => send({ t: 'host:close' }) : undefined}
+          />
+        )}
+
+        {screen?.stage === 'event' && screen.event && (
+          <GameEventModal
+            event={screen.event}
+            teams={screen.teams}
+            buzzOrder={screen.buzzOrder}
+            onClose={canControl ? () => send({ t: 'host:close-event' }) : undefined}
           />
         )}
 

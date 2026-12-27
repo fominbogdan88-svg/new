@@ -1,36 +1,42 @@
 /**
- * Optional game modifiers inspired by «Своя игра».
- * The host chooses one modifier for the current question. Rules are intentionally
- * explicit so the same catalog can be used by the Node server, Workers and React.
+ * Модификаторы «Своя игра».
+ * Каталог общий для Node-сервера, Cloudflare Worker и React-клиента.
+ *
+ * При создании комнаты каждый вопрос получает случайный модификатор своего
+ * раунда. Распределение сохраняется в комнате и ведущий не выбирает его вручную.
+ * Поле `event` оставлено только для совместимости со старыми сохранёнными
+ * комнатами; новые отдельные события не создаются.
  */
 export const MODIFIER_ROUNDS = [
   {
     index: 0,
     title: 'Раунд 1 · лёгкие',
-    description: 'Можно поправить счёт или смягчить ошибку.',
+    description: 'Иммунитет, «Подарок» и «Попроси очки» случайно закрепляются за вопросами раунда.',
   },
   {
     index: 1,
     title: 'Раунд 2 · жёсткие',
-    description: 'Обмены, инверсия и ограничения на ответы.',
+    description: 'Аукцион и «Плюс на минус» случайно закрепляются за вопросами раунда.',
   },
   {
     index: 2,
     title: 'Раунд 3 · баланс',
-    description: 'Бонусы и защита без резкой инверсии счёта.',
+    description: 'Каждый вопрос получает видимую метку «Подарки» без изменения счёта самим модификатором.',
   },
 ];
 
 export const MODIFIERS = [
   {
-    id: 'risk_free',
-    name: 'Без риска',
+    id: 'immunity',
+    name: 'Иммунитет',
     emoji: '🛡️',
     level: 'лёгкий',
     rounds: [0],
-    target: 'none',
+    target: 'first_buzz',
+    event: false,
     instant: false,
-    description: 'За неверный ответ очки не списываются. За верный ответ — обычная цена вопроса.',
+    roundLong: true,
+    description: 'Закреплён за вопросом. Первая команда, нажавшая кнопку, получает иммунитет до конца раунда: неверные ответы не отнимают очки.',
   },
   {
     id: 'gift',
@@ -38,9 +44,10 @@ export const MODIFIERS = [
     emoji: '🎁',
     level: 'лёгкий',
     rounds: [0],
-    target: 'team',
-    instant: true,
-    description: 'Ведущий сразу начисляет выбранной команде номинал вопроса. Обычные вердикты тоже продолжаются.',
+    target: 'first_buzz',
+    event: false,
+    instant: false,
+    description: 'Закреплён за вопросом. Первая команда, нажавшая кнопку, автоматически получает номинал вопроса; обычные вердикты за этот вопрос не начисляются.',
   },
   {
     id: 'ask_points',
@@ -48,19 +55,11 @@ export const MODIFIERS = [
     emoji: '🎁',
     level: 'лёгкий',
     rounds: [0],
-    target: 'team',
-    instant: true,
-    description: 'Ведущий сам начисляет выбранной команде любую сумму: положительную или отрицательную.',
-  },
-  {
-    id: 'cat_in_bag',
-    name: 'Кот в мешке',
-    emoji: '🎒',
-    level: 'жёсткий',
-    rounds: [1],
-    target: 'team',
+    target: 'first_buzz',
+    event: false,
     instant: false,
-    description: 'Отвечает только выбранная команда. Верно — плюс цена вопроса, неверно — минус цена вопроса.',
+    needsAmount: true,
+    description: 'Закреплён за вопросом. Первая команда нажимает кнопку и указывает желаемую сумму. Ведущий видит запрос и сам начисляет именно её или выбирает не начислять ничего.',
   },
   {
     id: 'auction',
@@ -68,9 +67,10 @@ export const MODIFIERS = [
     emoji: '🔨',
     level: 'жёсткий',
     rounds: [1],
-    target: 'team',
+    target: 'first_buzz',
+    event: false,
     instant: false,
-    description: 'Ведущий назначает команду и ставку. Верно — плюс ставка, неверно — минус ставка вместо цены вопроса.',
+    description: 'Закреплён за вопросом. Первая команда сама назначает ставку, а затем отвечает. Ставка заменяет номинал вопроса при верном и неверном ответе.',
   },
   {
     id: 'plus_minus',
@@ -78,49 +78,22 @@ export const MODIFIERS = [
     emoji: '➕➖',
     level: 'жёсткий',
     rounds: [1],
-    target: 'team',
-    instant: true,
-    description: 'Счёт выбранной команды меняет знак: +500 становится −500, а −500 становится +500.',
+    target: 'first_buzz',
+    event: false,
+    instant: false,
+    description: 'Закреплён за вопросом. Первая команда, нажавшая кнопку, сразу автоматически меняет знак своего текущего счёта.',
   },
   {
-    id: 'swap_scores',
-    name: 'Обмен счётом',
-    emoji: '🔄',
-    level: 'жёсткий',
-    rounds: [1],
-    target: 'teams',
-    instant: true,
-    description: 'Две выбранные команды сразу меняются счётом местами.',
-  },
-  {
-    id: 'immunity',
-    name: 'Иммунитет',
-    emoji: '🛡️',
+    id: 'gifts',
+    name: 'Подарки',
+    emoji: '🎁',
     level: 'баланс',
     rounds: [2],
-    target: 'team',
+    target: 'first_buzz',
+    event: false,
     instant: false,
-    description: 'Неверный ответ выбранной команды в этом вопросе не штрафуется. Остальные команды играют обычным образом.',
-  },
-  {
-    id: 'double',
-    name: 'Удвоение',
-    emoji: '✖️2',
-    level: 'баланс',
-    rounds: [2],
-    target: 'none',
-    instant: false,
-    description: 'Верный ответ приносит двойную цену вопроса. Неверный ответ отнимает обычную цену.',
-  },
-  {
-    id: 'speed_bonus',
-    name: 'Бонус за скорость',
-    emoji: '⚡',
-    level: 'баланс',
-    rounds: [2],
-    target: 'none',
-    instant: false,
-    description: 'Первая команда, нажавшая кнопку на этом вопросе, сразу получает +100 очков независимо от ответа.',
+    labelOnly: true,
+    description: 'Закреплён за вопросом. Первая команда фиксирует видимую метку «Подарки»; сам модификатор не изменяет счёт, обычные вердикты продолжаются.',
   },
 ];
 
@@ -129,4 +102,9 @@ export const MODIFIER_MAP = Object.fromEntries(MODIFIERS.map((modifier) => [modi
 export const modifiersForRound = (roundIndex) =>
   MODIFIERS.filter((modifier) => modifier.rounds.includes(roundIndex));
 
+export const eventsForRound = (roundIndex) =>
+  modifiersForRound(roundIndex).filter((modifier) => modifier.event);
+
 export const modifierById = (id) => MODIFIER_MAP[id] || null;
+
+export const isEventModifier = (id) => Boolean(MODIFIER_MAP[id]?.event);

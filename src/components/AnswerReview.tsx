@@ -6,14 +6,21 @@ type Verdict = 'correct' | 'wrong' | 'zero' | null;
 interface Props {
   teams: RoomTeam[];
   modifier: RoomModifier | null;
-  questionValue: number;
+  questionValue: number | null;
+  roundModifier?: RoomModifier | null;
+  immunityTeamId?: string | null;
   onVerdict: (teamId: string, verdict: Verdict) => void;
 }
 
-export default function AnswerReview({ teams, modifier, questionValue, onVerdict }: Props) {
-  const restrictedTeamId = modifier && (modifier.id === 'cat_in_bag' || modifier.id === 'auction')
-    ? modifier.teamId
-    : null;
+export default function AnswerReview({
+  teams, modifier, questionValue, roundModifier, immunityTeamId, onVerdict,
+}: Props) {
+  const restrictedTeamId = modifier?.id === 'auction' ? modifier.teamId : null;
+  const auctionPending = modifier?.id === 'auction' &&
+    (!modifier.teamId || !modifier.betPlaced || modifier.amount === null);
+  const gift = modifier?.id === 'gift';
+  const askPointsPending = modifier?.id === 'ask_points' && modifier.resolution === 'pending';
+  const verdictLocked = Boolean(gift || askPointsPending);
 
   return (
     <div className="border-t border-[#c9a84c]/15 pt-4">
@@ -29,13 +36,27 @@ export default function AnswerReview({ teams, modifier, questionValue, onVerdict
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
         {teams.map((team) => {
           const status = team.verdict;
-          const isRestricted = Boolean(restrictedTeamId && team.id !== restrictedTeamId);
-          const hasImmunity = modifier?.id === 'immunity' && modifier.teamId === team.id;
-          const baseValue = modifier?.id === 'auction' && modifier.teamId === team.id && modifier.amount !== null
-            ? modifier.amount
-            : questionValue;
-          const correctValue = modifier?.id === 'double' ? baseValue * 2 : baseValue;
-          const wrongValue = modifier?.id === 'risk_free' || hasImmunity ? 0 : baseValue;
+          const isRestricted = Boolean(
+            (restrictedTeamId && team.id !== restrictedTeamId) || auctionPending || verdictLocked,
+          );
+          const lockTitle = gift
+            ? modifier?.applied
+              ? 'Подарок уже начислен; обычный вердикт не меняет счёт'
+              : 'Подарок будет начислен первой команде; обычный вердикт не меняет счёт'
+            : askPointsPending
+              ? 'Сначала ведущий решит, начислять ли запрошенные очки'
+              : isRestricted
+                ? 'По модификатору отвечает другая команда'
+                : '';
+          const hasImmunity = immunityTeamId === team.id || roundModifier?.teamId === team.id ||
+            (modifier?.id === 'immunity' && modifier.teamId === team.id);
+          const baseValue = gift
+            ? 0
+            : modifier?.id === 'auction' && modifier.teamId === team.id && modifier.amount !== null
+              ? modifier.amount
+              : questionValue ?? 0;
+          const correctValue = baseValue;
+          const wrongValue = hasImmunity ? 0 : baseValue;
           const wrongLabel = wrongValue === 0 ? '0' : `−${wrongValue}`;
           const statusLabel = status === 'correct'
             ? '✓ Верно'
@@ -98,7 +119,7 @@ export default function AnswerReview({ teams, modifier, questionValue, onVerdict
                 <button
                   disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'correct' ? null : 'correct')}
-                  title={isRestricted ? 'По модификатору отвечает другая команда' : `Верно: прибавить ${correctValue}`}
+                  title={lockTitle || `Верно: прибавить ${correctValue}`}
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
                     status === 'correct'
                       ? 'bg-green-600/50 border-green-400 text-white'
@@ -108,7 +129,7 @@ export default function AnswerReview({ teams, modifier, questionValue, onVerdict
                 <button
                   disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'wrong' ? null : 'wrong')}
-                  title={isRestricted ? 'По модификатору отвечает другая команда' : hasImmunity ? 'Неверно, но иммунитет: 0 очков' : `Неверно: снять ${wrongValue}`}
+                  title={lockTitle || (hasImmunity ? 'Неверно, но иммунитет: 0 очков' : `Неверно: снять ${wrongValue}`)}
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
                     status === 'wrong'
                       ? 'bg-red-600/50 border-red-400 text-white'
@@ -118,7 +139,7 @@ export default function AnswerReview({ teams, modifier, questionValue, onVerdict
                 <button
                   disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'zero' ? null : 'zero')}
-                  title="Оставить 0 очков за этот ответ"
+                  title={lockTitle || 'Оставить 0 очков за этот ответ'}
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
                     status === 'zero'
                       ? 'bg-gray-500/50 border-gray-300 text-white'

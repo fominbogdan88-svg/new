@@ -23,15 +23,30 @@ export interface Media {
   audio: string | null;
 }
 
+export interface BoardModifier {
+  id: string;
+  name: string;
+  emoji: string;
+}
+
+export interface BoardQuestion {
+  id: string;
+  /** Null only while the auction participant has not placed a bet. */
+  value: number | null;
+  /** Populated only in the host's private board view. */
+  modifier: BoardModifier | null;
+}
+
 export interface BoardCategory {
   name: string;
-  questions: { id: string; value: number }[];
+  questions: BoardQuestion[];
 }
 
 export interface RoomQuestion extends Media {
   id: string;
   category: string;
-  value: number;
+  value: number | null;
+  valueHidden?: boolean;
   question: string;
   answer: string | null;
 }
@@ -51,6 +66,7 @@ export type Stage =
   | 'lobby'
   | 'board'
   | 'question'
+  | 'event'
   | 'final-themes'
   | 'final-bets'
   | 'final-question'
@@ -101,15 +117,28 @@ export interface RoomModifier {
   emoji: string;
   description: string;
   teamId: string | null;
-  teamId2: string | null;
   amount: number | null;
+  /** Player-requested amount and the host's explicit ask_points decision. */
+  requestedAmount?: number | null;
+  resolution?: 'pending' | 'awarded' | 'none' | null;
+  labelOnly?: boolean;
   applied: boolean;
+  /** Auction bet state; null amount means that no bet has been placed. */
+  betPlaced?: boolean;
+  roundLong?: boolean;
 }
 
-export interface ModifierConfig {
-  teamId?: string;
-  teamId2?: string;
-  amount?: number;
+/** A separate host-led event, rather than a question with a modifier. */
+export interface RoomGameEvent {
+  id: string;
+  name: string;
+  emoji: string;
+  description: string;
+  questionId: string | null;
+  value: number | null;
+  teamId: string | null;
+  applied: boolean;
+  labelOnly: boolean;
 }
 
 export interface RoomState {
@@ -123,6 +152,11 @@ export interface RoomState {
   currentId: string | null;
   answerVisible: boolean;
   modifier: RoomModifier | null;
+  /** Separate event shown instead of a question. */
+  event: RoomGameEvent | null;
+  /** Round-long immunity label, retained between questions. */
+  roundModifier: RoomModifier | null;
+  immunityTeamId: string | null;
   finalThemeIndex: number | null;
   deckTitle: string;
   joinPassword: string | null;

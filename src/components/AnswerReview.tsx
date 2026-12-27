@@ -18,6 +18,9 @@ export default function AnswerReview({
   const restrictedTeamId = modifier?.id === 'auction' ? modifier.teamId : null;
   const auctionPending = modifier?.id === 'auction' &&
     (!modifier.teamId || !modifier.betPlaced || modifier.amount === null);
+  const gift = modifier?.id === 'gift';
+  const askPointsPending = modifier?.id === 'ask_points' && modifier.resolution === 'pending';
+  const verdictLocked = Boolean(gift || askPointsPending);
 
   return (
     <div className="border-t border-[#c9a84c]/15 pt-4">
@@ -34,13 +37,24 @@ export default function AnswerReview({
         {teams.map((team) => {
           const status = team.verdict;
           const isRestricted = Boolean(
-            (restrictedTeamId && team.id !== restrictedTeamId) || auctionPending,
+            (restrictedTeamId && team.id !== restrictedTeamId) || auctionPending || verdictLocked,
           );
+          const lockTitle = gift
+            ? modifier?.applied
+              ? 'Подарок уже начислен; обычный вердикт не меняет счёт'
+              : 'Подарок будет начислен первой команде; обычный вердикт не меняет счёт'
+            : askPointsPending
+              ? 'Сначала ведущий решит, начислять ли запрошенные очки'
+              : isRestricted
+                ? 'По модификатору отвечает другая команда'
+                : '';
           const hasImmunity = immunityTeamId === team.id || roundModifier?.teamId === team.id ||
             (modifier?.id === 'immunity' && modifier.teamId === team.id);
-          const baseValue = modifier?.id === 'auction' && modifier.teamId === team.id && modifier.amount !== null
-            ? modifier.amount
-            : questionValue ?? 0;
+          const baseValue = gift
+            ? 0
+            : modifier?.id === 'auction' && modifier.teamId === team.id && modifier.amount !== null
+              ? modifier.amount
+              : questionValue ?? 0;
           const correctValue = baseValue;
           const wrongValue = hasImmunity ? 0 : baseValue;
           const wrongLabel = wrongValue === 0 ? '0' : `−${wrongValue}`;
@@ -105,7 +119,7 @@ export default function AnswerReview({
                 <button
                   disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'correct' ? null : 'correct')}
-                  title={isRestricted ? 'По модификатору отвечает другая команда' : `Верно: прибавить ${correctValue}`}
+                  title={lockTitle || `Верно: прибавить ${correctValue}`}
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
                     status === 'correct'
                       ? 'bg-green-600/50 border-green-400 text-white'
@@ -115,7 +129,7 @@ export default function AnswerReview({
                 <button
                   disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'wrong' ? null : 'wrong')}
-                  title={isRestricted ? 'По модификатору отвечает другая команда' : hasImmunity ? 'Неверно, но иммунитет: 0 очков' : `Неверно: снять ${wrongValue}`}
+                  title={lockTitle || (hasImmunity ? 'Неверно, но иммунитет: 0 очков' : `Неверно: снять ${wrongValue}`)}
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
                     status === 'wrong'
                       ? 'bg-red-600/50 border-red-400 text-white'
@@ -125,7 +139,7 @@ export default function AnswerReview({
                 <button
                   disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'zero' ? null : 'zero')}
-                  title="Оставить 0 очков за этот ответ"
+                  title={lockTitle || 'Оставить 0 очков за этот ответ'}
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
                     status === 'zero'
                       ? 'bg-gray-500/50 border-gray-300 text-white'

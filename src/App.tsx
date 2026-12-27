@@ -261,6 +261,7 @@ export default function App() {
             onBuzz={() => send({ t: 'team:buzz' })}
             onAnswer={(text) => send({ t: 'team:answer', text })}
             onBet={(amount) => send({ t: 'team:bet', amount })}
+            onAskPoints={(amount) => send({ t: 'team:ask-points', amount })}
             onProfile={(name, emoji) => send({ t: 'team:profile', name, emoji })}
             onEliminate={(index) => send({ t: 'team:final-eliminate', index })}
           />

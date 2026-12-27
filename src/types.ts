@@ -23,10 +23,18 @@ export interface Media {
   audio: string | null;
 }
 
+export interface BoardModifier {
+  id: string;
+  name: string;
+  emoji: string;
+}
+
 export interface BoardQuestion {
   id: string;
   /** Null only while the auction participant has not placed a bet. */
   value: number | null;
+  /** Populated only in the host's private board view. */
+  modifier: BoardModifier | null;
 }
 
 export interface BoardCategory {
@@ -110,6 +118,10 @@ export interface RoomModifier {
   description: string;
   teamId: string | null;
   amount: number | null;
+  /** Player-requested amount and the host's explicit ask_points decision. */
+  requestedAmount?: number | null;
+  resolution?: 'pending' | 'awarded' | 'none' | null;
+  labelOnly?: boolean;
   applied: boolean;
   /** Auction bet state; null amount means that no bet has been placed. */
   betPlaced?: boolean;
@@ -127,12 +139,6 @@ export interface RoomGameEvent {
   teamId: string | null;
   applied: boolean;
   labelOnly: boolean;
-}
-
-export interface ModifierConfig {
-  amount?: number;
-  qId?: string;
-  value?: number;
 }
 
 export interface RoomState {

@@ -19,12 +19,13 @@ interface Props {
   onBuzz: () => void;
   onAnswer: (text: string) => void;
   onBet: (amount: number) => void;
+  onAskPoints: (amount: number) => void;
   onProfile: (name: string, emoji: string) => void;
   onEliminate: (index: number) => void;
 }
 
 export default function TeamPhone({
-  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onBet, onProfile, onEliminate,
+  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onBet, onAskPoints, onProfile, onEliminate,
 }: Props) {
   const [code, setCode] = useState(roomCodeFromUrl || '');
   const [name, setName] = useState('');
@@ -37,6 +38,8 @@ export default function TeamPhone({
   const [betSent, setBetSent] = useState(false);
   const [auctionBetValue, setAuctionBetValue] = useState(0);
   const [auctionBetSent, setAuctionBetSent] = useState(false);
+  const [askPointsValue, setAskPointsValue] = useState('100');
+  const [askPointsSent, setAskPointsSent] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const lastSeq = useRef(0);
@@ -74,6 +77,8 @@ export default function TeamPhone({
   useEffect(() => {
     setAuctionBetValue(0);
     setAuctionBetSent(false);
+    setAskPointsValue('100');
+    setAskPointsSent(false);
   }, [room?.currentId, room?.stage]);
 
   const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
@@ -182,6 +187,10 @@ export default function TeamPhone({
   }
 
   const auction = room.modifier?.id === 'auction' ? room.modifier : null;
+  const askPoints = room.modifier?.id === 'ask_points' ? room.modifier : null;
+  const askPointsPending = Boolean(askPoints && askPoints.resolution !== 'awarded' && askPoints.resolution !== 'none');
+  const numericAskPoints = Number(askPointsValue);
+  const validAskPoints = Number.isFinite(numericAskPoints) && numericAskPoints !== 0 && Math.abs(numericAskPoints) <= 1000000;
   const auctionParticipant = Boolean(auction && auction.teamId === me.id);
   const auctionAnswerBlocked = Boolean(auction && (!auctionParticipant || !auction.betPlaced));
   const modifierRestricted = Boolean(auction?.teamId && auction.teamId !== me.id);
@@ -373,6 +382,51 @@ export default function TeamPhone({
                     <div className="text-xs text-[#e8dcc8]/55">
                       {auction.teamId ? `Ставку назначает ${modifierTeam?.name || 'другая команда'}` : 'Нажмите кнопку, затем назначьте ставку'}
                     </div>
+                  )}
+                </div>
+              )}
+
+              {askPoints && (
+                <div className="mt-3 rounded-xl border border-[#c9a84c]/30 bg-[#0d2818]/60 p-3 text-center">
+                  <div className="text-sm font-bold text-[#c9a84c]">🎁 Попроси очки</div>
+                  {askPoints.teamId === me.id && askPointsPending ? (
+                    askPoints.requestedAmount === null || askPoints.requestedAmount === undefined ? (
+                      <div className="mt-2">
+                        <div className="text-xs text-[#e8dcc8]/60">Укажите сумму, которую хотите попросить у ведущего</div>
+                        <div className="mt-2 flex gap-2">
+                          <input
+                            type="number"
+                            min={-1000000}
+                            max={1000000}
+                            value={askPointsValue}
+                            onChange={(e) => setAskPointsValue(e.target.value)}
+                            className="min-w-0 flex-1 rounded-lg border border-[#c9a84c]/40 bg-[#0d2818] px-3 py-2 text-center text-lg font-black text-[#c9a84c]"
+                            aria-label="Запрашиваемая сумма очков"
+                          />
+                          <button
+                            disabled={!validAskPoints || askPointsSent}
+                            onClick={() => {
+                              onAskPoints(Math.round(numericAskPoints));
+                              setAskPointsSent(true);
+                            }}
+                            className="rounded-lg border border-[#c9a84c]/40 bg-[#c9a84c]/20 px-3 py-2 text-sm font-bold text-[#c9a84c] disabled:opacity-30"
+                          >
+                            {askPointsSent ? 'Отправлено' : 'Попросить'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2 text-sm font-bold text-green-300">
+                        ✓ Вы попросили {askPoints.requestedAmount > 0 ? '+' : ''}{askPoints.requestedAmount} очков.
+                        <div className="mt-1 text-xs font-normal text-[#e8dcc8]/55">Теперь решение за ведущим</div>
+                      </div>
+                    )
+                  ) : askPoints.resolution === 'awarded' ? (
+                    <div className="mt-2 text-sm font-bold text-green-300">✓ Ведущий начислил {askPoints.amount ?? 0} очков</div>
+                  ) : askPoints.resolution === 'none' ? (
+                    <div className="mt-2 text-sm text-[#e8dcc8]/60">Ведущий выбрал не начислять очки</div>
+                  ) : (
+                    <div className="mt-2 text-xs text-[#e8dcc8]/55">Запрос может отправить первая команда после кнопки</div>
                   )}
                 </div>
               )}

@@ -9,6 +9,7 @@ import QRCode from './QRCode';
 import { toUiTeams, type ModifierConfig, type RoomAccess, type RoomState } from '../types';
 import AnswerReview from './AnswerReview';
 import ModifierPanel from './ModifierPanel';
+import EventPanel from './EventPanel';
 import ScoreBoard from './ScoreBoard';
 import TeamManagement from './TeamManagement';
 
@@ -30,6 +31,7 @@ const stageName: Record<RoomState['stage'], string> = {
   lobby: 'Подготовка',
   board: 'Табло и выбор вопроса',
   question: 'Текущий вопрос',
+  event: 'Отдельное событие',
   'final-themes': 'Отсев тем финала',
   'final-bets': 'Ставки команд',
   'final-question': 'Финальный вопрос',
@@ -72,7 +74,6 @@ export default function AdminPanel({
     : 'Перейти к финалу';
   const hostTeams = fixedSlotOrder(room.teams);
   const finalTurnTeam = hostTeams.find((team) => team.id === room.final.turnTeamId) || null;
-
   const save = () => {
     if (!valid) return;
     onSaveAccess(cleanPassword(joinPassword), cleanPassword(adminPassword));
@@ -141,14 +142,31 @@ export default function AdminPanel({
                               disabled={answered}
                               onClick={() => onAction({ t: 'host:select', qId: item.id })}
                               className={`rounded-lg py-2 text-sm font-black ${answered ? 'bg-white/5 text-[#e8dcc8]/20' : 'bg-[#c9a84c]/15 text-[#c9a84c] hover:bg-[#c9a84c]/30'}`}
-                              title={answered ? 'Вопрос уже завершён' : `Открыть вопрос ${item.value}`}
-                            >{answered ? '✓' : item.value}</button>
+                              title={answered ? 'Вопрос уже завершён' : `Открыть вопрос ${item.value ?? '?'}`}
+                            >{answered ? '✓' : item.value ?? '?'}</button>
                           );
                         })}
                       </div>
                     </div>
                   ))}
                 </div>
+                <ModifierPanel
+                  key={`board-${room.roundIndex}`}
+                  teams={room.teams}
+                  roundIndex={room.roundIndex}
+                  modifier={room.modifier}
+                  disabled={modifierDisabled}
+                  onApply={(id: string, config: ModifierConfig) => onAction({ t: 'host:modifier', id, ...config })}
+                />
+                <EventPanel
+                  teams={room.teams}
+                  roundIndex={room.roundIndex}
+                  board={room.board}
+                  answered={room.answered}
+                  event={room.event}
+                  onOpen={(id, config) => onAction({ t: 'host:modifier', id, ...config })}
+                  onClose={() => onAction({ t: 'host:close-event' })}
+                />
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:next-round' })}
@@ -157,10 +175,24 @@ export default function AdminPanel({
               </div>
             )}
 
+            {room.stage === 'event' && room.event && (
+              <div className="space-y-4">
+                <EventPanel
+                  teams={room.teams}
+                  roundIndex={room.roundIndex}
+                  board={room.board}
+                  answered={room.answered}
+                  event={room.event}
+                  onOpen={(id, config) => onAction({ t: 'host:modifier', id, ...config })}
+                  onClose={() => onAction({ t: 'host:close-event' })}
+                />
+              </div>
+            )}
+
             {room.stage === 'question' && question && (
               <div className="space-y-4">
                 <div className="text-center">
-                  <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{question.category} · {question.value} очк.</div>
+                  <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{question.category} · {question.value ?? '?'} очк.</div>
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{question.question}</p>
                   <MediaBlock image={question.image} audio={question.audio} />
                 </div>
@@ -191,16 +223,18 @@ export default function AdminPanel({
                   </div>
                 )}
                 <ModifierPanel
+                  key={`question-${room.currentId}`}
                   teams={room.teams}
                   roundIndex={room.roundIndex}
                   modifier={room.modifier}
-                  questionValue={question.value}
                   disabled={modifierDisabled}
                   onApply={(id: string, config: ModifierConfig) => onAction({ t: 'host:modifier', id, ...config })}
                 />
                 <AnswerReview
                   teams={hostTeams}
                   modifier={room.modifier}
+                  roundModifier={room.roundModifier}
+                  immunityTeamId={room.immunityTeamId}
                   questionValue={question.value}
                   onVerdict={(teamId, verdict) => onAction({ t: 'host:verdict', teamId, verdict })}
                 />

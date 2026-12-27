@@ -87,7 +87,7 @@ const scored = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.team
 assert(scored.room.teams[2].score === 400, '400 awarded');
 send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: null }); // toggle off
 const untoggled = await waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 0, 'toggle off');
-assert(untoggled.room.teams[2].score === 0, 'no double award');
+assert(untoggled.room.teams[2].score === 0, 'removing the verdict restores the score without repeated scoring');
 const zeroP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 0 && m.room.teams[2].verdict === 'zero', 'zero verdict');
 send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'zero' });
 await zeroP;

@@ -10,6 +10,7 @@ import {
   isTeamWithResult,
   rankForScore,
   resultSummary,
+  totalScore,
 } from '../src/shared/results.mjs';
 
 const screen = { role: 'screen', view: 'screen', token: null };
@@ -42,6 +43,33 @@ assert.equal(rankForScore(tied.ranked, 600), 1);
 assert.equal(rankForScore(tied.ranked, 500), 3);
 assert.deepEqual(fixedSlotOrder(publicRoom(room, screen).teams).map((team) => team.id), ['t3', 't2', 't1']);
 console.log('✓ ties share medals without changing fixed team positions');
+
+// Legacy rooms can contain numeric strings. They must still participate in
+// standings and manual scoring must perform arithmetic, not concatenation.
+const legacy = createRoom('LEGACY_SCORES');
+legacy.teams[0].score = '100';
+legacy.teams[1].score = '300';
+legacy.teams[2].score = '200';
+legacy.teams[1].verdict = 'wrong';
+const legacyView = publicRoom(legacy, screen);
+assert.ok(legacyView.teams.every((team) => typeof team.score === 'number'));
+const legacySummary = resultSummary(fixedSlotOrder(legacyView.teams));
+assert.equal(legacySummary.topScore, 300);
+assert.deepEqual(legacySummary.winners.map((team) => team.id), ['t2']);
+assert.equal(rankForScore(legacySummary.ranked, 300), 1);
+assert.equal(rankForScore(legacySummary.ranked, 200), 2);
+assert.equal(rankForScore(legacySummary.ranked, 100), 3);
+handleAction(legacy, { t: 'host:score', teamId: 't1', delta: 50 }, { role: 'host', token: legacy.hostToken });
+assert.equal(legacy.teams[0].score, 150);
+const directStringSummary = resultSummary([
+  { id: 3, score: '200', claimed: false },
+  { id: 2, score: '300', claimed: false },
+  { id: 1, score: '100', claimed: false },
+]);
+assert.equal(directStringSummary.topScore, 300);
+assert.deepEqual(directStringSummary.winners.map((team) => team.id), [2]);
+assert.equal(totalScore(directStringSummary.winners[0]), 300);
+console.log('✓ total scores determine winners even for legacy string scores');
 
 // An entirely untouched game has no fabricated zero-point winner.
 const empty = createRoom('EMPTY');

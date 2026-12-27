@@ -1,5 +1,4 @@
-import type { BoardCategory } from '../types';
-import { Team } from '../types';
+import type { BoardCategory, BoardQuestion, Team } from '../types';
 import ScoreBoard from './ScoreBoard';
 import { modifiersForRound } from '../shared/modifiers.mjs';
 
@@ -23,22 +22,27 @@ export default function GameBoard({
 }: Props) {
   const answeredCount = categories.reduce(
     (acc, cat) => acc + cat.questions.filter((q) => answeredQuestions.has(q.id)).length,
-    0
+    0,
   );
   const totalCount = categories.reduce((acc, cat) => acc + cat.questions.length, 0);
 
-  const cell = (q: BoardCategory['questions'][number], className: string) => {
+  const cell = (q: BoardQuestion | undefined, className: string, fallbackKey: string) => {
+    if (!q) return <div key={fallbackKey} />;
     const isAnswered = answeredQuestions.has(q.id);
+    const hidden = q.value === null;
     return (
-      <button
-        key={q.id}
-        onClick={() => onSelectQuestion?.(q.id)}
-        disabled={isAnswered}
-        aria-label={isAnswered ? `Вопрос за ${q.value} уже сыгран` : `Открыть вопрос за ${q.value}`}
-        className={`cell rounded-lg text-center font-black md:rounded-xl ${className}`}
-      >
-        {isAnswered ? '❄' : q.value}
-      </button>
+      <div key={q.id} className="flex min-w-0 flex-col gap-1">
+        <button
+          onClick={() => onSelectQuestion?.(q.id)}
+          disabled={isAnswered}
+          aria-label={isAnswered
+            ? `Вопрос за ${q.value ?? '?'} уже сыгран`
+            : hidden ? 'Открыть вопрос со скрытым номиналом' : `Открыть вопрос за ${q.value}`}
+          className={`cell rounded-lg text-center font-black md:rounded-xl ${className}`}
+        >
+          {isAnswered ? '❄' : q.value ?? '?'}
+        </button>
+      </div>
     );
   };
 
@@ -82,7 +86,7 @@ export default function GameBoard({
               </div>
             ))}
             {[0, 1, 2, 3, 4].map((qIndex) =>
-              categories.map((cat) => cell(cat.questions[qIndex], 'board-cell min-h-[68px] p-3 text-2xl lg:text-3xl'))
+              categories.map((cat) => cell(cat.questions[qIndex], 'board-cell min-h-[68px] p-3 text-2xl lg:text-3xl', `${cat.name}-${qIndex}`)),
             )}
           </div>
 
@@ -92,14 +96,13 @@ export default function GameBoard({
               <div key={cat.name}>
                 <div className="mb-1.5 text-center text-sm font-bold text-[#e8dcc8]" style={{ fontFamily: 'var(--font-heading)' }}>{cat.name}</div>
                 <div className="grid grid-cols-5 gap-1.5">
-                  {cat.questions.map((q) => cell(q, 'min-h-[48px] text-base'))}
+                  {cat.questions.map((q) => cell(q, 'min-h-[48px] text-base', q.id))}
                 </div>
               </div>
             ))}
           </div>
         </div>
       </div>
-
     </div>
   );
 }

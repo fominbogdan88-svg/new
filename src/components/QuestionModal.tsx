@@ -8,6 +8,7 @@ interface Props {
   buzzOrder: string[];
   showAnswer: boolean;
   modifier: RoomModifier | null;
+  roundModifier?: RoomModifier | null;
   audioNonce: number;
   /** Только авторизованный ведущий может показать или скрыть ответ. */
   onReveal?: () => void;
@@ -15,9 +16,9 @@ interface Props {
   onClose?: () => void;
 }
 
-/** Общий экран: только вопрос. Вердикты и модификаторы — в админ-пульте. */
+/** Общий экран: вопрос и надпись модификатора; вердикты — в админ-пульте. */
 export default function QuestionModal({
-  question, teams, buzzOrder, showAnswer, modifier, audioNonce, onReveal, onClose,
+  question, teams, buzzOrder, showAnswer, modifier, roundModifier, audioNonce, onReveal, onClose,
 }: Props) {
   const firstBuzzer = teams.find((t) => t.id === buzzOrder[0]);
 
@@ -41,7 +42,12 @@ export default function QuestionModal({
           <div
             className="text-[#c9a84c] text-6xl sm:text-7xl font-black animate-pop-in"
             style={{ fontFamily: "'Playfair Display', serif" }}
-          >{question.value}</div>
+          >{question.value ?? '?'}</div>
+          {question.valueHidden && (
+            <div className="mt-2 text-xs font-bold uppercase tracking-wider text-[#e8dcc8]/55">
+              Номинал скрыт · ожидаем ставку аукциона
+            </div>
+          )}
           <div className="divider text-lg">❄</div>
         </div>
 
@@ -72,6 +78,12 @@ export default function QuestionModal({
           <div className="relative mb-4 rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 p-3 text-center">
             <div className="text-sm font-bold text-[#c9a84c]">{modifier.emoji} {modifier.name}</div>
             <div className="mt-1 text-xs leading-relaxed text-[#e8dcc8]/65">{modifier.description}</div>
+          </div>
+        )}
+        {roundModifier && (
+          <div className="relative mb-4 rounded-xl border border-blue-400/30 bg-blue-500/10 p-3 text-center">
+            <div className="text-sm font-bold text-blue-300">{roundModifier.emoji} {roundModifier.name}</div>
+            <div className="mt-1 text-xs leading-relaxed text-[#e8dcc8]/65">{roundModifier.description}</div>
           </div>
         )}
 

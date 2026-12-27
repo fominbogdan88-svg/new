@@ -6,14 +6,18 @@ type Verdict = 'correct' | 'wrong' | 'zero' | null;
 interface Props {
   teams: RoomTeam[];
   modifier: RoomModifier | null;
-  questionValue: number;
+  questionValue: number | null;
+  roundModifier?: RoomModifier | null;
+  immunityTeamId?: string | null;
   onVerdict: (teamId: string, verdict: Verdict) => void;
 }
 
-export default function AnswerReview({ teams, modifier, questionValue, onVerdict }: Props) {
-  const restrictedTeamId = modifier && (modifier.id === 'cat_in_bag' || modifier.id === 'auction')
-    ? modifier.teamId
-    : null;
+export default function AnswerReview({
+  teams, modifier, questionValue, roundModifier, immunityTeamId, onVerdict,
+}: Props) {
+  const restrictedTeamId = modifier?.id === 'auction' ? modifier.teamId : null;
+  const auctionPending = modifier?.id === 'auction' &&
+    (!modifier.teamId || !modifier.betPlaced || modifier.amount === null);
 
   return (
     <div className="border-t border-[#c9a84c]/15 pt-4">
@@ -29,13 +33,16 @@ export default function AnswerReview({ teams, modifier, questionValue, onVerdict
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
         {teams.map((team) => {
           const status = team.verdict;
-          const isRestricted = Boolean(restrictedTeamId && team.id !== restrictedTeamId);
-          const hasImmunity = modifier?.id === 'immunity' && modifier.teamId === team.id;
+          const isRestricted = Boolean(
+            (restrictedTeamId && team.id !== restrictedTeamId) || auctionPending,
+          );
+          const hasImmunity = immunityTeamId === team.id || roundModifier?.teamId === team.id ||
+            (modifier?.id === 'immunity' && modifier.teamId === team.id);
           const baseValue = modifier?.id === 'auction' && modifier.teamId === team.id && modifier.amount !== null
             ? modifier.amount
-            : questionValue;
-          const correctValue = modifier?.id === 'double' ? baseValue * 2 : baseValue;
-          const wrongValue = modifier?.id === 'risk_free' || hasImmunity ? 0 : baseValue;
+            : questionValue ?? 0;
+          const correctValue = baseValue;
+          const wrongValue = hasImmunity ? 0 : baseValue;
           const wrongLabel = wrongValue === 0 ? '0' : `−${wrongValue}`;
           const statusLabel = status === 'correct'
             ? '✓ Верно'

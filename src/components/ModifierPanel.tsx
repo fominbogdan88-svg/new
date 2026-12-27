@@ -1,65 +1,45 @@
 import { useEffect, useState } from 'react';
 import { modifiersForRound } from '../shared/modifiers.mjs';
-import { fixedSlotOrder } from '../shared/team-order.mjs';
 import type { ModifierConfig, RoomModifier, RoomTeam } from '../types';
 
 interface Props {
   teams: RoomTeam[];
   roundIndex: number;
   modifier: RoomModifier | null;
-  questionValue: number;
   disabled: boolean;
   onApply: (id: string, config: ModifierConfig) => void;
 }
 
+/** Select a question rule; the engine assigns its target on the first buzz. */
 export default function ModifierPanel({
   teams,
   roundIndex,
   modifier,
-  questionValue,
   disabled,
   onApply,
 }: Props) {
-  const options = modifiersForRound(roundIndex);
+  const options = modifiersForRound(roundIndex).filter((item) => !item.event);
   const [selectedId, setSelectedId] = useState(modifier?.id || '');
-  const [teamId, setTeamId] = useState(modifier?.teamId || teams[0]?.id || '');
-  const [teamId2, setTeamId2] = useState(
-    modifier?.teamId2 || teams[1]?.id || teams[0]?.id || '',
-  );
-  const [amount, setAmount] = useState(String(modifier?.amount ?? questionValue));
+  const [amount, setAmount] = useState(String(modifier?.amount ?? 100));
 
   useEffect(() => {
     setSelectedId(modifier?.id || '');
-    setTeamId(modifier?.teamId || teams[0]?.id || '');
-    setTeamId2(modifier?.teamId2 || teams[1]?.id || teams[0]?.id || '');
-    setAmount(String(modifier?.amount ?? questionValue));
-  }, [modifier?.id, modifier?.teamId, modifier?.teamId2, modifier?.amount, questionValue]);
+    setAmount(String(modifier?.amount ?? 100));
+  }, [modifier?.id, modifier?.applied]);
 
   const selected = options.find((option) => option.id === selectedId);
-  const needsTeam = selected?.target === 'team' || selected?.target === 'teams';
-  const needsSecondTeam = selected?.target === 'teams';
-  const needsAmount = selectedId === 'ask_points' || selectedId === 'auction';
+  const needsAmount = selectedId === 'ask_points';
+  const numericAmount = Number(amount);
+  const validAmount = Number.isFinite(numericAmount) && numericAmount !== 0;
+  const canApply = !disabled && (selectedId === '' || !needsAmount || validAmount);
   const teamName = (id: string | null) => teams.find((team) => team.id === id)?.name || id || '';
-
-  const invalidAmount = needsAmount && (
-    !Number.isFinite(Number(amount)) ||
-    (selectedId === 'auction' ? Number(amount) <= 0 : Number(amount) === 0)
-  );
-  const canApply = !disabled && !invalidAmount &&
-    (!needsTeam || Boolean(teamId)) &&
-    (!needsSecondTeam || (Boolean(teamId2) && teamId2 !== teamId)) &&
-    (selectedId !== '' || Boolean(modifier));
 
   const apply = () => {
     if (!selectedId) {
       onApply('none', {});
       return;
     }
-    onApply(selectedId, {
-      ...(needsTeam ? { teamId } : {}),
-      ...(needsSecondTeam ? { teamId2 } : {}),
-      ...(needsAmount ? { amount: Number(amount) } : {}),
-    });
+    onApply(selectedId, needsAmount ? { amount: Math.round(numericAmount) } : {});
   };
 
   return (
@@ -68,7 +48,11 @@ export default function ModifierPanel({
         <div className="text-[#c9a84c] text-sm font-black uppercase tracking-wider">
           🎭 Модификатор · раунд {roundIndex + 1}
         </div>
-        {modifier?.applied && <span className="text-green-400 text-xs font-bold">✓ применён</span>}
+        {modifier && (
+          <span className={`text-xs font-bold ${modifier.applied ? 'text-green-400' : 'text-[#c9a84c]/70'}`}>
+            {modifier.applied ? '✓ применён' : 'ожидает кнопки'}
+          </span>
+        )}
       </div>
 
       {modifier && (
@@ -77,11 +61,10 @@ export default function ModifierPanel({
             {modifier.emoji} {modifier.name}
           </div>
           <div className="text-[#e8dcc8]/65 text-xs mt-1 leading-relaxed">{modifier.description}</div>
-          {(modifier.teamId || modifier.teamId2) && (
+          {modifier.teamId && (
             <div className="text-[#c9a84c]/75 text-xs mt-1">
-              {modifier.teamId ? `Команда: ${teamName(modifier.teamId)}` : ''}
-              {modifier.teamId2 ? ` · Вторая: ${teamName(modifier.teamId2)}` : ''}
-              {modifier.amount !== null ? ` · Сумма: ${modifier.amount}` : ''}
+              Первый на кнопке: {teamName(modifier.teamId)}
+              {modifier.amount !== null ? ` · сумма: ${modifier.amount}` : ''}
             </div>
           )}
         </div>
@@ -105,65 +88,37 @@ export default function ModifierPanel({
           </select>
         </label>
 
-        {needsTeam && (
-          <label className="text-xs text-[#e8dcc8]/50">
-            <span className="block mb-1">Команда</span>
-            <select
-              value={teamId}
-              disabled={disabled}
-              onChange={(event) => setTeamId(event.target.value)}
-              className="w-full bg-[#0d2818] border border-[#c9a84c]/30 rounded-lg px-2 py-2 text-[#e8dcc8] text-sm disabled:opacity-50"
-            >
-              {fixedSlotOrder(teams).map((team) => <option key={team.id} value={team.id}>{team.emoji} {team.name}</option>)}
-            </select>
-          </label>
-        )}
-
-        {needsSecondTeam && (
-          <label className="text-xs text-[#e8dcc8]/50">
-            <span className="block mb-1">Вторая команда</span>
-            <select
-              value={teamId2}
-              disabled={disabled}
-              onChange={(event) => setTeamId2(event.target.value)}
-              className="w-full bg-[#0d2818] border border-[#c9a84c]/30 rounded-lg px-2 py-2 text-[#e8dcc8] text-sm disabled:opacity-50"
-            >
-              {fixedSlotOrder(teams).map((team) => <option key={team.id} value={team.id}>{team.emoji} {team.name}</option>)}
-            </select>
-          </label>
-        )}
-
         {needsAmount && (
           <label className="text-xs text-[#e8dcc8]/50">
-            <span className="block mb-1">{selectedId === 'auction' ? 'Ставка аукциона' : 'Сумма очков (+ или −)'}</span>
+            <span className="block mb-1">Сумма очков (+ или −)</span>
             <input
               type="number"
               value={amount}
               disabled={disabled}
               onChange={(event) => setAmount(event.target.value)}
               className="w-full bg-[#0d2818] border border-[#c9a84c]/30 rounded-lg px-2 py-2 text-[#c9a84c] text-sm disabled:opacity-50"
+              aria-label="Сумма очков для модификатора"
             />
           </label>
         )}
       </div>
 
-      {selected && !modifier && (
+      {selected && (
         <p className="text-[#e8dcc8]/55 text-xs mt-2 leading-relaxed">{selected.description}</p>
       )}
 
       <div className="flex flex-wrap items-center gap-2 mt-3">
         <button
+          type="button"
           onClick={apply}
           disabled={!canApply}
           className="px-4 py-2 rounded-lg bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] text-sm font-bold disabled:opacity-30 hover:bg-[#c9a84c]/30 transition"
         >
-          {selectedId ? 'Применить модификатор' : 'Убрать модификатор'}
+          {selectedId ? 'Задать модификатор' : 'Убрать модификатор'}
         </button>
-        {disabled && (
-          <span className="text-[#e8dcc8]/40 text-[11px]">
-            {modifier?.applied ? 'Мгновенный эффект уже применён' : 'После начала ответа модификатор зафиксирован'}
-          </span>
-        )}
+        <span className="text-[#e8dcc8]/40 text-[11px]">
+          {disabled ? 'После первой кнопки модификатор зафиксирован' : 'Эффект применится первому нажавшему кнопку'}
+        </span>
       </div>
     </div>
   );

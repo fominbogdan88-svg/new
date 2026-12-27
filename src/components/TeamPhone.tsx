@@ -5,7 +5,7 @@ import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedSlotOrder } from '../shared/team-order.mjs';
-import { isTeamWithResult } from '../shared/results.mjs';
+import { isTeamWithResult, totalScore } from '../shared/results.mjs';
 
 const EMOJIS = ['🦊', '⚡', '🐼', '🚀', '🔥', '🐸', '👾', '🎧', '💎', '🍕', '🦈', '🐉'];
 
@@ -35,12 +35,15 @@ export default function TeamPhone({
   const [sentAnswer, setSentAnswer] = useState<string | null>(null);
   const [betValue, setBetValue] = useState(0);
   const [betSent, setBetSent] = useState(false);
+  const [auctionBetValue, setAuctionBetValue] = useState(0);
+  const [auctionBetSent, setAuctionBetSent] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const lastSeq = useRef(0);
 
   const me = room?.teams.find((t) => t.id === teamId && t.claimed) || null;
   const question = room?.stage === 'question' ? room.question : null;
+  const gameEvent = room?.stage === 'event' ? room.event : null;
   const finalTheme = room?.final.current || null;
   const finalTurnTeam = room?.final.turnTeamId
     ? room.teams.find((team) => team.id === room.final.turnTeamId) || null
@@ -68,6 +71,10 @@ export default function TeamPhone({
   useEffect(() => { setAnswerText(me?.answer || ''); }, [me?.answer, room?.currentId, room?.stage]);
   useEffect(() => { setBetValue(me?.bet || 0); }, [me?.bet, room?.stage]);
   useEffect(() => { if (room?.stage !== 'final-bets') setBetSent(false); }, [room?.stage]);
+  useEffect(() => {
+    setAuctionBetValue(0);
+    setAuctionBetSent(false);
+  }, [room?.currentId, room?.stage]);
 
   const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
   const displayTeams = useMemo(() => (room ? fixedSlotOrder(room.teams) : []), [room]);
@@ -174,16 +181,16 @@ export default function TeamPhone({
     );
   }
 
-  const questionValue = question?.value ?? 0;
-  const modifierRestricted = Boolean(
-    room.modifier &&
-    (room.modifier.id === 'cat_in_bag' || room.modifier.id === 'auction') &&
-    room.modifier.teamId !== me.id
-  );
+  const auction = room.modifier?.id === 'auction' ? room.modifier : null;
+  const auctionParticipant = Boolean(auction && auction.teamId === me.id);
+  const auctionAnswerBlocked = Boolean(auction && (!auctionParticipant || !auction.betPlaced));
+  const modifierRestricted = Boolean(auction?.teamId && auction.teamId !== me.id);
   const modifierTeam = room.modifier?.teamId
     ? room.teams.find((team) => team.id === room.modifier?.teamId)
     : null;
   const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1 && !modifierRestricted;
+  const canEventBuzz = Boolean(gameEvent?.id === 'gift' && !gameEvent.applied && buzzRank === -1);
+  const answerBlocked = modifierRestricted || auctionAnswerBlocked;
 
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12 sm:px-5">
@@ -229,17 +236,48 @@ export default function TeamPhone({
       <div className="rounded-2xl bg-gradient-to-r from-[#3b4a27]/95 to-[#0d2818]/95 border border-[#c9a84c]/45 p-4 shadow-xl mb-4 flex items-center justify-between">
         <div>
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Ваш счёт</div>
-          <div className="text-[#c9a84c] text-4xl font-black tabular-nums leading-none mt-1">{me.score}</div>
+          <div className="text-[#c9a84c] text-4xl font-black tabular-nums leading-none mt-1">{totalScore(me)}</div>
         </div>
         <div className="text-right">
           <div className="text-[#e8dcc8]/45 text-[11px] uppercase tracking-widest">Место</div>
           <div className="text-[#e8dcc8] text-2xl font-black">
-            #{rankForScore(ranked, me.score)} <span className="text-sm font-normal opacity-40">из {ranked.length}</span>
+            #{rankForScore(ranked, totalScore(me))} <span className="text-sm font-normal opacity-40">из {ranked.length}</span>
           </div>
         </div>
       </div>
 
       {/* Main interactive area */}
+      {room.stage === 'event' && gameEvent && (
+        <div className="ny-card mb-4 animate-slide-up p-5 text-center">
+          <div className="text-5xl">{gameEvent.emoji}</div>
+          <h2 className="title-gold mt-2 text-2xl">{gameEvent.name}</h2>
+          <p className="mt-3 text-sm leading-relaxed text-[#e8dcc8]/70">{gameEvent.description}</p>
+          {gameEvent.id === 'gift' && (
+            <div className="mt-4">
+              <div className="text-4xl font-black text-[#c9a84c]">{gameEvent.value ?? '?'}</div>
+              <div className="mt-1 text-xs uppercase tracking-wider text-[#e8dcc8]/45">номинал вопроса</div>
+              {!gameEvent.applied ? (
+                <button
+                  disabled={!canEventBuzz}
+                  onClick={onBuzz}
+                  className={`mt-5 w-full rounded-2xl py-4 text-lg font-black transition ${canEventBuzz ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl' : 'bg-[#0d2818] text-[#e8dcc8]/30'}`}
+                ><Zap className="mr-2 inline h-5 w-5" />{buzzRank === -1 ? 'ЖМУ КНОПКУ!' : 'Вы уже нажали'}</button>
+              ) : (
+                <div className="mt-5 rounded-xl bg-green-500/15 p-3 font-bold text-green-300">✓ Подарок начислен</div>
+              )}
+            </div>
+          )}
+          {gameEvent.teamId && (
+            <div className="mt-4 text-sm text-[#c9a84c]">
+              Команда: {room.teams.find((team) => team.id === gameEvent.teamId)?.emoji} {room.teams.find((team) => team.id === gameEvent.teamId)?.name}
+            </div>
+          )}
+          {gameEvent.id !== 'gift' && (
+            <p className="mt-5 text-sm text-[#e8dcc8]/50">Это событие управляется ведущим на общем экране.</p>
+          )}
+        </div>
+      )}
+
       {room.stage === 'question' && question && (
         <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="flex items-center justify-center gap-2 mb-3">
@@ -247,9 +285,14 @@ export default function TeamPhone({
               {question.category}
             </span>
             <span className="px-3 py-1 rounded-full bg-[#c9a84c] text-[#1a3a2a] text-sm font-black">
-              {questionValue}
+              {question.value ?? '?'}
             </span>
           </div>
+          {question.valueHidden && (
+            <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-[#e8dcc8]/50">
+              Номинал скрыт · ожидаем ставку аукциона
+            </div>
+          )}
           {room.modifier && (
             <div className="mb-3 rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 p-3 text-center">
               <div className="text-[#c9a84c] font-bold text-sm">
@@ -260,6 +303,14 @@ export default function TeamPhone({
                 <div className="text-[#c9a84c]/75 text-xs mt-1">Команда: {modifierTeam.emoji} {modifierTeam.name}</div>
               )}
               {modifierRestricted && <div className="text-red-300 text-xs mt-1">Сейчас отвечает другая команда</div>}
+            </div>
+          )}
+          {room.roundModifier && (
+            <div className="mb-3 rounded-xl border border-blue-400/30 bg-blue-500/10 p-3 text-center">
+              <div className="text-sm font-bold text-blue-300">{room.roundModifier.emoji} {room.roundModifier.name}</div>
+              <div className="mt-1 text-xs text-[#e8dcc8]/65">
+                {room.immunityTeamId === me.id ? 'Ваш иммунитет действует до конца раунда' : room.roundModifier.description}
+              </div>
             </div>
           )}
           <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
@@ -289,17 +340,54 @@ export default function TeamPhone({
                 {buzzRank === -1 ? 'ЖМУ КНОПКУ!' : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : `Очередь №${buzzRank + 1}`}
               </button>
 
+              {auction && (
+                <div className="mt-3 rounded-xl border border-[#c9a84c]/30 bg-[#0d2818]/60 p-3 text-center">
+                  {auction.teamId === me.id ? (
+                    auction.betPlaced ? (
+                      <div>
+                        <div className="font-bold text-[#c9a84c]">✓ Ваша ставка аукциона: {auction.amount}</div>
+                        {auctionBetSent && <div className="mt-2 text-xs text-green-400">✓ Ставка принята</div>}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="text-sm font-bold text-[#c9a84c]">Вы первый на кнопке — назначьте ставку</div>
+                        <div className="mt-2 flex gap-2">
+                          <input
+                            type="number"
+                            min={1}
+                            max={1000000}
+                            value={auctionBetValue}
+                            onChange={(e) => setAuctionBetValue(Math.min(1000000, Math.max(0, Math.round(Number(e.target.value) || 0))))}
+                            className="min-w-0 flex-1 rounded-lg border border-[#c9a84c]/40 bg-[#0d2818] px-3 py-2 text-center text-lg font-black text-[#c9a84c]"
+                            aria-label="Ставка аукциона"
+                          />
+                          <button
+                            disabled={auctionBetValue <= 0}
+                            onClick={() => { onBet(auctionBetValue); setAuctionBetSent(true); }}
+                            className="rounded-lg border border-[#c9a84c]/40 bg-[#c9a84c]/20 px-3 py-2 text-sm font-bold text-[#c9a84c] disabled:opacity-30"
+                          >Принять</button>
+                        </div>
+                      </>
+                    )
+                  ) : (
+                    <div className="text-xs text-[#e8dcc8]/55">
+                      {auction.teamId ? `Ставку назначает ${modifierTeam?.name || 'другая команда'}` : 'Нажмите кнопку, затем назначьте ставку'}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="relative flex gap-2 mt-3">
                 <input
                   value={answerText}
-                  disabled={modifierRestricted}
+                  disabled={answerBlocked}
                   onChange={(e) => setAnswerText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim() && !modifierRestricted) { onAnswer(answerText); setSentAnswer(answerText); } }}
-                  placeholder={modifierRestricted ? 'Отвечает другая команда' : 'Написать ответ ведущему...'}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim() && !answerBlocked) { onAnswer(answerText); setSentAnswer(answerText); } }}
+                  placeholder={modifierRestricted ? 'Отвечает другая команда' : auctionAnswerBlocked ? 'Сначала назначьте ставку аукциона' : 'Написать ответ ведущему...'}
                   className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
                 />
                 <button
-                  disabled={!answerText.trim() || modifierRestricted}
+                  disabled={!answerText.trim() || answerBlocked}
                   onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
                   className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
                 ><Send className="w-4 h-4" /></button>
@@ -419,10 +507,10 @@ export default function TeamPhone({
           <h2 className="text-2xl font-black text-[#c9a84c] mb-3">Игра окончена!</h2>
           {displayTeams.map((t) => (
             <div key={t.id} className={`flex items-center gap-2 rounded-xl p-2.5 mb-1.5 ${t.id === me.id ? 'bg-[#c9a84c]/15 border border-[#c9a84c]/30' : 'bg-[#0d2818]/50'}`}>
-              <span className="text-xl">{isTeamWithResult(t) ? ['🥇', '🥈', '🥉'][rankForScore(ranked, t.score) - 1] : '—'}</span>
+              <span className="text-xl">{isTeamWithResult(t) ? ['🥇', '🥈', '🥉'][rankForScore(ranked, totalScore(t)) - 1] : '—'}</span>
               <span>{t.emoji}</span>
               <span className="flex-1 text-left text-[#e8dcc8] text-sm font-semibold truncate">{t.name}</span>
-              <span className="text-[#c9a84c] font-bold">{t.score}</span>
+              <span className="text-[#c9a84c] font-bold">{totalScore(t)}</span>
             </div>
           ))}
         </div>

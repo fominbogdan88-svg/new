@@ -9,4 +9,10 @@
  * ID вопросов смотрите в src/data/decks/*.js. Файлы, загруженные ведущим
  * через админ-пульт, имеют приоритет над этим списком.
  */
-export default {};
+export default {
+  z1c6q1: { image: '/media/memology-chimeras.png' },
+  z1c6q2: { image: '/media/memology-owl-jump-rope.png' },
+  z1c6q3: { image: '/media/memology-chill-guy.png' },
+  z1c6q4: { image: '/media/memology-polar-bear-2026.png' },
+  z1c6q5: { image: '/media/memology-khaby-lame.png' },
+};

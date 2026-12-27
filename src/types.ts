@@ -49,6 +49,8 @@ export interface RoomQuestion extends Media {
   valueHidden?: boolean;
   question: string;
   answer: string | null;
+  /** True while a modifier replaces the ordinary question card. */
+  modifierOnly?: boolean;
 }
 
 export interface RoomFinal extends Media {
@@ -118,11 +120,17 @@ export interface RoomModifier {
   description: string;
   teamId: string | null;
   amount: number | null;
-  /** Player-requested amount and the host's explicit ask_points decision. */
+  /** Optional player context; the host may transfer any amount instead. */
   requestedAmount?: number | null;
+  requested?: boolean;
   resolution?: 'pending' | 'awarded' | 'none' | null;
   labelOnly?: boolean;
   applied: boolean;
+  /** The first buzzer reveals the replacement modifier. */
+  revealed: boolean;
+  /** Auction only: the ordinary question opens after the bet is placed. */
+  questionOpen: boolean;
+  notice?: boolean;
   /** Auction bet state; null amount means that no bet has been placed. */
   betPlaced?: boolean;
   roundLong?: boolean;
@@ -151,6 +159,8 @@ export interface RoomState {
   answered: string[];
   currentId: string | null;
   answerVisible: boolean;
+  /** The current modifier replaces the ordinary question until reveal/bet flow. */
+  modifierOnly: boolean;
   modifier: RoomModifier | null;
   /** Separate event shown instead of a question. */
   event: RoomGameEvent | null;

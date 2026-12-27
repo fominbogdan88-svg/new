@@ -171,7 +171,7 @@ export default function AdminPanel({
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-[#e8dcc8]/45">
-                  Модификаторы случайно закреплены за вопросами при создании комнаты. Точка на кнопке обозначает модификатор; название видно при наведении.
+                  В комнате ровно шесть модифицированных вопросов — по одному для каждого модификатора. Остальные вопросы обычные. Точка обозначает модификатор; название видно при наведении.
                 </p>
                 <div className="flex flex-wrap gap-2" aria-label="Расшифровка точек модификаторов">
                   {modifiersForRound(room.roundIndex).map((modifier) => (
@@ -199,7 +199,39 @@ export default function AdminPanel({
               </div>
             )}
 
-            {room.stage === 'question' && question && (
+            {room.stage === 'question' && question?.modifierOnly && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 p-4 text-center">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#c9a84c]/70">
+                    Модификатор замещает обычный вопрос
+                  </div>
+                  <p className="mt-2 text-sm text-[#e8dcc8]/65">
+                    Текст, ответ и медиа обычного вопроса не открываются.
+                  </p>
+                </div>
+                <ModifierPanel
+                  key={`question-${room.currentId}`}
+                  teams={room.teams}
+                  modifier={room.modifier}
+                  onResolveAskPoints={(decision, amount) => onAction({ t: 'host:ask-points', decision, amount })}
+                />
+                {room.buzzOrder.length > 0 && (
+                  <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-center text-sm">
+                    <div className="font-bold text-red-300">
+                      {firstBuzzer?.emoji} {firstBuzzer?.name} — первый на кнопке
+                    </div>
+                    {buzzerQueue && <div className="mt-1 text-xs text-[#e8dcc8]/50">Очередь: {buzzerQueue}</div>}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onAction({ t: 'host:close' })}
+                  className="w-full btn-gold rounded-xl py-3 font-black"
+                >Закрыть модификатор → табло</button>
+              </div>
+            )}
+
+            {room.stage === 'question' && question && !question.modifierOnly && (
               <div className="space-y-4">
                 <div className="text-center">
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{question.category} · {question.value ?? '?'} очк.</div>
@@ -232,12 +264,6 @@ export default function AdminPanel({
                     {buzzerQueue && <div className="mt-1 text-xs text-[#e8dcc8]/50">Очередь: {buzzerQueue}</div>}
                   </div>
                 )}
-                <ModifierPanel
-                  key={`question-${room.currentId}`}
-                  teams={room.teams}
-                  modifier={room.modifier}
-                  onResolveAskPoints={(decision) => onAction({ t: 'host:ask-points', decision })}
-                />
                 <AnswerReview
                   teams={hostTeams}
                   modifier={room.modifier}

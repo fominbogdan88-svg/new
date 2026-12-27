@@ -169,11 +169,16 @@ export default function App() {
         return;
       }
       if (room.stage !== 'question') return;
+      if (e.key === 'Escape') {
+        send({ t: 'host:close' });
+        return;
+      }
+      // Replacement cards have no ordinary answer or verdict hotkeys.
+      if (room.modifierOnly) return;
       if (e.code === 'Space') {
         e.preventDefault();
         send({ t: room.answerVisible ? 'host:hide' : 'host:reveal' });
       }
-      if (e.key === 'Escape') send({ t: 'host:close' });
       if (mode === 'admin' && ['1', '2', '3'].includes(e.key)) {
         const team = room.teams[Number(e.key) - 1];
         if (team) send({ t: 'host:verdict', teamId: team.id, verdict: e.shiftKey ? 'wrong' : 'correct' });
@@ -261,7 +266,7 @@ export default function App() {
             onBuzz={() => send({ t: 'team:buzz' })}
             onAnswer={(text) => send({ t: 'team:answer', text })}
             onBet={(amount) => send({ t: 'team:bet', amount })}
-            onAskPoints={(amount) => send({ t: 'team:ask-points', amount })}
+            onAskPoints={() => send({ t: 'team:ask-points' })}
             onProfile={(name, emoji) => send({ t: 'team:profile', name, emoji })}
             onEliminate={(index) => send({ t: 'team:final-eliminate', index })}
           />

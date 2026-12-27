@@ -47,7 +47,10 @@ const joined = await joinedPending;
 assert(joined.slot === 0, 'phone did not join slot 0');
 
 await action(host, { t: 'host:start' }, (message) => message.t === 'state' && message.room.stage === 'board', 'start');
-await action(host, { t: 'host:select', qId: 'z1c1q1' }, (message) => message.t === 'state' && message.room.stage === 'question', 'question');
+const ordinaryQuestion = created.room.board.flatMap((category) => category.questions)
+  .find((question) => !question.modifier);
+assert(ordinaryQuestion, 'ordinary question available');
+await action(host, { t: 'host:select', qId: ordinaryQuestion.id }, (message) => message.t === 'state' && message.room.stage === 'question', 'question');
 await action(host, { t: 'host:reveal' }, (message) => message.t === 'state' && message.room.answerVisible, 'reveal');
 const hidden = await action(host, { t: 'host:hide' }, (message) => message.t === 'state' && !message.room.answerVisible, 'hide');
 assert(hidden.room.stage === 'question', 'hide changed the stage');

@@ -17,7 +17,10 @@ assert.equal(screen.role, 'screen');
 assert.equal(act({ t: 'host:start' }, screen).response.t, 'error');
 
 act({ t: 'host:start' });
-act({ t: 'host:select', qId: 'z1c1q1' });
+const ordinaryQuestion = publicRoom(room, host).board.flatMap((category) => category.questions)
+  .find((question) => !question.modifier);
+assert.ok(ordinaryQuestion, 'ordinary question available');
+act({ t: 'host:select', qId: ordinaryQuestion.id });
 act({ t: 'team:answer', text: 'secret-a' }, a);
 for (const viewer of [screen, { ...host, view: 'screen' }, b, null]) {
   const view = publicRoom(room, viewer);
@@ -35,12 +38,12 @@ act({ t: 'team:answer', text: 'late' }, a);
 assert.equal(room.teams[0].answer, 'secret-a');
 console.log('✓ answers stay with the host; no edits after reveal');
 
-act({ t: 'host:set-media', key: 'z1c1q1', kind: 'image', url: '/media/a.jpg' });
-act({ t: 'host:set-media', key: 'z1c1q1', kind: 'audio', url: 'https://example.com/a.mp3' });
+act({ t: 'host:set-media', key: ordinaryQuestion.id, kind: 'image', url: '/media/a.jpg' });
+act({ t: 'host:set-media', key: ordinaryQuestion.id, kind: 'audio', url: 'https://example.com/a.mp3' });
 assert.equal(publicRoom(room, screen).question.image, '/media/a.jpg');
 assert.equal(publicRoom(room, b).question.audio, 'https://example.com/a.mp3');
-assert.equal(act({ t: 'host:set-media', key: 'z1c1q1', kind: 'image', url: 'javascript:alert(1)' }).response.t, 'error');
-assert.equal(act({ t: 'host:set-media', key: 'z1c1q1', kind: 'image', url: '/x' }, a).response.t, 'error');
+assert.equal(act({ t: 'host:set-media', key: ordinaryQuestion.id, kind: 'image', url: 'javascript:alert(1)' }).response.t, 'error');
+assert.equal(act({ t: 'host:set-media', key: ordinaryQuestion.id, kind: 'image', url: '/x' }, a).response.t, 'error');
 assert.ok(mediaError('image/svg+xml', 10));
 assert.equal(mediaError('audio/mpeg', 10), null);
 assert.equal(mediaParts(new Uint8Array(10), 'audio/mpeg', 'bytes=2-4').status, 206);

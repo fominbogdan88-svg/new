@@ -65,12 +65,19 @@ const started = await startedP;
 assert(started.room.stage === 'board', 'stage board');
 console.log('✓ show started');
 
-const qId = 'z1c1q4';
+// The generic flow exercises an ordinary question. Dedicated modifier tests
+// cover replacement cards; random presets must not make this smoke test flaky.
+const ordinaryQuestion = created.room.board.flatMap((category) => category.questions)
+  .find((question) => !question.modifier && question.value >= 250) ||
+  created.room.board.flatMap((category) => category.questions).find((question) => !question.modifier);
+assert(ordinaryQuestion, 'an ordinary question is available');
+const qId = ordinaryQuestion.id;
+const questionValue = ordinaryQuestion.value;
 const qStateP = waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.stage === 'question', 'question');
 send(admin, { t: 'host:select', qId });
 const qState = await qStateP;
 assert(qState.room.currentId === qId, 'question opened on phones');
-const modifierId = qState.room.modifier?.id || null;
+assert(qState.room.modifier === null, 'generic flow selected an ordinary question');
 const buzzedP = waitFor(host, (m) => m.t === 'state' && m.room.buzzOrder.length === 1, 'buzz');
 const answeredP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].answer === 'Я тебя могну', 'answer relayed');
 send(phones[2].ws, { t: 'team:buzz' });
@@ -81,43 +88,24 @@ const answered = await answeredP;
 assert(answered.room.teams[2].answer === 'Я тебя могну', 'answer relayed');
 console.log('✓ phone buzz + typed answer reached host');
 
-// The preset is intentionally random. Decline an ask_points request here so
-// this generic flow can exercise ordinary scoring for every possible preset.
-if (modifierId === 'ask_points') {
-  const requestP = waitFor(host, (m) => m.t === 'state' && m.room.modifier?.requestedAmount === 100, 'points request');
-  send(phones[2].ws, { t: 'team:ask-points', amount: 100 });
-  await requestP;
-  const declinedP = waitFor(host, (m) => m.t === 'state' && m.room.modifier?.resolution === 'none', 'decline points request');
-  send(host, { t: 'host:ask-points', decision: 'none' });
-  await declinedP;
-}
-
 send(host, { t: 'host:reveal' });
 await waitFor(host, (m) => m.t === 'state' && m.room.answerVisible, 'reveal');
 let closed;
-if (modifierId === 'gift') {
-  // A gift replaces the ordinary verdict value and was awarded on the buzz.
-  assert(answered.room.teams[2].score === 400, 'gift nominal was not awarded');
-  send(host, { t: 'host:close' });
-  closed = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'board' && m.room.answered.includes(qId), 'close');
-  console.log('✓ reveal and automatic gift scoring, close');
-} else {
-  send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'correct' });
-  const scored = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.teams[2].score === 400, 'score +400');
-  assert(scored.room.teams[2].score === 400, '400 awarded');
-  send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: null }); // toggle off
-  const untoggled = await waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 0, 'toggle off');
-  assert(untoggled.room.teams[2].score === 0, 'removing the verdict restores the score without repeated scoring');
-  const zeroP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 0 && m.room.teams[2].verdict === 'zero', 'zero verdict');
-  send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'zero' });
-  await zeroP;
-  const reAwardP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 400 && m.room.teams[2].verdict === 'correct', 're-award');
-  send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'correct' });
-  await reAwardP;
-  send(host, { t: 'host:close' });
-  closed = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'board' && m.room.answered.includes(qId), 'close');
-  console.log('✓ reveal, verdict, toggle-safe scoring, close');
-}
+send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'correct' });
+const scored = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.teams[2].score === questionValue, 'ordinary score');
+assert(scored.room.teams[2].score === questionValue, 'ordinary nominal awarded');
+send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: null }); // toggle off
+const untoggled = await waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 0, 'toggle off');
+assert(untoggled.room.teams[2].score === 0, 'removing the verdict restores the score without repeated scoring');
+const zeroP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === 0 && m.room.teams[2].verdict === 'zero', 'zero verdict');
+send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'zero' });
+await zeroP;
+const reAwardP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].score === questionValue && m.room.teams[2].verdict === 'correct', 're-award');
+send(host, { t: 'host:verdict', teamId: phones[2].teamId, verdict: 'correct' });
+await reAwardP;
+send(host, { t: 'host:close' });
+closed = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'board' && m.room.answered.includes(qId), 'close');
+console.log('✓ reveal, verdict, toggle-safe scoring, close');
 assert(closed.room.answered.length === 1, 'question marked answered');
 
 // Auth / reconnect check
@@ -125,7 +113,7 @@ const recon = await open(`?room=${created.code}`);
 const authedP = waitFor(recon, (m) => m.t === 'authed' && m.role === 'team', 'reauth');
 send(recon, { t: 'auth', token: phones[2].token });
 const authed = await authedP;
-assert(authed.publicRoom.teams[2].score === 400, 'reconnected team sees score');
+assert(authed.publicRoom.teams[2].score === questionValue, 'reconnected team sees score');
 console.log('✓ session token reconnect');
 
 // Team cannot issue host commands
@@ -180,8 +168,8 @@ send(phones[2].ws, { t: 'team:answer', text: 'ответ на оставшуюс
 send(host, { t: 'host:final-reveal' });
 await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-answer', 'final answer');
 send(host, { t: 'host:final-verdict', teamId: phones[2].teamId, verdict: 'correct' });
-const finalScored = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.teams[2].score === 650, 'final +250');
-assert(finalScored.room.teams[2].score === 650, 'final bet applied');
+const finalScored = await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.teams[2].score === questionValue + 250, 'final +250');
+assert(finalScored.room.teams[2].score === questionValue + 250, 'final bet applied');
 send(host, { t: 'host:finish' });
 await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'results', 'results');
 console.log('✓ final bets, verdict, results');

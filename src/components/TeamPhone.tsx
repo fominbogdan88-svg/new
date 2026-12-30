@@ -20,13 +20,14 @@ interface Props {
   onJoin: (data: { code: string; name: string; emoji: string; slot?: number; password: string }) => void;
   onBuzz: () => void;
   onAnswer: (text: string) => void;
+  onRevealModifier: () => void;
   onBet: (amount: number) => void;
   onProfile: (name: string, emoji: string) => void;
   onEliminate: (index: number) => void;
 }
 
 export default function TeamPhone({
-  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onBet, onProfile, onEliminate,
+  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onRevealModifier, onBet, onProfile, onEliminate,
 }: Props) {
   const [code, setCode] = useState(roomCodeFromUrl || '');
   const [name, setName] = useState('');
@@ -303,10 +304,28 @@ export default function TeamPhone({
               )}
             </span>
           </div>
-          <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
-            {question.question}
-          </p>
-          <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} phone />
+          {question.sourceModifier && question.modifierHidden ? (
+            <div className="mb-5 text-center">
+              <p className="text-[#f1d67f] text-xl sm:text-2xl text-center font-black uppercase tracking-[0.2em] mb-2">
+                ❄ Модификатор
+              </p>
+              <p className="text-[#e8dcc8]/60 text-xs text-center mb-4">
+                Нажми кнопку — и текст модификатора откроется.
+              </p>
+              <button
+                type="button"
+                onClick={onRevealModifier}
+                className="btn-gold w-full rounded-xl py-3.5 text-base font-black"
+              >Раскрыть модификатор</button>
+            </div>
+          ) : (
+            <>
+              <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
+                {question.question}
+              </p>
+              <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} phone />
+            </>
+          )}
 
           {room.answerVisible && (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center animate-slide-up">

@@ -198,6 +198,7 @@ export function createRoom(code = randomToken(5)) {
     answered: [],
     currentId: null,
     answerVisible: false,
+    modifierRevealed: false,
     buzzBonus: { questionId: null, teamId: null, amount: 0 },
     finalThemeIndex: null,
     // Original deck indices still in the elimination pool and the audit trail.
@@ -277,6 +278,7 @@ export function normalizeRoom(room) {
   if (!room.buzzBonus || typeof room.buzzBonus !== 'object') {
     room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
   }
+  if (typeof room.modifierRevealed !== 'boolean') room.modifierRevealed = false;
   ensureShuffleState(room, DECKS[room.deckId]);
   // Rooms saved under the old 16-theme layout can point at a question that is
   // no longer on the active five-theme board. Do not expose that reserve card.
@@ -298,6 +300,7 @@ function pushEvent(room, kind, text, teamId = null) {
 function resetQuestionFlags(room) {
   room.buzzOrder = [];
   room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
+  room.modifierRevealed = false;
   for (const t of room.teams) {
     t.buzzAt = null;
     t.answer = '';
@@ -478,12 +481,16 @@ export function publicRoom(room, viewer = null) {
   if (insider && room.stage === 'question') {
     const q = questionById(deck, room.currentId);
     if (q) {
+      const modifierHidden = Boolean(q.sourceModifier) && !room.modifierRevealed;
       question = {
         id: q.id,
         sourceModifier: Boolean(q.sourceModifier),
         category: round.categories.find((c) => c.questions.some((x) => x.id === q.id))?.name || '',
         value: q.value,
-        question: q.question,
+        // Карточка-модификатор сначала показывается заглушкой: текст открывается
+        // только после нажатия кнопки на пульте или на телефоне.
+        modifierHidden,
+        question: modifierHidden ? 'Это модификатор. Нажмите кнопку, чтобы открыть его текст.' : q.question,
         answer: admin || room.answerVisible ? q.answer : null,
         answerMissing: Boolean((admin || room.answerVisible) && !q.answer),
         ...mediaFor(room, q.id, q, admin || room.answerVisible),
@@ -545,6 +552,7 @@ export function publicRoom(room, viewer = null) {
     answered: room.answered,
     currentId: room.currentId,
     answerVisible: room.answerVisible,
+    modifierRevealed: Boolean(room.modifierRevealed),
     audioNonce: room.audioNonce || 0,
     finalThemeIndex: selectedFinalIndex,
     board,
@@ -767,14 +775,26 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (!isActiveQuestion(room, deck, q.id)) return ok;
       room.currentId = q.id;
       room.answerVisible = false;
+      room.modifierRevealed = false;
       room.stage = 'question';
       resetQuestionFlags(room);
       pushEvent(room, 'question', `Вопрос ${q.value}`);
       return ok;
     }
+    case 'host:reveal-modifier': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      if (room.stage !== 'question') return ok;
+      const q = questionById(DECKS[room.deckId], room.currentId);
+      if (!q?.sourceModifier) return ok;
+      room.modifierRevealed = true;
+      pushEvent(room, 'reveal', 'Модификатор раскрыт');
+      return ok;
+    }
     case 'host:reveal': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question') return ok;
+      const q = questionById(DECKS[room.deckId], room.currentId);
+      if (q?.sourceModifier) room.modifierRevealed = true;
       room.answerVisible = true;
       pushEvent(room, 'reveal', 'Правильный ответ открыт');
       return ok;
@@ -1022,6 +1042,8 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       team.buzzAt = Date.now();
       if (isFirstBuzz) {
         const q = questionById(DECKS[room.deckId], room.currentId);
+        // Первое нажатие кнопки раскрывает карточку-модификатор.
+        if (q?.sourceModifier) room.modifierRevealed = true;
         const bonus = Math.round(Number(q?.buzzBonus) || 0);
         if (bonus > 0) {
           team.score += bonus;
@@ -1031,6 +1053,15 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
         }
       }
       pushEvent(room, 'buzz', `${team.emoji} ${team.name} жмёт кнопку!`, team.id);
+      return ok;
+    }
+    case 'team:reveal-modifier': {
+      const team = teamOf();
+      if (!team) return ok;
+      if (room.stage !== 'question') return ok;
+      const q = questionById(DECKS[room.deckId], room.currentId);
+      if (!q?.sourceModifier) return ok;
+      room.modifierRevealed = true;
       return ok;
     }
     case 'team:answer': {

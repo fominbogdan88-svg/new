@@ -287,6 +287,7 @@ export default function App() {
             onJoin={joinTeam}
             onBuzz={() => send({ t: 'team:buzz' })}
             onAnswer={(text) => send({ t: 'team:answer', text })}
+            onRevealModifier={() => send({ t: 'team:reveal-modifier' })}
             onBet={(amount) => send({ t: 'team:bet', amount })}
             onProfile={(name, emoji) => send({ t: 'team:profile', name, emoji })}
             onEliminate={(index) => send({ t: 'team:final-eliminate', index })}
@@ -409,6 +410,7 @@ export default function App() {
             audioNonce={screen.audioNonce}
             roundLabel={`${screen.deckTitle} · Раунд ${screen.roundIndex + 1}`}
             onReveal={canControl ? () => send({ t: screen.answerVisible ? 'host:hide' : 'host:reveal' }) : undefined}
+            onRevealModifier={canControl ? () => send({ t: 'host:reveal-modifier' }) : undefined}
             onClose={canControl ? () => send({ t: 'host:close' }) : undefined}
           />
         )}

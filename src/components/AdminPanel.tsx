@@ -153,17 +153,10 @@ export default function AdminPanel({
                       style={{ gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 3fr)' }}
                     >
                       <div
-                        className="flex min-w-0 items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-xs font-bold leading-tight text-[#fff1d6] sm:text-sm"
+                        className="flex h-9 min-w-0 items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-xs font-black leading-tight text-[#fff1d6] sm:text-sm"
                         style={{ fontFamily: 'var(--font-heading)' }}
                       >
-                        <span className="break-words">
-                          {category.name}
-                          {category.archive && (
-                            <span className="mt-0.5 block text-[10px] font-normal uppercase tracking-wider text-[#f1d67f]/60">
-                              архив {category.archive}
-                            </span>
-                          )}
-                        </span>
+                        <span className="line-clamp-2 break-words" title={category.name}>{category.name}</span>
                       </div>
                       <div
                         className="grid gap-1.5"
@@ -197,9 +190,6 @@ export default function AdminPanel({
                     </div>
                   ))}
                 </div>
-                <p className="text-xs leading-relaxed text-[#e8dcc8]/45">
-                  В каждом раунде пять случайно выбранных тем. Архив с «Дорой» имеет вес 50%, остальные архивы — по 25%; темы не повторяются внутри раунда. Остальные SIQ-вопросы остаются в резерве для других комнат.
-                </p>
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:next-round' })}

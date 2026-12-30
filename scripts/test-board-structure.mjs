@@ -25,9 +25,18 @@ for (let index = 0; index < 250; index += 1) {
     assert.equal(questions.length, activeQuestions(room, deck, roundIndex).length);
     assert.ok(questions.every((question) => Object.keys(question).sort().join(',') === 'id,sourceModifier,value'));
     assert.ok(questions.every((question) => typeof question.sourceModifier === 'boolean'));
+    // Цены на табло всегда идут лесенкой: каждая тема — строго по возрастанию номинала.
+    const ladders = [[100, 200, 300, 400, 500], [200, 400, 600, 800, 1000], [300, 600, 900, 1200, 1500]];
+    for (const category of view.board) {
+      assert.deepEqual(category.questions.map((question) => question.value), ladders[roundIndex],
+        `round ${roundIndex + 1} theme ${category.name}: prices go up like a Svoya Igra ladder`);
+    }
+    // Все строки табло стоят в одних и тех же колонках: лесенка одна для всего раунда.
+    const columns = view.board.map((category) => category.questions.map((question) => question.value).join(','));
+    assert.equal(new Set(columns).size, 1, 'every theme shares the same price columns');
   }
 }
-console.log('✓ 250 rooms: five themes per round and ordinary cells only');
+console.log('✓ 250 rooms: five themes per round, ascending price ladders in aligned columns');
 
 // A source-theme in the reserve must not be openable from a stale client.
 {

@@ -42,9 +42,9 @@ export default function GameBoard({
         <div
           key={key}
           aria-hidden="true"
-          className="flex h-11 items-center justify-center rounded-lg border border-[#c9a84c]/10 bg-[#08200f]/50 md:h-14 md:rounded-xl"
+          className="flex h-12 items-center justify-center rounded-lg border border-[#c9a84c]/10 bg-[#08200f]/50 md:h-16 md:rounded-xl"
         >
-          <span className="text-lg text-[#c9a84c]/20 md:text-2xl">—</span>
+          <span className="text-base text-[#c9a84c]/25 md:text-2xl">—</span>
         </div>
       );
     }
@@ -55,7 +55,7 @@ export default function GameBoard({
         onClick={() => onSelectQuestion?.(q.id)}
         disabled={!onSelectQuestion}
         aria-label={`Открыть вопрос за ${q.value}`}
-        className="cell relative flex h-11 items-center justify-center rounded-lg text-center text-base font-black tabular-nums md:h-14 md:rounded-xl md:text-2xl lg:text-3xl"
+        className="cell relative flex h-12 items-center justify-center rounded-lg text-center text-base font-black tabular-nums md:h-16 md:rounded-xl md:text-2xl lg:text-3xl"
       >
         {q.value}
         {q.sourceModifier && (
@@ -85,10 +85,10 @@ export default function GameBoard({
           {/* Шапка табло: угловая плашка и столбцы с номиналами */}
           <div className="grid gap-1.5 md:gap-2" style={gridStyle}>
             <div
-              className="flex h-12 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-br from-[#3d1216] to-[#1a0a0c] text-center md:h-16 md:rounded-xl"
+              className="flex h-12 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-[#0d2818]/85 text-center md:h-16 md:rounded-xl"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
-              <span className="title-gold text-sm md:text-xl">Раунд {roundIndex + 1}</span>
+              <span className="title-gold text-sm font-black uppercase tracking-wider md:text-xl">Раунд {roundIndex + 1}</span>
             </div>
             {values.map((value, index) => (
               <div
@@ -106,7 +106,7 @@ export default function GameBoard({
             {categories.map((cat) => (
               <section key={cat.id || cat.name} className="grid gap-1.5 md:gap-2" style={gridStyle}>
                 <h2
-                  className="flex h-11 min-w-0 flex-col items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-b from-[#6e1f24]/95 to-[#3d1216]/95 p-1 text-center text-xs font-bold leading-tight text-[#fff1d6] md:h-14 md:rounded-xl md:p-2 md:text-lg xl:text-xl"
+                  className="flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-b from-[#6e1f24]/95 to-[#3d1216]/95 p-1 text-center text-xs font-black leading-tight text-[#fff1d6] md:h-16 md:rounded-xl md:p-2 md:text-lg xl:text-xl"
                   style={{ fontFamily: 'var(--font-heading)' }}
                   title={cat.name}
                 >

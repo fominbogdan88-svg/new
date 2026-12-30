@@ -86,15 +86,24 @@ function drawCategories(round) {
 /**
  * A room keeps its own board. Only the selected categories are playable; all
  * other source categories stay in the imported bank/reserve for later rooms.
- * Question order is shuffled inside each source theme without changing its
- * membership (including the two «Мужчины…» themes).
+ * Порядок карточек внутри темы не перемешивается: на табло цены идут
+ * лесенкой по возрастанию номинала, как в классической «Своей игре».
  */
 function createShuffleState(deck) {
   return {
     categories: deck.rounds.map((round) => drawCategories(round)),
+    // Внутри темы вопросы всегда идут лесенкой по номиналу: на табло цены
+    // растут сверху вниз (100–500 / 200–1000 / 300–1500), как в «Своей игре».
     questions: deck.rounds.map((round) => round.categories.map((category) =>
-      shuffleItems(category.questions.map((_, index) => index)))),
+      category.questions.map((_, index) => index))),
   };
+}
+
+/** Порядок карточек внутри темы: по возрастанию номинала, как в деке. */
+function ladderOrder(category) {
+  return category.questions
+    .map((_, index) => index)
+    .sort((a, b) => (category.questions[a].value ?? 0) - (category.questions[b].value ?? 0));
 }
 
 const validOrder = (order, length) => Array.isArray(order) && order.length === length &&
@@ -114,7 +123,20 @@ function ensureShuffleState(room, deck) {
       state.questions[roundIndex].length === round.categories.length &&
       round.categories.every((category, categoryIndex) =>
         validOrder(state.questions[roundIndex][categoryIndex], category.questions.length)));
-  if (!valid) room.shuffle = createShuffleState(deck);
+  if (!valid) {
+    room.shuffle = createShuffleState(deck);
+    return;
+  }
+  // Старые комнаты могли сохранить перемешанный порядок карточек — на табло
+  // цены всегда идут лесенкой по возрастанию номинала.
+  deck.rounds.forEach((round, roundIndex) => {
+    round.categories.forEach((category, categoryIndex) => {
+      const order = room.shuffle.questions[roundIndex][categoryIndex];
+      const ascending = order.every((questionIndex, position) => position === 0 ||
+        (category.questions[order[position - 1]]?.value ?? 0) <= (category.questions[questionIndex]?.value ?? 0));
+      if (!ascending) room.shuffle.questions[roundIndex][categoryIndex] = ladderOrder(category);
+    });
+  });
 }
 
 /** Original category indices currently on a room's board. */
@@ -489,8 +511,12 @@ export function publicRoom(room, viewer = null) {
     ? activeCategoryIndices(room, deck).map((categoryIndex) => {
       const category = round.categories[categoryIndex];
       if (!category) return null;
-      const order = room.shuffle?.questions?.[room.roundIndex]?.[categoryIndex] ||
-        category.questions.map((_, index) => index);
+      // Старые комнаты могли сохранить перемешанный порядок — приводим к лесенке.
+      const saved = room.shuffle?.questions?.[room.roundIndex]?.[categoryIndex];
+      const isLadder = Array.isArray(saved) && saved.length === category.questions.length &&
+        saved.every((index, position) => position === 0 ||
+          (category.questions[saved[position - 1]]?.value ?? 0) <= (category.questions[index]?.value ?? 0));
+      const order = isLadder ? saved : ladderOrder(category);
       return {
         id: `r${room.roundIndex}c${categoryIndex}`,
         name: category.name,

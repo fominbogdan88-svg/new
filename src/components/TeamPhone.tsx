@@ -176,6 +176,18 @@ export default function TeamPhone({
   }
 
   const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1;
+  const buzzLabel = room.stage === 'question'
+    ? (buzzRank === -1 ? 'ЖМУ КНОПКУ!' : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : `Очередь №${buzzRank + 1}`)
+    : room.stage === 'results'
+      ? 'ИГРА ОКОНЧЕНА'
+      : room.stage.startsWith('final')
+        ? 'ФИНАЛ'
+        : 'ЖДЁМ ВОПРОС';
+  const stageHint = room.stage === 'lobby' || room.stage === 'board'
+    ? 'Вы в команде — ждём вопрос от ведущего. Как только он откроется, кнопка станет активной.'
+    : room.stage === 'results'
+      ? 'Игра завершена.'
+      : 'Финал — кнопка не используется, ответ вводится ниже.';
 
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12 sm:px-5">
@@ -231,7 +243,60 @@ export default function TeamPhone({
         </div>
       </div>
 
-      {/* Main interactive area */}
+      {/* Мини-табло раунда всегда на экране: и в ожидании, и во время вопроса */}
+      <MiniBoard
+        categories={room.board}
+        answered={room.answered}
+        currentId={room.currentId}
+        bonusTeamId={room.buzzBonus?.teamId || null}
+        bonusAmount={room.buzzBonus?.amount || 0}
+        teams={room.teams}
+        myTeamId={me.id}
+      />
+
+      {/* Кнопка жму всегда сверху страницы: липкая, чтобы не терялась при прокрутке */}
+      <div className="ny-card sticky top-2 z-20 mb-4 p-4">
+        <button
+          disabled={!canBuzz}
+          onClick={onBuzz}
+          className={`relative w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
+            canBuzz
+              ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
+              : buzzRank === 0
+                ? 'bg-green-500/20 text-green-300 border border-green-500/40'
+                : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
+          }`}
+        >
+          <Zap className="w-6 h-6 fill-current" />
+          {buzzLabel}
+        </button>
+
+        {room.stage === 'question' && !room.answerVisible && (
+          <>
+            <div className="relative flex gap-2 mt-3">
+              <input
+                value={answerText}
+                onChange={(e) => setAnswerText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) { onAnswer(answerText); setSentAnswer(answerText); } }}
+                placeholder="Написать ответ ведущему..."
+                className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
+              />
+              <button
+                disabled={!answerText.trim()}
+                onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
+                className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
+              ><Send className="w-4 h-4" /></button>
+            </div>
+            {(sentAnswer || me.answer) && <div className="text-green-400/80 text-xs mt-2 text-center">✓ Ответ отправлен ведущему</div>}
+          </>
+        )}
+
+        {room.stage !== 'question' && (
+          <p className="mt-3 text-center text-xs leading-relaxed text-[#e8dcc8]/45">{stageHint}</p>
+        )}
+      </div>
+
+      {/* Вопрос под кнопкой */}
       {room.stage === 'question' && question && (
         <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="flex items-center justify-center gap-2 mb-3">
@@ -255,17 +320,7 @@ export default function TeamPhone({
           </p>
           <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} phone />
 
-          <MiniBoard
-            categories={room.board}
-            answered={room.answered}
-            currentId={room.currentId}
-            bonusTeamId={room.buzzBonus?.teamId || null}
-            bonusAmount={room.buzzBonus?.amount || 0}
-            teams={room.teams}
-            myTeamId={me.id}
-          />
-
-          {room.answerVisible ? (
+          {room.answerVisible && (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center animate-slide-up">
               <div className="text-[#c9a84c]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>
               <div className="text-[#c9a84c] text-xl font-bold">
@@ -279,39 +334,6 @@ export default function TeamPhone({
                 phone
               />
             </div>
-          ) : (
-            <>
-              <button
-                disabled={!canBuzz}
-                onClick={onBuzz}
-                className={`relative w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
-                  canBuzz
-                    ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
-                    : buzzRank === 0
-                      ? 'bg-green-500/20 text-green-300 border border-green-500/40'
-                      : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
-                }`}
-              >
-                <Zap className="w-6 h-6 fill-current" />
-                {buzzRank === -1 ? 'ЖМУ КНОПКУ!' : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : `Очередь №${buzzRank + 1}`}
-              </button>
-
-              <div className="relative flex gap-2 mt-3">
-                <input
-                  value={answerText}
-                  onChange={(e) => setAnswerText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) { onAnswer(answerText); setSentAnswer(answerText); } }}
-                  placeholder="Написать ответ ведущему..."
-                  className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
-                />
-                <button
-                  disabled={!answerText.trim()}
-                  onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
-                  className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
-                ><Send className="w-4 h-4" /></button>
-              </div>
-              {(sentAnswer || me.answer) && <div className="text-green-400/80 text-xs mt-2 text-center">✓ Ответ отправлен ведущему</div>}
-            </>
           )}
         </div>
       )}
@@ -440,14 +462,6 @@ export default function TeamPhone({
               <span className="text-[#c9a84c] font-bold">{totalScore(t)}</span>
             </div>
           ))}
-        </div>
-      )}
-
-      {(room.stage === 'lobby' || room.stage === 'board') && (
-        <div className="ny-card mb-4 p-8 text-center">
-          <div className="mb-3 animate-float text-5xl">🎄</div>
-          <p className="text-[#e8dcc8] font-semibold">Вы в команде — ждём вопрос от ведущего</p>
-          <p className="text-[#e8dcc8]/40 text-xs mt-1">Как только откроется вопрос, появится кнопка ответа</p>
         </div>
       )}
 

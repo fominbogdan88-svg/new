@@ -117,7 +117,7 @@ assert(authed.publicRoom.teams[2].score === questionValue, 'reconnected team see
 console.log('✓ session token reconnect');
 
 // Team cannot issue host commands
-send(phones[0].ws, { t: 'host:select', qId: 'z1c1q1' });
+send(phones[0].ws, { t: 'host:select', qId });
 const denied = await waitFor(phones[0].ws, (m) => m.t === 'error', 'permission error');
 assert(/прав/.test(denied.message), 'host command denied');
 console.log('✓ host authorization enforced');
@@ -147,8 +147,9 @@ for (let round = 0; round < 3; round++) {
 
 let finalState = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-themes', 'final themes');
 assert(finalState.room.finalThemeIndex === null, 'elimination starts without a selected theme');
-assert(finalState.room.final.themes.length === 16, '16 themes enter the elimination pool');
-for (let remaining = 16; remaining > 1; remaining -= 1) {
+const finalPoolSize = finalState.room.final.themes.length;
+assert(finalPoolSize === 17, 'all 17 SIQ final themes enter the elimination pool');
+for (let remaining = finalPoolSize; remaining > 1; remaining -= 1) {
   const turnSlot = finalState.room.final.turnSlot;
   const index = finalState.room.final.themeIndices[0];
   const nextState = waitFor(host, (m) => m.t === 'state' && (
@@ -164,7 +165,7 @@ const betState = await waitFor(host, (m) => m.t === 'state' && m.room.teams[2].b
 assert(betState.room.teams[2].bet === 250, 'bet accepted');
 send(host, { t: 'host:final-open' });
 await waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.stage === 'final-question', 'final question');
-send(phones[2].ws, { t: 'team:answer', text: 'ответ на оставшуюся новогоднюю тему' });
+send(phones[2].ws, { t: 'team:answer', text: 'ответ на оставшуюся тему SIQ' });
 send(host, { t: 'host:final-reveal' });
 await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-answer', 'final answer');
 send(host, { t: 'host:final-verdict', teamId: phones[2].teamId, verdict: 'correct' });

@@ -119,7 +119,9 @@ for (const modifier of MODIFIERS) {
     assert.equal(view.question.value, null);
     assert.equal(view.question.image, null);
     assert.equal(view.question.audio, null);
-    assert.ok(!JSON.stringify(view.question).includes(ordinary.question));
+    // Media-only SIQ cards have an empty text field; the explicit empty
+    // question assertion above is the meaningful leak check for those cards.
+    if (ordinary.question) assert.ok(!JSON.stringify(view.question).includes(ordinary.question));
   }
   assert.equal(screen.modifier.revealed, false);
   assert.equal(screen.modifier.id, modifier.id);

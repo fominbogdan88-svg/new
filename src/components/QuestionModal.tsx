@@ -126,7 +126,7 @@ export default function QuestionModal({
                 <p className="text-balance text-center text-xl leading-relaxed text-[#fff6e3] sm:text-3xl">
                   {question.question}
                 </p>
-                <MediaBlock image={question.image} audio={question.audio} autoPlay replayKey={audioNonce} />
+                <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} autoPlay replayKey={audioNonce} />
               </div>
 
               {!showAnswer && <BuzzerPriority teams={teams} buzzOrder={buzzOrder} />}
@@ -150,10 +150,18 @@ export default function QuestionModal({
                   </button>
                 </div>
               )}
-              {showAnswer && question.answer && (
+              {showAnswer && (question.answer || question.answerMissing) && (
                 <div className="relative animate-slide-up rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-r from-[#c9a84c]/20 to-[#daa520]/10 p-5 text-center">
                   <p className="text-xs uppercase tracking-widest text-[#e8dcc8]/55">Правильный ответ</p>
-                  <p className="mt-1 text-2xl font-bold text-[#f1d67f] sm:text-3xl">✨ {question.answer}</p>
+                  <p className="mt-1 text-2xl font-bold text-[#f1d67f] sm:text-3xl">
+                    {question.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${question.answer}`}
+                  </p>
+                  <MediaBlock
+                    image={question.answerImage}
+                    audio={question.answerAudio}
+                    images={question.answerImages}
+                    audios={question.answerAudios}
+                  />
                 </div>
               )}
             </>

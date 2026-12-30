@@ -7,7 +7,8 @@ import { MODIFIER_MAP, modifiersForRound } from './modifiers.mjs';
 export const DEFAULT_DECK_ID = 'zoomer';
 export const DECKS = { zoomer };
 export const DECK_LIST = [zoomer];
-export const FINAL_POOL_SIZE = 16;
+// All seventeen SIQ final questions participate in the elimination pool.
+export const FINAL_POOL_SIZE = 17;
 export const TEAM_SLOTS = [
   { color: '#e74c3c', emoji: '🦊' },
   { color: '#3498db', emoji: '⚡' },
@@ -23,11 +24,50 @@ const rand = (n) => {
 export const randomToken = (len = 20) =>
   rand(len).map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 
+/** Fisher–Yates shuffle using the same cryptographic random source as rooms. */
+function shuffleItems(items) {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const other = rand(1)[0] % (index + 1);
+    [result[index], result[other]] = [result[other], result[index]];
+  }
+  return result;
+}
+
+/**
+ * A room keeps its own board order. Category names stay attached to their
+ * questions (in particular the two «Мужчины…» themes), while categories and
+ * the cards inside every category are mixed independently in each new room.
+ */
+function createShuffleState(deck) {
+  return {
+    categories: deck.rounds.map((round) => shuffleItems(round.categories.map((_, index) => index))),
+    questions: deck.rounds.map((round) => round.categories.map((category) =>
+      shuffleItems(category.questions.map((_, index) => index)))),
+  };
+}
+
+const validOrder = (order, length) => Array.isArray(order) && order.length === length &&
+  new Set(order).size === length && order.every((index) => Number.isInteger(index) && index >= 0 && index < length);
+
+function ensureShuffleState(room, deck) {
+  const state = room.shuffle;
+  const valid = state &&
+    Array.isArray(state.categories) && state.categories.length === deck.rounds.length &&
+    Array.isArray(state.questions) && state.questions.length === deck.rounds.length &&
+    deck.rounds.every((round, roundIndex) =>
+      validOrder(state.categories[roundIndex], round.categories.length) &&
+      Array.isArray(state.questions[roundIndex]) &&
+      state.questions[roundIndex].length === round.categories.length &&
+      round.categories.every((category, categoryIndex) =>
+        validOrder(state.questions[roundIndex][categoryIndex], category.questions.length)));
+  if (!valid) room.shuffle = createShuffleState(deck);
+}
+
 /**
  * Original indices of the themes taking part in the elimination round.
- * The deck can contain a larger question bank (21 New Year questions), while
- * every game starts with exactly 16 themes. Indices stay stable after a theme
- * is removed, so media attachments and reconnects never point at another question.
+ * Indices stay stable after a theme is removed, so media attachments and
+ * reconnects never point at another question. The active SIQ bank has 17 themes.
  */
 export function finalPoolIndices(deck) {
   const themes = deck?.final?.themes || [];
@@ -57,6 +97,16 @@ function normalizeModifierAssignments(room, deck) {
   const previous = room.modifierAssignments && typeof room.modifierAssignments === 'object'
     ? room.modifierAssignments
     : {};
+  // Source modifier instructions, source-empty answers, and media-only cards
+  // remain visible as imported cards instead of being hidden by an unrelated
+  // app modifier. The two explicitly requested themes also stay fully intact.
+  const requiredThemes = new Set(['Мужчины поймут', 'Мужчины не поймут']);
+  const preservedQuestions = new Set(deck.rounds.flatMap((round) => round.categories
+    .filter((category) => requiredThemes.has(category.name))
+    .flatMap((category) => category.questions.map((question) => question.id))));
+  const canReplace = (question) =>
+    !preservedQuestions.has(question.id) && question.sourceKind !== 'modifier' &&
+    Boolean(question.answer) && Boolean(question.question);
   const assignments = {};
   const usedQuestions = new Set();
   const usedModifiers = new Set();
@@ -66,6 +116,7 @@ function normalizeModifierAssignments(room, deck) {
     const options = modifiersForRound(roundIndex);
     for (const category of round.categories) {
       for (const question of category.questions) {
+        if (!canReplace(question)) continue;
         const saved = previous[question.id];
         if (!options.some((modifier) => modifier.id === saved)) continue;
         if (usedModifiers.has(saved) || usedQuestions.has(question.id)) continue;
@@ -82,7 +133,7 @@ function normalizeModifierAssignments(room, deck) {
     const questions = round.categories.flatMap((category) => category.questions);
     for (const modifier of options) {
       if (usedModifiers.has(modifier.id)) continue;
-      const candidates = questions.filter((question) => !usedQuestions.has(question.id));
+      const candidates = questions.filter((question) => !usedQuestions.has(question.id) && canReplace(question));
       if (!candidates.length) continue;
       const question = candidates[rand(1)[0] % candidates.length];
       assignments[question.id] = modifier.id;
@@ -98,7 +149,7 @@ function createModifierAssignments(deck) {
 }
 
 export function createRoom(code = randomToken(5)) {
-  return {
+  const room = {
     code,
     deckId: DEFAULT_DECK_ID,
     hostToken: randomToken(24),
@@ -146,7 +197,9 @@ export function createRoom(code = randomToken(5)) {
     events: [],
     media: {},
     audioNonce: 0,
+    shuffle: createShuffleState(DECKS[DEFAULT_DECK_ID]),
   };
+  return room;
 }
 
 /**
@@ -179,6 +232,7 @@ export function normalizeRoom(room) {
   if (!('roundModifier' in room)) room.roundModifier = null;
   if (!('immunityTeamId' in room)) room.immunityTeamId = null;
   if (!('immunityRound' in room)) room.immunityRound = null;
+  ensureShuffleState(room, DECKS[room.deckId]);
   room.modifierAssignments = normalizeModifierAssignments(room, DECKS[room.deckId]);
 
   const modifierDefinition = room.modifier ? MODIFIER_MAP[room.modifier.id] : null;
@@ -355,10 +409,10 @@ function normalizeFinalState(room, deck) {
   room.finalThemeOrder = room.finalThemeOrder.filter((index) => validIndices.has(index));
   room.finalEliminated = room.finalEliminated.filter((index) => validIndices.has(index));
 
-  // A manually restored/old final-themes room gets a fresh 16-theme pool.
+  // A manually restored/old final-themes room gets a fresh shuffled pool.
   if (room.stage === 'final-themes') room.finalThemeIndex = null;
   if (room.stage === 'final-themes' && room.finalThemeOrder.length === 0 && room.finalEliminated.length === 0) {
-    room.finalThemeOrder = finalPoolIndices(deck);
+    room.finalThemeOrder = shuffleItems(finalPoolIndices(deck));
   }
   if (room.finalThemeOrder.length === 0 && Number.isInteger(room.finalThemeIndex) && validIndices.has(room.finalThemeIndex)) {
     room.finalThemeOrder = [room.finalThemeIndex];
@@ -534,11 +588,47 @@ function verdictValue(room, question, team, verdict) {
 
 const finalKey = (deckId, index) => `final-${deckId}-${index}`;
 
-function mediaFor(room, key, source) {
+const mediaListValue = (value) => Array.isArray(value) ? value.filter(Boolean) : value ? [value] : [];
+const uniqueMedia = (values) => [...new Set(values.filter(Boolean))];
+
+/**
+ * SIQ questions can contain several pictures and a separate picture in the
+ * answer. Keep the original single image/audio fields for older clients, and
+ * add galleries without ever exposing answer media before the answer is open.
+ */
+function mediaFor(room, key, source, includeAnswer = false) {
   const own = room.media?.[key] || {};
+  const stored = MEDIA[key] || {};
+  const original = source || {};
+  const images = uniqueMedia([
+    ...mediaListValue(own.image),
+    ...mediaListValue(stored.images || stored.image),
+    ...mediaListValue(original.images || original.image),
+  ]);
+  const audios = uniqueMedia([
+    ...mediaListValue(own.audio),
+    ...mediaListValue(stored.audios || stored.audio),
+    ...mediaListValue(original.audios || original.audio),
+  ]);
+  const answerImages = includeAnswer ? uniqueMedia([
+    ...mediaListValue(stored.answerImages || stored.answerImage),
+    ...mediaListValue(original.answerImages || original.answerImage),
+  ]) : [];
+  const answerAudios = includeAnswer ? uniqueMedia([
+    ...mediaListValue(stored.answerAudios || stored.answerAudio),
+    ...mediaListValue(original.answerAudios || original.answerAudio),
+  ]) : [];
   return {
-    image: own.image || MEDIA[key]?.image || source?.image || null,
-    audio: own.audio || MEDIA[key]?.audio || source?.audio || null,
+    image: images[0] || null,
+    audio: audios[0] || null,
+    images,
+    audios,
+    ...(includeAnswer ? {
+      answerImage: answerImages[0] || null,
+      answerAudio: answerAudios[0] || null,
+      answerImages,
+      answerAudios,
+    } : {}),
   };
 }
 
@@ -622,8 +712,9 @@ export function publicRoom(room, viewer = null) {
           valueHidden: hidden,
           question: q.question,
           answer: admin || room.answerVisible ? q.answer : null,
+          answerMissing: Boolean((admin || room.answerVisible) && !q.answer),
           modifierOnly: false,
-          ...mediaFor(room, q.id, q),
+          ...mediaFor(room, q.id, q, admin || room.answerVisible),
         };
       }
     }
@@ -638,9 +729,28 @@ export function publicRoom(room, viewer = null) {
       theme: theme.theme,
       question: shown ? theme.question : null,
       answer: admin || (inFinal && room.answerVisible) ? theme.answer : null,
-      ...(shown ? mediaFor(room, finalKey(room.deckId, selectedFinalIndex), theme) : { image: null, audio: null }),
+      answerMissing: Boolean((admin || (inFinal && room.answerVisible)) && !theme.answer),
+      ...(shown
+        ? mediaFor(room, finalKey(room.deckId, selectedFinalIndex), theme, admin || (inFinal && room.answerVisible))
+        : { image: null, audio: null, images: [], audios: [] }),
     };
   }
+
+  const board = insider && round
+    ? (room.shuffle?.categories?.[room.roundIndex] || round.categories.map((_, index) => index))
+      .map((categoryIndex) => {
+        const category = round.categories[categoryIndex];
+        if (!category) return null;
+        const order = room.shuffle?.questions?.[room.roundIndex]?.[categoryIndex] ||
+          category.questions.map((_, index) => index);
+        return {
+          id: `r${room.roundIndex}c${categoryIndex}`,
+          name: category.name,
+          questions: order.map((questionIndex) => category.questions[questionIndex]).filter(Boolean).map(boardQuestion),
+        };
+      })
+      .filter(Boolean)
+    : [];
 
   return {
     code: room.code,
@@ -664,9 +774,7 @@ export function publicRoom(room, viewer = null) {
     roundModifier: publicModifier(room.roundModifier, admin),
     immunityTeamId: room.immunityTeamId || null,
     finalThemeIndex: selectedFinalIndex,
-    board: insider && round
-      ? round.categories.map((c) => ({ name: c.name, questions: c.questions.map(boardQuestion) }))
-      : [],
+    board,
     question,
     final: insider ? {
       // Only themes still in the pool are sent. Eliminated themes disappear
@@ -1066,7 +1174,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.event = null;
       clearRoundModifier(room);
       if (room.roundIndex >= deck.rounds.length - 1) {
-        const pool = finalPoolIndices(deck);
+        const pool = shuffleItems(finalPoolIndices(deck));
         room.finalThemeOrder = pool;
         room.finalEliminated = [];
         room.finalThemeIndex = null;

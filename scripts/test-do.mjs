@@ -86,7 +86,7 @@ if (!authed || authed.role !== 'team') throw new Error('re-auth after hibernatio
 console.log('✓ DO state survives hibernation/restart');
 
 // Team cannot select questions
-await revived.webSocketMessage(ws2, JSON.stringify({ t: 'host:select', qId: 'z1c1q2' }));
+await revived.webSocketMessage(ws2, JSON.stringify({ t: 'host:select', qId: ordinaryQuestion.id }));
 if (!ws2.sent.some((m) => m.t === 'error')) throw new Error('auth check failed in DO');
 console.log('✓ DO enforces host authorization');
 

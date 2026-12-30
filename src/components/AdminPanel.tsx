@@ -138,11 +138,14 @@ export default function AdminPanel({
 
             {room.stage === 'board' && (
               <div className="space-y-4">
-                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {room.board.map((category) => (
-                    <div key={category.name} className="rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
+                    <div key={category.id || category.name} className="rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
                       <div className="mb-2 text-center text-xs font-bold text-[#e8dcc8]">{category.name}</div>
-                      <div className="grid grid-cols-5 gap-1">
+                      <div
+                        className="grid gap-1"
+                        style={{ gridTemplateColumns: `repeat(${category.questions.length > 5 ? 3 : Math.max(1, category.questions.length)}, minmax(0, 1fr))` }}
+                      >
                         {category.questions.map((item) => {
                           const answered = room.answered.includes(item.id);
                           return (
@@ -236,11 +239,19 @@ export default function AdminPanel({
                 <div className="text-center">
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{question.category} · {question.value ?? '?'} очк.</div>
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{question.question}</p>
-                  <MediaBlock image={question.image} audio={question.audio} />
+                  <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} />
                 </div>
                 <div className="rounded-xl border border-green-500/30 bg-green-900/20 p-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-green-300">Правильный ответ</div>
-                  <p className="mt-1 text-lg font-bold text-green-200">✨ {question.answer}</p>
+                  <p className="mt-1 text-lg font-bold text-green-200">
+                    {question.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${question.answer}`}
+                  </p>
+                  <MediaBlock
+                    image={question.answerImage}
+                    audio={question.answerAudio}
+                    images={question.answerImages}
+                    audios={question.answerAudios}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
@@ -340,11 +351,19 @@ export default function AdminPanel({
                 <div>
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">Финал · {finalTheme.theme}</div>
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{finalTheme.question}</p>
-                  <MediaBlock image={finalTheme.image} audio={finalTheme.audio} />
+                  <MediaBlock image={finalTheme.image} audio={finalTheme.audio} images={finalTheme.images} audios={finalTheme.audios} />
                 </div>
                 <div className="rounded-xl border border-green-500/30 bg-green-900/20 p-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-green-300">Правильный ответ финала</div>
-                  <p className="mt-1 text-lg font-bold text-green-200">✨ {finalTheme.answer}</p>
+                  <p className="mt-1 text-lg font-bold text-green-200">
+                    {finalTheme.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${finalTheme.answer}`}
+                  </p>
+                  <MediaBlock
+                    image={finalTheme.answerImage}
+                    audio={finalTheme.answerAudio}
+                    images={finalTheme.answerImages}
+                    audios={finalTheme.answerAudios}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button

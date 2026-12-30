@@ -432,12 +432,21 @@ export default function TeamPhone({
           <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
             {question.question}
           </p>
-          <MediaBlock image={question.image} audio={question.audio} phone />
+          <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} phone />
 
           {room.answerVisible ? (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center animate-slide-up">
               <div className="text-[#c9a84c]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>
-              <div className="text-[#c9a84c] text-xl font-bold">✨ {question.answer}</div>
+              <div className="text-[#c9a84c] text-xl font-bold">
+                {question.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${question.answer}`}
+              </div>
+              <MediaBlock
+                image={question.answerImage}
+                audio={question.answerAudio}
+                images={question.answerImages}
+                audios={question.answerAudios}
+                phone
+              />
             </div>
           ) : (
             <>
@@ -557,7 +566,7 @@ export default function TeamPhone({
             Финал · {finalTheme.theme} · ставка {me.bet}
           </div>
           <p className="text-[#e8dcc8] text-lg leading-relaxed text-center mb-4">{finalTheme.question}</p>
-          <MediaBlock image={finalTheme.image} audio={finalTheme.audio} phone />
+          <MediaBlock image={finalTheme.image} audio={finalTheme.audio} images={finalTheme.images} audios={finalTheme.audios} phone />
           {room.stage === 'final-question' ? (
             <div className="relative flex gap-2">
               <input
@@ -574,7 +583,16 @@ export default function TeamPhone({
           ) : (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center">
               <div className="text-[#c9a84c]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>
-              <div className="text-[#c9a84c] text-lg font-bold">✨ {finalTheme.answer}</div>
+              <div className="text-[#c9a84c] text-lg font-bold">
+                {finalTheme.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${finalTheme.answer}`}
+              </div>
+              <MediaBlock
+                image={finalTheme.answerImage}
+                audio={finalTheme.answerAudio}
+                images={finalTheme.answerImages}
+                audios={finalTheme.answerAudios}
+                phone
+              />
             </div>
           )}
         </div>

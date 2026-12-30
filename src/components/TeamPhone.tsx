@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Zap, Send, Trophy, Wifi, WifiOff, Check, Edit3 } from 'lucide-react';
 import MediaBlock from './MediaBlock';
 import MiniBoard from './MiniBoard';
+import UpdateButton from './UpdateButton';
 import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
 import { rankForScore } from '../utils/ranking';
@@ -167,6 +168,9 @@ export default function TeamPhone({
           >
             {status === 'online' ? '⚡ Подключиться к шоу' : 'Подключаемся...'}
           </button>
+          <div className="relative mt-4 flex justify-center">
+            <UpdateButton compact />
+          </div>
           {!roomCodeFromUrl && (
             <a href={window.location.pathname} className="relative mt-4 block text-center text-sm text-[#e8dcc8]/55 hover:text-[#f1d67f]">← На главную</a>
           )}
@@ -201,6 +205,7 @@ export default function TeamPhone({
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <UpdateButton compact serverVersion={room.gameVersion} />
           <button
             onClick={() => setEditing((v) => !v)}
             className="w-9 h-9 rounded-xl bg-white/5 text-[#e8dcc8]/50 flex items-center justify-center"

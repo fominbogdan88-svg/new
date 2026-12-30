@@ -9,6 +9,7 @@ import QRCode from './QRCode';
 import { toUiTeams, type RoomAccess, type RoomState } from '../types';
 import AnswerReview from './AnswerReview';
 import ScoreBoard from './ScoreBoard';
+import UpdateButton from './UpdateButton';
 import TeamManagement from './TeamManagement';
 
 interface Props {
@@ -86,6 +87,9 @@ export default function AdminPanel({
             <p className="mt-1 text-sm text-[#e8dcc8]/55">
               Комната {room.code} · {stageName[room.stage]} · раунд {room.roundIndex + 1}
             </p>
+            <div className="mt-2">
+              <UpdateButton compact serverVersion={room.gameVersion} />
+            </div>
           </div>
           <button
             type="button"

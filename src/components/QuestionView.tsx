@@ -11,6 +11,8 @@ interface Props {
   roundLabel: string;
   /** Только авторизованный ведущий может показать или скрыть ответ. */
   onReveal?: () => void;
+  /** Только ведущий: раскрыть карточку-модификатор. */
+  onRevealModifier?: () => void;
   /** Только на устройстве ведущего: крестик «закрыть вопрос». */
   onClose?: () => void;
 }
@@ -39,8 +41,9 @@ function BuzzerPriority({ teams, buzzOrder }: { teams: RoomTeam[]; buzzOrder: st
  * Оформление — то же новогоднее: зелёно-золотая карточка, золотой заголовок.
  */
 export default function QuestionView({
-  question, teams, buzzOrder, showAnswer, audioNonce, roundLabel, onReveal, onClose,
+  question, teams, buzzOrder, showAnswer, audioNonce, roundLabel, onReveal, onRevealModifier, onClose,
 }: Props) {
+  const modifierHidden = Boolean(question.sourceModifier && question.modifierHidden);
   return (
     <div className="flex flex-col px-3 pb-6 md:px-6" style={{ minHeight: 'calc(100dvh - var(--bar, 0px))' }}>
       <div className="mb-4 mt-2 flex items-start justify-between gap-3">
@@ -83,11 +86,31 @@ export default function QuestionView({
           </div>
 
           <div className="relative mb-4 rounded-2xl border border-[#c9a84c]/30 bg-[#0d2818]/75 p-4 sm:p-7">
-            <p className="text-balance text-center text-xl leading-relaxed text-[#fff6e3] sm:text-3xl">
-              {question.question}
-            </p>
-            <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} autoPlay replayKey={audioNonce} />
+            {modifierHidden ? (
+              <p className="text-balance text-center text-xl font-black uppercase tracking-[0.2em] text-[#f1d67f] sm:text-3xl">
+                ❄ Модификатор
+              </p>
+            ) : (
+              <p className="text-balance text-center text-xl leading-relaxed text-[#fff6e3] sm:text-3xl">
+                {question.question}
+              </p>
+            )}
+            {!modifierHidden && (
+              <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} autoPlay replayKey={audioNonce} />
+            )}
           </div>
+
+          {modifierHidden && onRevealModifier && (
+            <div className="relative mb-4 text-center">
+              <button
+                type="button"
+                onClick={onRevealModifier}
+                className="btn-gold inline-flex items-center gap-2 rounded-xl px-6 py-3 font-bold"
+              >
+                Раскрыть модификатор
+              </button>
+            </div>
+          )}
 
           {!showAnswer && <BuzzerPriority teams={teams} buzzOrder={buzzOrder} />}
 

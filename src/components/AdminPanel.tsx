@@ -213,8 +213,22 @@ export default function AdminPanel({
               <div className="space-y-4">
                 <div className="text-center">
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{question.category} · {question.value ?? '?'} очк.</div>
-                  <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{question.question}</p>
-                  <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} />
+                  {question.sourceModifier && question.modifierHidden ? (
+                    <>
+                      <p className="mt-2 text-lg font-black uppercase tracking-[0.2em] text-[#f1d67f]">❄ Модификатор</p>
+                      <p className="mt-1 text-sm text-[#e8dcc8]/60">Текст модификатора откроется после нажатия кнопки командой.</p>
+                      <button
+                        type="button"
+                        onClick={() => onAction({ t: 'host:reveal-modifier' })}
+                        className="mt-3 rounded-lg border border-[#c9a84c]/35 bg-[#c9a84c]/15 px-4 py-2 text-sm font-bold text-[#c9a84c] hover:bg-[#c9a84c]/25"
+                      >Раскрыть модификатор</button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{question.question}</p>
+                      <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} />
+                    </>
+                  )}
                 </div>
                 <div className="rounded-xl border border-green-500/30 bg-green-900/20 p-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-green-300">Правильный ответ</div>

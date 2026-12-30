@@ -83,8 +83,15 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   room.shuffle.questions[1][3] = [0, 1, 2, 3, 4];
   room.stage = 'board';
   act({ t: 'host:select', qId: 'siq1r2c4q4' });
-  assert.equal(publicRoom(room, host(room)).question.question, '+1000 баллов команде, которая открыла вопрос');
+  // Карточка-модификатор сначала закрыта: сначала только заглушка.
+  const hidden = publicRoom(room, host(room)).question;
+  assert.equal(hidden.modifierHidden, true);
+  assert.match(hidden.question, /модификатор/i);
+  assert.equal(publicRoom(room, host(room)).modifierRevealed, false);
+  // Первое нажатие кнопки раскрывает модификатор (и даёт бонус +1000).
   act({ t: 'team:buzz' }, second);
+  assert.equal(publicRoom(room, host(room)).question.question, '+1000 баллов команде, которая открыла вопрос');
+  assert.equal(publicRoom(room, host(room)).question.modifierHidden, false);
   assert.equal(room.teams[1].score, 1000, 'first buzzer receives the automatic +1000');
   assert.equal(room.teams[0].score, 0);
   const view = publicRoom(room, first);

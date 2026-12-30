@@ -51,6 +51,8 @@ export interface BoardCategory {
 export interface RoomQuestion extends Media {
   id: string;
   sourceModifier?: boolean;
+  /** Карточка-модификатор ещё закрыта: текст откроется после нажатия кнопки. */
+  modifierHidden?: boolean;
   category: string;
   value: number;
   question: string;
@@ -137,6 +139,7 @@ export interface RoomState {
   answered: string[];
   currentId: string | null;
   answerVisible: boolean;
+  modifierRevealed?: boolean;
   finalThemeIndex: number | null;
   deckTitle: string;
   joinPassword: string | null;

@@ -674,12 +674,13 @@ export function publicRoom(room, viewer = null) {
     const shownValue = !admin && currentAuction && q.id === room.currentId && currentAuction.betPlaced
       ? currentAuction.amount
       : q.value;
-    const assigned = admin ? MODIFIER_MAP[room.modifierAssignments?.[q.id]] : null;
+    // The host sees preset markers on both the admin panel and the host's
+    // common-screen board. Ordinary screen viewers and team phones do not get
+    // this private information.
+    const assigned = isHost ? MODIFIER_MAP[room.modifierAssignments?.[q.id]] : null;
     return {
       id: q.id,
       value: hidden ? null : shownValue,
-      // Presets are private to the host's board menu. Other roles receive the
-      // modifier only when its question is actually open.
       modifier: assigned ? { id: assigned.id, name: assigned.name, emoji: assigned.emoji } : null,
     };
   };

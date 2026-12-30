@@ -61,6 +61,13 @@ const firstIds = firstSignature.flatMap((category) => category[1]);
 assert.equal(firstIds.length, 80);
 assert.equal(new Set(firstIds).size, 80, 'shuffling does not lose or duplicate board cards');
 
+const hostScreenBoard = publicRoom(first, { ...host(first), view: 'screen' }).board;
+const publicScreenBoard = publicRoom(first, { role: 'screen', view: 'screen', token: null }).board;
+assert.ok(hostScreenBoard.flatMap((category) => category.questions).some((question) => question.modifier),
+  'the host board includes modifier markers');
+assert.ok(publicScreenBoard.flatMap((category) => category.questions).every((question) => question.modifier === null),
+  'ordinary screens and phones do not receive private modifier presets');
+
 const roundTwo = { ...first, roundIndex: 1 };
 const roundTwoBoard = publicRoom(roundTwo, host(roundTwo)).board;
 for (const name of ['Мужчины поймут', 'Мужчины не поймут']) {

@@ -58,6 +58,40 @@ console.log('✓ 250 rooms: five themes per round and ordinary cells only');
   console.log('✓ source cards open normally with their original text');
 }
 
+// The «ЛОПАЕМ ШАРЫ» card is now +1000 to the first team that buzzes.
+{
+  const room = createRoom('BUZZ-BONUS');
+  const act = (msg, auth = host(room)) => handleAction(room, msg, auth);
+  const join = (slot) => {
+    const joined = act({ t: 'join', slot, name: `T${slot}`, password: room.joinPassword }, null).response;
+    return { role: 'team', teamId: joined.teamId, token: joined.token };
+  };
+  const first = join(0);
+  const second = join(1);
+  act({ t: 'host:start' });
+  room.roundIndex = 1;
+  room.shuffle.categories[1] = [3, 0, 1, 2, 4];
+  room.shuffle.questions[1][3] = [0, 1, 2, 3, 4, 5];
+  room.stage = 'board';
+  act({ t: 'host:select', qId: 'siq1r2c4q4' });
+  assert.equal(publicRoom(room, host(room)).question.question, '+1000 баллов команде, которая открыла вопрос');
+  act({ t: 'team:buzz' }, second);
+  assert.equal(room.teams[1].score, 1000, 'first buzzer receives the automatic +1000');
+  assert.equal(room.teams[0].score, 0);
+  const view = publicRoom(room, first);
+  assert.equal(view.buzzBonus.teamId, second.teamId);
+  assert.equal(view.buzzBonus.amount, 1000);
+  act({ t: 'team:buzz' }, first);
+  assert.equal(room.teams[1].score, 1000, 'later buzzers do not receive the bonus again');
+  assert.equal(room.teams[0].score, 0);
+  act({ t: 'host:verdict', teamId: second.teamId, verdict: 'correct' });
+  assert.equal(room.teams[1].score, 1800, 'normal verdict stacks on top of the bonus');
+  act({ t: 'host:close' });
+  assert.equal(publicRoom(room, host(room)).buzzBonus.teamId, null, 'bonus state closes with the question');
+  assert.equal(room.teams[1].score, 1800, 'closing keeps the awarded bonus');
+  console.log('✓ «ЛОПАЕМ ШАРЫ» awards +1000 to the first buzzer');
+}
+
 // Source modifier cards are passive dots only: no automatic modifier state exists.
 {
   const engine = readFileSync(new URL('../src/shared/engine.mjs', import.meta.url), 'utf8');
@@ -77,6 +111,9 @@ console.log('✓ 250 rooms: five themes per round and ordinary cells only');
     'siq3r3c14q4',
   ]);
   assert.equal(deck.final.themes.some((theme) => theme.sourceModifier), false);
+  const bonusCard = deck.rounds[1].categories[3].questions.find((question) => question.id === 'siq1r2c4q4');
+  assert.equal(bonusCard.question, '+1000 баллов команде, которая открыла вопрос');
+  assert.equal(bonusCard.buzzBonus, 1000);
   const view = publicRoom(createRoom('CLEAN'), host(createRoom('CLEAN')));
   for (const key of ['modifier', 'modifierOnly', 'roundModifier', 'immunityTeamId', 'event']) {
     assert.equal(key in view, false, `${key} must not be exposed`);

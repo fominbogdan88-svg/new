@@ -719,10 +719,11 @@ export default {
             {
               "id": "siq1r2c4q4",
               "value": 800,
-              "question": "[МОДИФИКАТОР] - ЛОПАЕМ ШАРЫ",
-              "answer": null,
+              "question": "+1000 баллов команде, которая открыла вопрос",
+              "answer": "Первая команда, нажавшая кнопку, получает +1000",
               "source": "27 Коваль - Дора Копейкин.siq",
-              "sourceModifier": true
+              "sourceModifier": true,
+              "buzzBonus": 1000
             },
             {
               "id": "siq1r2c4q5",

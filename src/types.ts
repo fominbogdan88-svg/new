@@ -119,6 +119,12 @@ export interface RoomEvent {
   at: number;
 }
 
+export interface BuzzBonusState {
+  questionId: string | null;
+  teamId: string | null;
+  amount: number;
+}
+
 export interface RoomState {
   code: string;
   /** Build version of the game rules/deck; clients reload when it differs. */
@@ -143,6 +149,7 @@ export interface RoomState {
   mediaList: MediaItem[] | null;
   teams: RoomTeam[];
   buzzOrder: string[];
+  buzzBonus: BuzzBonusState;
   events: RoomEvent[];
   seq: number;
 }

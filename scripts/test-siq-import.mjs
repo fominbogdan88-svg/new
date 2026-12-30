@@ -22,7 +22,7 @@ assert.equal(boardQuestions.length, 206);
 assert.equal(deck.final.themes.length, 17);
 assert.equal(allQuestions.length, 223);
 assert.equal(new Set(boardQuestions.map((question) => question.id)).size, 206);
-assert.equal(allQuestions.filter((question) => question.answer === null).length, 31);
+assert.equal(allQuestions.filter((question) => question.answer === null).length, 30);
 assert.deepEqual(boardQuestions.filter((question) => question.sourceModifier).map((question) => question.id), [
   'siq1r1c3q3',
   'siq3r1c16q3',

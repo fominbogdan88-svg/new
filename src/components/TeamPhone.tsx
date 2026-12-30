@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Zap, Send, Trophy, Wifi, WifiOff, Check, Edit3 } from 'lucide-react';
 import MediaBlock from './MediaBlock';
+import MiniBoard from './MiniBoard';
 import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
 import { rankForScore } from '../utils/ranking';
@@ -253,6 +254,16 @@ export default function TeamPhone({
             {question.question}
           </p>
           <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} phone />
+
+          <MiniBoard
+            categories={room.board}
+            answered={room.answered}
+            currentId={room.currentId}
+            bonusTeamId={room.buzzBonus?.teamId || null}
+            bonusAmount={room.buzzBonus?.amount || 0}
+            teams={room.teams}
+            myTeamId={me.id}
+          />
 
           {room.answerVisible ? (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center animate-slide-up">

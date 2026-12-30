@@ -176,6 +176,7 @@ export function createRoom(code = randomToken(5)) {
     answered: [],
     currentId: null,
     answerVisible: false,
+    buzzBonus: { questionId: null, teamId: null, amount: 0 },
     finalThemeIndex: null,
     // Original deck indices still in the elimination pool and the audit trail.
     finalThemeOrder: [],
@@ -251,6 +252,9 @@ export function normalizeRoom(room) {
     }
     resetFinalState(room);
   }
+  if (!room.buzzBonus || typeof room.buzzBonus !== 'object') {
+    room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
+  }
   ensureShuffleState(room, DECKS[room.deckId]);
   // Rooms saved under the old 16-theme layout can point at a question that is
   // no longer on the active five-theme board. Do not expose that reserve card.
@@ -271,6 +275,7 @@ function pushEvent(room, kind, text, teamId = null) {
 
 function resetQuestionFlags(room) {
   room.buzzOrder = [];
+  room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
   for (const t of room.teams) {
     t.buzzAt = null;
     t.answer = '';
@@ -439,6 +444,8 @@ export function publicRoom(room, viewer = null) {
   const activeFinalThemes = finalPool.map((index) => deck.final.themes[index]).filter(Boolean);
   const finalTurnTeam = room.stage === 'final-themes' ? currentFinalTeam(room) : null;
 
+  const buzzBonus = room.buzzBonus || { questionId: null, teamId: null, amount: 0 };
+
   const boardQuestion = (q) => ({
     id: q.id,
     value: q.value,
@@ -552,6 +559,11 @@ export function publicRoom(room, viewer = null) {
       };
     }),
     buzzOrder: room.buzzOrder,
+    buzzBonus: insider ? {
+      questionId: buzzBonus.questionId || null,
+      teamId: buzzBonus.teamId || null,
+      amount: Number(buzzBonus.amount) || 0,
+    } : { questionId: null, teamId: null, amount: 0 },
     events: room.events,
     seq: room.seq,
   };
@@ -979,8 +991,19 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       const team = teamOf();
       if (!team) return ok;
       if (room.stage !== 'question' || room.answerVisible) return ok;
+      const isFirstBuzz = room.buzzOrder.length === 0;
       if (!room.buzzOrder.includes(team.id)) room.buzzOrder.push(team.id);
       team.buzzAt = Date.now();
+      if (isFirstBuzz) {
+        const q = questionById(DECKS[room.deckId], room.currentId);
+        const bonus = Math.round(Number(q?.buzzBonus) || 0);
+        if (bonus > 0) {
+          team.score += bonus;
+          team.manuallyScored = true;
+          room.buzzBonus = { questionId: q.id, teamId: team.id, amount: bonus };
+          pushEvent(room, 'score', `${team.name}: +${bonus} · бонус за открытую ячейку`, team.id);
+        }
+      }
       pushEvent(room, 'buzz', `${team.emoji} ${team.name} жмёт кнопку!`, team.id);
       return ok;
     }

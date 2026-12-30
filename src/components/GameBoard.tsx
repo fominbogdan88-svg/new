@@ -26,23 +26,21 @@ export default function GameBoard({
   );
   const totalCount = categories.reduce((acc, cat) => acc + cat.questions.length, 0);
 
-  const cell = (q: BoardQuestion | undefined, className: string, fallbackKey: string) => {
-    if (!q) return <div key={fallbackKey} />;
+  const cell = (q: BoardQuestion, className: string) => {
     const isAnswered = answeredQuestions.has(q.id);
     const hidden = q.value === null;
     return (
-      <div key={q.id} className="flex min-w-0 flex-col gap-1">
-        <button
-          onClick={() => onSelectQuestion?.(q.id)}
-          disabled={isAnswered}
-          aria-label={isAnswered
-            ? `Вопрос за ${q.value ?? '?'} уже сыгран`
-            : hidden ? 'Открыть вопрос со скрытым номиналом' : `Открыть вопрос за ${q.value}`}
-          className={`cell rounded-lg text-center font-black md:rounded-xl ${className}`}
-        >
-          {isAnswered ? '❄' : q.value ?? '?'}
-        </button>
-      </div>
+      <button
+        key={q.id}
+        onClick={() => onSelectQuestion?.(q.id)}
+        disabled={isAnswered}
+        aria-label={isAnswered
+          ? `Вопрос за ${q.value ?? '?'} уже сыгран`
+          : hidden ? 'Открыть вопрос со скрытым номиналом' : `Открыть вопрос за ${q.value}`}
+        className={`cell rounded-lg text-center font-black md:rounded-xl ${className}`}
+      >
+        {isAnswered ? '❄' : q.value ?? '?'}
+      </button>
     );
   };
 
@@ -52,7 +50,10 @@ export default function GameBoard({
         <h1 className="title-gold text-2xl md:text-4xl">{roundLabel}</h1>
         <p className="mt-1 text-sm text-[#e8dcc8]/65">Сыграно вопросов: {answeredCount} из {totalCount}</p>
         <div className="mx-auto mt-2 h-1.5 w-56 overflow-hidden rounded-full bg-[#0d2818]/80">
-          <div className="h-full rounded-full bg-gradient-to-r from-[#c9a84c] to-[#f4dc92] transition-all duration-500" style={{ width: `${(answeredCount / totalCount) * 100}%` }} />
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#c9a84c] to-[#f4dc92] transition-all duration-500"
+            style={{ width: `${totalCount ? (answeredCount / totalCount) * 100 : 0}%` }}
+          />
         </div>
         <div className="board-mods mt-3 flex flex-wrap justify-center gap-1.5">
           {modifiersForRound(roundIndex).map((modifier) => (
@@ -63,7 +64,7 @@ export default function GameBoard({
         </div>
       </div>
 
-      <div className="mx-auto mb-3 w-full max-w-6xl">
+      <div className="mx-auto mb-3 w-full max-w-7xl">
         <div className="mb-2 flex items-center justify-between px-1 text-xs">
           <span className="font-bold uppercase tracking-wider text-[#c9a84c]/70">Места и очки</span>
           <span className="text-[#e8dcc8]/40">{teams.filter((team) => team.claimed).length} из 3 команд подключено</span>
@@ -72,34 +73,33 @@ export default function GameBoard({
       </div>
 
       <div className="flex flex-1 items-start justify-center">
-        <div className="ny-card w-full max-w-6xl p-3 md:p-4">
-          {/* Широкие экраны: классическое табло */}
-          <div
-            className="relative hidden gap-2.5 md:grid"
-            style={{ gridTemplateColumns: `repeat(${categories.length}, minmax(0, 1fr))` }}
-          >
-            {categories.map((cat) => (
-              <div key={cat.name} className="board-head flex min-h-[78px] items-center justify-center rounded-xl border border-[#c9a84c]/45 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center">
-                <span className="hyphens-auto break-words text-sm font-bold leading-tight text-[#fff1d6] lg:text-base" style={{ fontFamily: 'var(--font-heading)' }}>
-                  {cat.name}
-                </span>
-              </div>
-            ))}
-            {[0, 1, 2, 3, 4].map((qIndex) =>
-              categories.map((cat) => cell(cat.questions[qIndex], 'board-cell min-h-[68px] p-3 text-2xl lg:text-3xl', `${cat.name}-${qIndex}`)),
-            )}
-          </div>
-
-          {/* Телефоны: тема и её вопросы в ряд */}
-          <div className="relative space-y-3 md:hidden">
-            {categories.map((cat) => (
-              <div key={cat.name}>
-                <div className="mb-1.5 text-center text-sm font-bold text-[#e8dcc8]" style={{ fontFamily: 'var(--font-heading)' }}>{cat.name}</div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {cat.questions.map((q) => cell(q, 'min-h-[48px] text-base', q.id))}
-                </div>
-              </div>
-            ))}
+        <div className="ny-card w-full max-w-7xl p-3 md:p-4">
+          <p className="mb-3 text-center text-xs text-[#e8dcc8]/45">
+            Темы и вопросы перемешаны для этой комнаты · выберите клетку
+          </p>
+          {/* SIQ has sixteen themes per round and one theme with six cards.
+              Category cards keep every theme intact instead of forcing the old
+              five-column/five-row table. */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {categories.map((cat) => {
+              const columns = cat.questions.length > 5 ? 3 : Math.max(1, cat.questions.length);
+              return (
+                <section key={cat.id || cat.name} className="min-w-0 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/45 p-2.5">
+                  <h2
+                    className="mb-2 flex min-h-[42px] items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-sm font-bold leading-tight text-[#fff1d6]"
+                    style={{ fontFamily: 'var(--font-heading)' }}
+                  >
+                    {cat.name}
+                  </h2>
+                  <div
+                    className="grid gap-1.5"
+                    style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                  >
+                    {cat.questions.map((question) => cell(question, 'board-cell min-h-[48px] p-2 text-lg'))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </div>
       </div>

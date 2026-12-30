@@ -140,12 +140,20 @@ export function FinalQuestionView({
 
         <div className="bg-[#0d2818]/60 rounded-2xl p-6 md:p-8 mb-6 border border-[#c9a84c]/15">
           <p className="text-[#e8dcc8] text-xl md:text-2xl text-center leading-relaxed">{finalQ.question}</p>
-          <MediaBlock image={finalQ.image} audio={finalQ.audio} autoPlay replayKey={audioNonce} />
+          <MediaBlock image={finalQ.image} audio={finalQ.audio} images={finalQ.images} audios={finalQ.audios} autoPlay replayKey={audioNonce} />
         </div>
 
-        {finalQ.answer && (
+        {(finalQ.answer || finalQ.answerMissing) && (
           <div className="relative mb-6 bg-gradient-to-r from-[#c9a84c]/10 to-[#daa520]/10 border border-[#c9a84c]/30 rounded-xl p-5 text-center animate-slide-up">
-            <p className="text-[#c9a84c] text-xl md:text-2xl font-bold">✨ {finalQ.answer}</p>
+            <p className="text-[#c9a84c] text-xl md:text-2xl font-bold">
+              {finalQ.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${finalQ.answer}`}
+            </p>
+            <MediaBlock
+              image={finalQ.answerImage}
+              audio={finalQ.answerAudio}
+              images={finalQ.answerImages}
+              audios={finalQ.answerAudios}
+            />
           </div>
         )}
 

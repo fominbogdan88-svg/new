@@ -12,15 +12,14 @@ interface Props {
   onVerdict: (teamId: string, verdict: Verdict) => void;
 }
 
+/** Verdicts are shown only for an ordinary question or an opened auction. */
 export default function AnswerReview({
   teams, modifier, questionValue, roundModifier, immunityTeamId, onVerdict,
 }: Props) {
-  const restrictedTeamId = modifier?.id === 'auction' ? modifier.teamId : null;
+  const auctionOpen = modifier?.id === 'auction' && modifier.questionOpen;
+  const restrictedTeamId = auctionOpen ? modifier.teamId : null;
   const auctionPending = modifier?.id === 'auction' &&
-    (!modifier.teamId || !modifier.betPlaced || modifier.amount === null);
-  const gift = modifier?.id === 'gift';
-  const askPointsPending = modifier?.id === 'ask_points' && modifier.resolution === 'pending';
-  const verdictLocked = Boolean(gift || askPointsPending);
+    (!modifier.questionOpen || !modifier.betPlaced || modifier.amount === null);
 
   return (
     <div className="border-t border-[#c9a84c]/15 pt-4">
@@ -37,24 +36,18 @@ export default function AnswerReview({
         {teams.map((team) => {
           const status = team.verdict;
           const isRestricted = Boolean(
-            (restrictedTeamId && team.id !== restrictedTeamId) || auctionPending || verdictLocked,
+            auctionPending || (restrictedTeamId && team.id !== restrictedTeamId),
           );
-          const lockTitle = gift
-            ? modifier?.applied
-              ? 'Подарок уже начислен; обычный вердикт не меняет счёт'
-              : 'Подарок будет начислен первой команде; обычный вердикт не меняет счёт'
-            : askPointsPending
-              ? 'Сначала ведущий решит, начислять ли запрошенные очки'
-              : isRestricted
-                ? 'По модификатору отвечает другая команда'
-                : '';
+          const lockTitle = auctionPending
+            ? 'Сначала первая команда должна назначить ставку аукциона'
+            : isRestricted
+              ? 'По аукциону отвечает другая команда'
+              : '';
           const hasImmunity = immunityTeamId === team.id || roundModifier?.teamId === team.id ||
             (modifier?.id === 'immunity' && modifier.teamId === team.id);
-          const baseValue = gift
-            ? 0
-            : modifier?.id === 'auction' && modifier.teamId === team.id && modifier.amount !== null
-              ? modifier.amount
-              : questionValue ?? 0;
+          const baseValue = auctionOpen && modifier.teamId === team.id && modifier.amount !== null
+            ? modifier.amount
+            : questionValue ?? 0;
           const correctValue = baseValue;
           const wrongValue = hasImmunity ? 0 : baseValue;
           const wrongLabel = wrongValue === 0 ? '0' : `−${wrongValue}`;

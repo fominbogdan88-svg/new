@@ -19,7 +19,7 @@ interface Props {
   onBuzz: () => void;
   onAnswer: (text: string) => void;
   onBet: (amount: number) => void;
-  onAskPoints: (amount: number) => void;
+  onAskPoints: () => void;
   onProfile: (name: string, emoji: string) => void;
   onEliminate: (index: number) => void;
 }
@@ -38,7 +38,6 @@ export default function TeamPhone({
   const [betSent, setBetSent] = useState(false);
   const [auctionBetValue, setAuctionBetValue] = useState(0);
   const [auctionBetSent, setAuctionBetSent] = useState(false);
-  const [askPointsValue, setAskPointsValue] = useState('100');
   const [askPointsSent, setAskPointsSent] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -77,7 +76,6 @@ export default function TeamPhone({
   useEffect(() => {
     setAuctionBetValue(0);
     setAuctionBetSent(false);
-    setAskPointsValue('100');
     setAskPointsSent(false);
   }, [room?.currentId, room?.stage]);
 
@@ -186,18 +184,19 @@ export default function TeamPhone({
     );
   }
 
-  const auction = room.modifier?.id === 'auction' ? room.modifier : null;
-  const askPoints = room.modifier?.id === 'ask_points' ? room.modifier : null;
+  const auction = room.modifier?.id === 'auction' && room.modifier.revealed ? room.modifier : null;
+  const askPoints = room.modifier?.id === 'ask_points' && room.modifier.revealed ? room.modifier : null;
   const askPointsPending = Boolean(askPoints && askPoints.resolution !== 'awarded' && askPoints.resolution !== 'none');
-  const numericAskPoints = Number(askPointsValue);
-  const validAskPoints = Number.isFinite(numericAskPoints) && numericAskPoints !== 0 && Math.abs(numericAskPoints) <= 1000000;
   const auctionParticipant = Boolean(auction && auction.teamId === me.id);
+  const auctionMaxBet = Math.max(0, me.score);
   const auctionAnswerBlocked = Boolean(auction && (!auctionParticipant || !auction.betPlaced));
   const modifierRestricted = Boolean(auction?.teamId && auction.teamId !== me.id);
   const modifierTeam = room.modifier?.teamId
     ? room.teams.find((team) => team.id === room.modifier?.teamId)
     : null;
-  const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1 && !modifierRestricted;
+  const replacementModifier = room.modifierOnly ? room.modifier : null;
+  const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1 && !modifierRestricted &&
+    (!room.modifierOnly || !room.modifier?.revealed);
   const canEventBuzz = Boolean(gameEvent?.id === 'gift' && !gameEvent.applied && buzzRank === -1);
   const answerBlocked = modifierRestricted || auctionAnswerBlocked;
 
@@ -287,7 +286,127 @@ export default function TeamPhone({
         </div>
       )}
 
-      {room.stage === 'question' && question && (
+      {room.stage === 'question' && question?.modifierOnly && replacementModifier && (
+        <div className="ny-card mb-4 animate-slide-up p-5 text-center">
+          <div className="text-xs font-bold uppercase tracking-wider text-[#c9a84c]/70">
+            Модификатор замещает вопрос
+          </div>
+          {replacementModifier.revealed ? (
+            <>
+              <div className="mt-3 text-5xl">{replacementModifier.emoji}</div>
+              <h2 className="title-gold mt-2 text-2xl">{replacementModifier.name}</h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#e8dcc8]/70">{replacementModifier.description}</p>
+              {modifierTeam && (
+                <div className="mt-3 text-sm font-bold text-[#c9a84c]">
+                  Первая команда: {modifierTeam.emoji} {modifierTeam.name}
+                </div>
+              )}
+              {replacementModifier.id === 'gift' && replacementModifier.applied && (
+                <div className="mt-4 text-2xl font-black text-green-300">✓ +{replacementModifier.amount ?? 1000} очков</div>
+              )}
+              {replacementModifier.id === 'immunity' && replacementModifier.applied && (
+                <div className="mt-4 text-sm font-bold text-blue-300">✓ Иммунитет до конца раунда</div>
+              )}
+              {replacementModifier.id === 'plus_minus' && replacementModifier.applied && (
+                <div className="mt-4 text-sm font-bold text-[#c9a84c]">
+                  ✓ {replacementModifier.teamId === me.id ? 'Знак вашего счёта изменён' : 'Знак счёта первой команды изменён'}
+                </div>
+              )}
+              {replacementModifier.id === 'gifts' && replacementModifier.applied && (
+                <div className="mt-4 text-sm font-bold text-[#c9a84c]">🎁 Ведущий выдаст подарки вручную</div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="mt-3 text-5xl">🎭</div>
+              <h2 className="title-gold mt-2 text-2xl">Модификатор</h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#e8dcc8]/65">
+                Обычный вопрос скрыт. Первая команда, нажавшая кнопку, откроет модификатор.
+              </p>
+            </>
+          )}
+
+          <button
+            disabled={!canBuzz}
+            onClick={onBuzz}
+            className={`relative mt-5 w-full py-4 rounded-2xl font-black text-lg flex items-center justify-center gap-2 transition-all select-none ${
+              canBuzz
+                ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 animate-glow'
+                : buzzRank === 0
+                  ? 'bg-green-500/20 text-green-300 border border-green-500/40'
+                  : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
+            }`}
+          >
+            <Zap className="w-5 h-5 fill-current" />
+            {!replacementModifier.revealed
+              ? buzzRank === -1 ? 'ЖМУ КНОПКУ!' : 'Вы уже нажали'
+              : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : 'Модификатор уже открыт'}
+          </button>
+
+          {replacementModifier.revealed && replacementModifier.id === 'auction' && auction && (
+            <div className="mt-4 rounded-xl border border-[#c9a84c]/30 bg-[#0d2818]/60 p-3 text-center">
+              {auctionParticipant ? (
+                auction.betPlaced ? (
+                  <div className="font-bold text-[#c9a84c]">✓ Ставка аукциона: {auction.amount}</div>
+                ) : (
+                  <>
+                    <div className="text-sm font-bold text-[#c9a84c]">Вы первый — введите ставку</div>
+                    <div className="mt-1 text-xs text-[#e8dcc8]/55">
+                      Не больше вашего текущего счёта: {auctionMaxBet} очков
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={auctionMaxBet}
+                        value={auctionBetValue}
+                        onChange={(event) => setAuctionBetValue(Math.min(auctionMaxBet, Math.max(0, Math.round(Number(event.target.value) || 0))))}
+                        className="min-w-0 flex-1 rounded-lg border border-[#c9a84c]/40 bg-[#0d2818] px-3 py-2 text-center text-lg font-black text-[#c9a84c]"
+                        aria-label="Ставка аукциона"
+                      />
+                      <button
+                        disabled={auctionMaxBet <= 0 || auctionBetValue <= 0 || auctionBetValue > auctionMaxBet || auctionBetSent}
+                        onClick={() => { onBet(auctionBetValue); setAuctionBetSent(true); }}
+                        className="rounded-lg border border-[#c9a84c]/40 bg-[#c9a84c]/20 px-3 py-2 text-sm font-bold text-[#c9a84c] disabled:opacity-30"
+                      >Принять</button>
+                    </div>
+                    {auctionMaxBet <= 0 && <div className="mt-2 text-xs text-red-300">На вашем счёте нет доступных очков для ставки</div>}
+                  </>
+                )
+              ) : (
+                <div className="text-xs text-[#e8dcc8]/55">Ставку вводит {modifierTeam?.name || 'первая команда'}</div>
+              )}
+            </div>
+          )}
+
+          {replacementModifier.revealed && replacementModifier.id === 'ask_points' && askPoints && (
+            <div className="mt-4 rounded-xl border border-[#c9a84c]/30 bg-[#0d2818]/60 p-3 text-center">
+              {askPoints.teamId === me.id && askPointsPending ? (
+                askPoints.requested || askPointsSent ? (
+                  <div className="text-sm font-bold text-green-300">
+                    ✓ Запрос отправлен. Ведущий введёт сумму перевода.
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => { onAskPoints(); setAskPointsSent(true); }}
+                    className="w-full rounded-xl border border-[#c9a84c]/40 bg-[#c9a84c]/20 px-3 py-3 text-sm font-bold text-[#c9a84c]"
+                  >Попросить очки у ведущего</button>
+                )
+              ) : askPoints.resolution === 'awarded' ? (
+                <div className="mt-2 text-sm font-bold text-green-300">
+                  ✓ Ведущий перевёл {(askPoints.amount ?? 0) >= 0 ? '+' : ''}{askPoints.amount ?? 0} очков
+                </div>
+              ) : askPoints.resolution === 'none' ? (
+                <div className="mt-2 text-sm text-[#e8dcc8]/60">Перевод отклонён — счёт не изменён</div>
+              ) : (
+                <div className="mt-2 text-xs text-[#e8dcc8]/55">Просьбу отправляет {modifierTeam?.name || 'первая команда'}</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {room.stage === 'question' && question && !question.modifierOnly && (
         <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="flex items-center justify-center gap-2 mb-3">
             <span className="px-3 py-1 rounded-full bg-[#c9a84c]/15 text-[#c9a84c] text-xs font-bold uppercase tracking-wider">
@@ -302,18 +421,6 @@ export default function TeamPhone({
               Номинал скрыт · ожидаем ставку аукциона
             </div>
           )}
-          {room.modifier && (
-            <div className="mb-3 rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 p-3 text-center">
-              <div className="text-[#c9a84c] font-bold text-sm">
-                {room.modifier.emoji} {room.modifier.name}
-              </div>
-              <div className="text-[#e8dcc8]/65 text-xs mt-1 leading-relaxed">{room.modifier.description}</div>
-              {modifierTeam && (
-                <div className="text-[#c9a84c]/75 text-xs mt-1">Команда: {modifierTeam.emoji} {modifierTeam.name}</div>
-              )}
-              {modifierRestricted && <div className="text-red-300 text-xs mt-1">Сейчас отвечает другая команда</div>}
-            </div>
-          )}
           {room.roundModifier && (
             <div className="mb-3 rounded-xl border border-blue-400/30 bg-blue-500/10 p-3 text-center">
               <div className="text-sm font-bold text-blue-300">{room.roundModifier.emoji} {room.roundModifier.name}</div>
@@ -325,12 +432,21 @@ export default function TeamPhone({
           <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
             {question.question}
           </p>
-          <MediaBlock image={question.image} audio={question.audio} phone />
+          <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} phone />
 
           {room.answerVisible ? (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center animate-slide-up">
               <div className="text-[#c9a84c]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>
-              <div className="text-[#c9a84c] text-xl font-bold">✨ {question.answer}</div>
+              <div className="text-[#c9a84c] text-xl font-bold">
+                {question.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${question.answer}`}
+              </div>
+              <MediaBlock
+                image={question.answerImage}
+                audio={question.answerAudio}
+                images={question.answerImages}
+                audios={question.answerAudios}
+                phone
+              />
             </div>
           ) : (
             <>
@@ -348,88 +464,6 @@ export default function TeamPhone({
                 <Zap className="w-6 h-6 fill-current" />
                 {buzzRank === -1 ? 'ЖМУ КНОПКУ!' : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : `Очередь №${buzzRank + 1}`}
               </button>
-
-              {auction && (
-                <div className="mt-3 rounded-xl border border-[#c9a84c]/30 bg-[#0d2818]/60 p-3 text-center">
-                  {auction.teamId === me.id ? (
-                    auction.betPlaced ? (
-                      <div>
-                        <div className="font-bold text-[#c9a84c]">✓ Ваша ставка аукциона: {auction.amount}</div>
-                        {auctionBetSent && <div className="mt-2 text-xs text-green-400">✓ Ставка принята</div>}
-                      </div>
-                    ) : (
-                      <>
-                        <div className="text-sm font-bold text-[#c9a84c]">Вы первый на кнопке — назначьте ставку</div>
-                        <div className="mt-2 flex gap-2">
-                          <input
-                            type="number"
-                            min={1}
-                            max={1000000}
-                            value={auctionBetValue}
-                            onChange={(e) => setAuctionBetValue(Math.min(1000000, Math.max(0, Math.round(Number(e.target.value) || 0))))}
-                            className="min-w-0 flex-1 rounded-lg border border-[#c9a84c]/40 bg-[#0d2818] px-3 py-2 text-center text-lg font-black text-[#c9a84c]"
-                            aria-label="Ставка аукциона"
-                          />
-                          <button
-                            disabled={auctionBetValue <= 0}
-                            onClick={() => { onBet(auctionBetValue); setAuctionBetSent(true); }}
-                            className="rounded-lg border border-[#c9a84c]/40 bg-[#c9a84c]/20 px-3 py-2 text-sm font-bold text-[#c9a84c] disabled:opacity-30"
-                          >Принять</button>
-                        </div>
-                      </>
-                    )
-                  ) : (
-                    <div className="text-xs text-[#e8dcc8]/55">
-                      {auction.teamId ? `Ставку назначает ${modifierTeam?.name || 'другая команда'}` : 'Нажмите кнопку, затем назначьте ставку'}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {askPoints && (
-                <div className="mt-3 rounded-xl border border-[#c9a84c]/30 bg-[#0d2818]/60 p-3 text-center">
-                  <div className="text-sm font-bold text-[#c9a84c]">🎁 Попроси очки</div>
-                  {askPoints.teamId === me.id && askPointsPending ? (
-                    askPoints.requestedAmount === null || askPoints.requestedAmount === undefined ? (
-                      <div className="mt-2">
-                        <div className="text-xs text-[#e8dcc8]/60">Укажите сумму, которую хотите попросить у ведущего</div>
-                        <div className="mt-2 flex gap-2">
-                          <input
-                            type="number"
-                            min={-1000000}
-                            max={1000000}
-                            value={askPointsValue}
-                            onChange={(e) => setAskPointsValue(e.target.value)}
-                            className="min-w-0 flex-1 rounded-lg border border-[#c9a84c]/40 bg-[#0d2818] px-3 py-2 text-center text-lg font-black text-[#c9a84c]"
-                            aria-label="Запрашиваемая сумма очков"
-                          />
-                          <button
-                            disabled={!validAskPoints || askPointsSent}
-                            onClick={() => {
-                              onAskPoints(Math.round(numericAskPoints));
-                              setAskPointsSent(true);
-                            }}
-                            className="rounded-lg border border-[#c9a84c]/40 bg-[#c9a84c]/20 px-3 py-2 text-sm font-bold text-[#c9a84c] disabled:opacity-30"
-                          >
-                            {askPointsSent ? 'Отправлено' : 'Попросить'}
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mt-2 text-sm font-bold text-green-300">
-                        ✓ Вы попросили {askPoints.requestedAmount > 0 ? '+' : ''}{askPoints.requestedAmount} очков.
-                        <div className="mt-1 text-xs font-normal text-[#e8dcc8]/55">Теперь решение за ведущим</div>
-                      </div>
-                    )
-                  ) : askPoints.resolution === 'awarded' ? (
-                    <div className="mt-2 text-sm font-bold text-green-300">✓ Ведущий начислил {askPoints.amount ?? 0} очков</div>
-                  ) : askPoints.resolution === 'none' ? (
-                    <div className="mt-2 text-sm text-[#e8dcc8]/60">Ведущий выбрал не начислять очки</div>
-                  ) : (
-                    <div className="mt-2 text-xs text-[#e8dcc8]/55">Запрос может отправить первая команда после кнопки</div>
-                  )}
-                </div>
-              )}
 
               <div className="relative flex gap-2 mt-3">
                 <input
@@ -532,7 +566,7 @@ export default function TeamPhone({
             Финал · {finalTheme.theme} · ставка {me.bet}
           </div>
           <p className="text-[#e8dcc8] text-lg leading-relaxed text-center mb-4">{finalTheme.question}</p>
-          <MediaBlock image={finalTheme.image} audio={finalTheme.audio} phone />
+          <MediaBlock image={finalTheme.image} audio={finalTheme.audio} images={finalTheme.images} audios={finalTheme.audios} phone />
           {room.stage === 'final-question' ? (
             <div className="relative flex gap-2">
               <input
@@ -549,7 +583,16 @@ export default function TeamPhone({
           ) : (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center">
               <div className="text-[#c9a84c]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>
-              <div className="text-[#c9a84c] text-lg font-bold">✨ {finalTheme.answer}</div>
+              <div className="text-[#c9a84c] text-lg font-bold">
+                {finalTheme.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${finalTheme.answer}`}
+              </div>
+              <MediaBlock
+                image={finalTheme.answerImage}
+                audio={finalTheme.answerAudio}
+                images={finalTheme.answerImages}
+                audios={finalTheme.answerAudios}
+                phone
+              />
             </div>
           )}
         </div>

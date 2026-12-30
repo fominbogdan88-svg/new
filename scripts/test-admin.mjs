@@ -14,7 +14,10 @@ const oldToken = joined.response.token;
 const team = { role: 'team', token: oldToken, teamId: joined.response.teamId };
 
 act(host, { t: 'host:start' });
-act(host, { t: 'host:select', qId: 'z1c1q1' });
+const ordinaryQuestion = publicRoom(room, host).board.flatMap((category) => category.questions)
+  .find((question) => !question.modifier);
+assert.ok(ordinaryQuestion, 'ordinary question available');
+act(host, { t: 'host:select', qId: ordinaryQuestion.id });
 assert.equal(room.stage, 'question');
 
 assert.equal(act(host, { t: 'host:reveal' }).response, null);

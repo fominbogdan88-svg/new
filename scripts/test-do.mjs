@@ -57,6 +57,9 @@ if (hostWs.sent.slice(sentBeforeDuplicateCreate).some((m) => m.t === 'error')) {
   throw new Error('duplicate create should be ignored');
 }
 console.log('✓ DO tolerates the browser duplicate create message');
+const ordinaryQuestion = created.room.board.flatMap((category) => category.questions)
+  .find((question) => !question.modifier);
+if (!ordinaryQuestion) throw new Error('ordinary question missing');
 
 // Phone joins
 const phoneWs = makeWs();
@@ -68,9 +71,9 @@ console.log('✓ DO team joined, slot:', joined.slot);
 
 // Host starts + opens question
 await room.webSocketMessage(hostWs, JSON.stringify({ t: 'host:start' }));
-await room.webSocketMessage(hostWs, JSON.stringify({ t: 'host:select', qId: 'z1c1q1' }));
+await room.webSocketMessage(hostWs, JSON.stringify({ t: 'host:select', qId: ordinaryQuestion.id }));
 const q = phoneWs.sent.filter((m) => m.t === 'state').at(-1);
-if (q.room.stage !== 'question' || q.room.currentId !== 'z1c1q1') throw new Error('question not synced');
+if (q.room.stage !== 'question' || q.room.currentId !== ordinaryQuestion.id) throw new Error('question not synced');
 console.log('✓ DO synced question to phone after hibernatable storage load');
 
 // Simulate hibernation: fresh GameRoom instance reading from same storage
@@ -83,7 +86,7 @@ if (!authed || authed.role !== 'team') throw new Error('re-auth after hibernatio
 console.log('✓ DO state survives hibernation/restart');
 
 // Team cannot select questions
-await revived.webSocketMessage(ws2, JSON.stringify({ t: 'host:select', qId: 'z1c1q2' }));
+await revived.webSocketMessage(ws2, JSON.stringify({ t: 'host:select', qId: ordinaryQuestion.id }));
 if (!ws2.sent.some((m) => m.t === 'error')) throw new Error('auth check failed in DO');
 console.log('✓ DO enforces host authorization');
 

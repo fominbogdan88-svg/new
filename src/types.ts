@@ -21,6 +21,14 @@ export const TEAM_COLORS = ['#e74c3c', '#3498db', '#2ecc71'];
 export interface Media {
   image: string | null;
   audio: string | null;
+  /** All source pictures/audio; the first item is also image/audio. */
+  images?: string[];
+  audios?: string[];
+  /** Answer-only media is sent only when the answer is visible to the viewer. */
+  answerImage?: string | null;
+  answerAudio?: string | null;
+  answerImages?: string[];
+  answerAudios?: string[];
 }
 
 export interface BoardModifier {
@@ -38,6 +46,8 @@ export interface BoardQuestion {
 }
 
 export interface BoardCategory {
+  /** Stable original category index; useful when names repeat across archives. */
+  id: string;
   name: string;
   questions: BoardQuestion[];
 }
@@ -49,12 +59,17 @@ export interface RoomQuestion extends Media {
   valueHidden?: boolean;
   question: string;
   answer: string | null;
+  /** True when the source has no answer and the answer is visible to this viewer. */
+  answerMissing?: boolean;
+  /** True while a modifier replaces the ordinary question card. */
+  modifierOnly?: boolean;
 }
 
 export interface RoomFinal extends Media {
   theme: string;
   question: string | null;
   answer: string | null;
+  answerMissing?: boolean;
 }
 
 export interface MediaItem extends Media {
@@ -118,11 +133,17 @@ export interface RoomModifier {
   description: string;
   teamId: string | null;
   amount: number | null;
-  /** Player-requested amount and the host's explicit ask_points decision. */
+  /** Optional player context; the host may transfer any amount instead. */
   requestedAmount?: number | null;
+  requested?: boolean;
   resolution?: 'pending' | 'awarded' | 'none' | null;
   labelOnly?: boolean;
   applied: boolean;
+  /** The first buzzer reveals the replacement modifier. */
+  revealed: boolean;
+  /** Auction only: the ordinary question opens after the bet is placed. */
+  questionOpen: boolean;
+  notice?: boolean;
   /** Auction bet state; null amount means that no bet has been placed. */
   betPlaced?: boolean;
   roundLong?: boolean;
@@ -151,6 +172,8 @@ export interface RoomState {
   answered: string[];
   currentId: string | null;
   answerVisible: boolean;
+  /** The current modifier replaces the ordinary question until reveal/bet flow. */
+  modifierOnly: boolean;
   modifier: RoomModifier | null;
   /** Separate event shown instead of a question. */
   event: RoomGameEvent | null;

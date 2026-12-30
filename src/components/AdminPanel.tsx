@@ -138,11 +138,14 @@ export default function AdminPanel({
 
             {room.stage === 'board' && (
               <div className="space-y-4">
-                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {room.board.map((category) => (
-                    <div key={category.name} className="rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
+                    <div key={category.id || category.name} className="rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
                       <div className="mb-2 text-center text-xs font-bold text-[#e8dcc8]">{category.name}</div>
-                      <div className="grid grid-cols-5 gap-1">
+                      <div
+                        className="grid gap-1"
+                        style={{ gridTemplateColumns: `repeat(${category.questions.length > 5 ? 3 : Math.max(1, category.questions.length)}, minmax(0, 1fr))` }}
+                      >
                         {category.questions.map((item) => {
                           const answered = room.answered.includes(item.id);
                           return (
@@ -171,7 +174,7 @@ export default function AdminPanel({
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-[#e8dcc8]/45">
-                  Модификаторы случайно закреплены за вопросами при создании комнаты. Точка на кнопке обозначает модификатор; название видно при наведении.
+                  В комнате ровно шесть модифицированных вопросов — по одному для каждого модификатора. Остальные вопросы обычные. Точка обозначает модификатор; название видно при наведении.
                 </p>
                 <div className="flex flex-wrap gap-2" aria-label="Расшифровка точек модификаторов">
                   {modifiersForRound(room.roundIndex).map((modifier) => (
@@ -199,16 +202,56 @@ export default function AdminPanel({
               </div>
             )}
 
-            {room.stage === 'question' && question && (
+            {room.stage === 'question' && question?.modifierOnly && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 p-4 text-center">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#c9a84c]/70">
+                    Модификатор замещает обычный вопрос
+                  </div>
+                  <p className="mt-2 text-sm text-[#e8dcc8]/65">
+                    Текст, ответ и медиа обычного вопроса не открываются.
+                  </p>
+                </div>
+                <ModifierPanel
+                  key={`question-${room.currentId}`}
+                  teams={room.teams}
+                  modifier={room.modifier}
+                  onResolveAskPoints={(decision, amount) => onAction({ t: 'host:ask-points', decision, amount })}
+                />
+                {room.buzzOrder.length > 0 && (
+                  <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-center text-sm">
+                    <div className="font-bold text-red-300">
+                      {firstBuzzer?.emoji} {firstBuzzer?.name} — первый на кнопке
+                    </div>
+                    {buzzerQueue && <div className="mt-1 text-xs text-[#e8dcc8]/50">Очередь: {buzzerQueue}</div>}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onAction({ t: 'host:close' })}
+                  className="w-full btn-gold rounded-xl py-3 font-black"
+                >Закрыть модификатор → табло</button>
+              </div>
+            )}
+
+            {room.stage === 'question' && question && !question.modifierOnly && (
               <div className="space-y-4">
                 <div className="text-center">
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{question.category} · {question.value ?? '?'} очк.</div>
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{question.question}</p>
-                  <MediaBlock image={question.image} audio={question.audio} />
+                  <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} />
                 </div>
                 <div className="rounded-xl border border-green-500/30 bg-green-900/20 p-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-green-300">Правильный ответ</div>
-                  <p className="mt-1 text-lg font-bold text-green-200">✨ {question.answer}</p>
+                  <p className="mt-1 text-lg font-bold text-green-200">
+                    {question.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${question.answer}`}
+                  </p>
+                  <MediaBlock
+                    image={question.answerImage}
+                    audio={question.answerAudio}
+                    images={question.answerImages}
+                    audios={question.answerAudios}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
@@ -232,12 +275,6 @@ export default function AdminPanel({
                     {buzzerQueue && <div className="mt-1 text-xs text-[#e8dcc8]/50">Очередь: {buzzerQueue}</div>}
                   </div>
                 )}
-                <ModifierPanel
-                  key={`question-${room.currentId}`}
-                  teams={room.teams}
-                  modifier={room.modifier}
-                  onResolveAskPoints={(decision) => onAction({ t: 'host:ask-points', decision })}
-                />
                 <AnswerReview
                   teams={hostTeams}
                   modifier={room.modifier}
@@ -314,11 +351,19 @@ export default function AdminPanel({
                 <div>
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">Финал · {finalTheme.theme}</div>
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{finalTheme.question}</p>
-                  <MediaBlock image={finalTheme.image} audio={finalTheme.audio} />
+                  <MediaBlock image={finalTheme.image} audio={finalTheme.audio} images={finalTheme.images} audios={finalTheme.audios} />
                 </div>
                 <div className="rounded-xl border border-green-500/30 bg-green-900/20 p-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-green-300">Правильный ответ финала</div>
-                  <p className="mt-1 text-lg font-bold text-green-200">✨ {finalTheme.answer}</p>
+                  <p className="mt-1 text-lg font-bold text-green-200">
+                    {finalTheme.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${finalTheme.answer}`}
+                  </p>
+                  <MediaBlock
+                    image={finalTheme.answerImage}
+                    audio={finalTheme.answerAudio}
+                    images={finalTheme.answerImages}
+                    audios={finalTheme.answerAudios}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button

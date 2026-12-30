@@ -51,10 +51,10 @@ npm start
 **Шаг 1.** Установите Node.js 22.12+ с https://nodejs.org (на Windows при установке отметьте «Add to PATH»).
 Wrangler закреплён на версии `3.114.17`, поэтому **Node.js 22.13.1 подходит без обновления** (Wrangler 4 требует ≥22.19).
 
-**Шаг 2.** Скачайте код к себе на компьютер — ZIP ветки `arena/17aa3489-new` с GitHub, либо в терминале:
+**Шаг 2.** Скачайте код к себе на компьютер — ZIP ветки `main` с GitHub, либо в терминале:
 
 ```bash
-git clone -b arena/17aa3489-new https://github.com/fominbogdan88-svg/new.git
+git clone https://github.com/fominbogdan88-svg/new.git
 cd new
 ```
 
@@ -83,7 +83,7 @@ Published: https://svoyak-show.<ваш-аккаунт>.workers.dev
 
 **Свой домен (по желанию):** Cloudflare Dashboard → Workers & Pages → `svoyak-show` → Settings → Domains & Routes → Add → укажите домен, привязанный к аккаунту Cloudflare.
 
-**Альтернатива без терминала:** Cloudflare Dashboard → Workers & Pages → **Create** → **Import from GitHub** → репозиторий `fominbogdan88-svg/new`, ветка `arena/17aa3489-new`, build command `npm run build`, deploy command `npm run deploy` → **Deploy**.
+**Альтернатива без терминала:** Cloudflare Dashboard → Workers & Pages → **Create** → **Import from GitHub** → репозиторий `fominbogdan88-svg/new`, ветка `main`, build command `npm run build`, deploy command `npm run deploy` → **Deploy**.
 
 Проверить сборку без выкладки: `npm run deploy:dry`.
 

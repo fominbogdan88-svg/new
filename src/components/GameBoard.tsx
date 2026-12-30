@@ -2,6 +2,15 @@ import type { BoardCategory, BoardQuestion, Team } from '../types';
 import ScoreBoard from './ScoreBoard';
 import { modifiersForRound } from '../shared/modifiers.mjs';
 
+const modifierDotClasses: Record<string, string> = {
+  immunity: 'bg-blue-400',
+  gift: 'bg-pink-400',
+  ask_points: 'bg-violet-400',
+  auction: 'bg-orange-400',
+  plus_minus: 'bg-emerald-400',
+  gifts: 'bg-yellow-300',
+};
+
 interface Props {
   categories: BoardCategory[];
   answeredQuestions: Set<string>;
@@ -37,9 +46,17 @@ export default function GameBoard({
         aria-label={isAnswered
           ? `Вопрос за ${q.value ?? '?'} уже сыгран`
           : hidden ? 'Открыть вопрос со скрытым номиналом' : `Открыть вопрос за ${q.value}`}
-        className={`cell rounded-lg text-center font-black md:rounded-xl ${className}`}
+        className={`cell relative rounded-lg text-center font-black md:rounded-xl ${className}`}
+        title={q.modifier ? `${q.modifier.emoji} ${q.modifier.name}` : undefined}
       >
         {isAnswered ? '❄' : q.value ?? '?'}
+        {q.modifier && (
+          <span
+            data-modifier={q.modifier.id}
+            aria-hidden="true"
+            className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full shadow-[0_0_6px_#c9a84c] ${modifierDotClasses[q.modifier.id] || 'bg-[#f1d67f]'}`}
+          />
+        )}
       </button>
     );
   };

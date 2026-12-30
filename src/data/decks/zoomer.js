@@ -3,8 +3,8 @@
 export default {
   "id": "zoomer",
   "title": "Своя игра",
-  "subtitle": "258 вопросов из трёх SIQ-архивов · порядок перемешивается в каждой комнате",
-  "badge": "258 ВОПРОСОВ",
+  "subtitle": "3 раунда × 5 тем · случайный выбор архивов 50/25/25 · полный SIQ-банк 258 вопросов",
+  "badge": "3 × 5",
   "rounds": [
     {
       "name": "Раунд 1",
@@ -13,6 +13,7 @@ export default {
         {
           "name": "Котики",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r1c1q1",
@@ -54,6 +55,7 @@ export default {
         {
           "name": "-ДОРА-",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r1c2q1",
@@ -95,6 +97,7 @@ export default {
         {
           "name": "Детское фото",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r1c3q1",
@@ -137,6 +140,7 @@ export default {
         {
           "name": "Камушки",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r1c4q1",
@@ -178,6 +182,7 @@ export default {
         {
           "name": "Макарошки",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r1c5q1",
@@ -219,6 +224,7 @@ export default {
         {
           "name": "Чего не хватает?",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r1c6q1",
@@ -260,6 +266,7 @@ export default {
         {
           "name": "НАХУЯ Я ЭТО ЗНАЮ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r1c7q1",
@@ -301,6 +308,7 @@ export default {
         {
           "name": "МАЙНКРАФТЛЯНДИЯ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r1c8q1",
@@ -342,6 +350,7 @@ export default {
         {
           "name": "ТЕОРИИ ЗАГОВОРА",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r1c9q1",
@@ -383,6 +392,7 @@ export default {
         {
           "name": "СЛОГАНЫ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r1c10q1",
@@ -424,6 +434,7 @@ export default {
         {
           "name": "КАМЕДИ ВУМЕН",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r1c11q1",
@@ -465,6 +476,7 @@ export default {
         {
           "name": "Моя семья",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r1c12q1",
@@ -506,6 +518,7 @@ export default {
         {
           "name": "Описание алиэкспресс товар",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r1c13q1",
@@ -548,6 +561,7 @@ export default {
         {
           "name": "Чего-то не хватает",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r1c14q1",
@@ -589,6 +603,7 @@ export default {
         {
           "name": "Заброшка или больница",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r1c15q1",
@@ -630,6 +645,7 @@ export default {
         {
           "name": "Цветы-цветочки",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r1c16q1",
@@ -678,6 +694,7 @@ export default {
         {
           "name": "Соседская",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r2c1q1",
@@ -719,6 +736,7 @@ export default {
         {
           "name": "Мемология",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r2c2q1",
@@ -760,6 +778,7 @@ export default {
         {
           "name": "Доли",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r2c3q1",
@@ -801,6 +820,7 @@ export default {
         {
           "name": "Зеленая",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r2c4q1",
@@ -850,6 +870,7 @@ export default {
         {
           "name": "Мужчины поймут",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r2c5q1",
@@ -892,6 +913,7 @@ export default {
         {
           "name": "Мужчины не поймут",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r2c6q1",
@@ -933,6 +955,7 @@ export default {
         {
           "name": "НАЗОВИ ПЯТЬ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r2c7q1",
@@ -974,6 +997,7 @@ export default {
         {
           "name": "ЧУДОШТУКИ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r2c8q1",
@@ -1015,6 +1039,7 @@ export default {
         {
           "name": "АНАГРАММЫ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r2c9q1",
@@ -1056,6 +1081,7 @@ export default {
         {
           "name": "ЖОПЫ ЖИВОТНЫХ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r2c10q1",
@@ -1097,6 +1123,7 @@ export default {
         {
           "name": "КТО РЯДОМ С САШЕЙ --------------------",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r2c11q1",
@@ -1138,6 +1165,7 @@ export default {
         {
           "name": "Цитатник",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r2c12q1",
@@ -1180,6 +1208,7 @@ export default {
         {
           "name": "Фотоальбом",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r2c13q1",
@@ -1221,6 +1250,7 @@ export default {
         {
           "name": "Самый-самый",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r2c14q1",
@@ -1262,6 +1292,7 @@ export default {
         {
           "name": "Пародии",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r2c15q1",
@@ -1303,6 +1334,7 @@ export default {
         {
           "name": "Как две капли",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r2c16q1",
@@ -1350,6 +1382,7 @@ export default {
         {
           "name": "Певицы",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r3c1q1",
@@ -1391,6 +1424,7 @@ export default {
         {
           "name": "Бренд по звуку",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r3c2q1",
@@ -1432,6 +1466,7 @@ export default {
         {
           "name": "Валюта разных стран",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r3c3q1",
@@ -1474,6 +1509,7 @@ export default {
         {
           "name": "Молочная",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r3c4q1",
@@ -1515,6 +1551,7 @@ export default {
         {
           "name": "Шлакоблокунь",
           "source": "27 Коваль - Дора Копейкин.siq",
+          "archive": 1,
           "questions": [
             {
               "id": "siq1r3c5q1",
@@ -1556,6 +1593,7 @@ export default {
         {
           "name": "ПАРОДИИ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r3c6q1",
@@ -1597,6 +1635,7 @@ export default {
         {
           "name": "МАКАРОНЫ РАЗНЫХ ФОРМ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r3c7q1",
@@ -1638,6 +1677,7 @@ export default {
         {
           "name": "ЛЮБОПЫТНЕНЬКО",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r3c8q1",
@@ -1679,6 +1719,7 @@ export default {
         {
           "name": "И ЗАЧЕМ ТЕБЕ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r3c9q1",
@@ -1720,6 +1761,7 @@ export default {
         {
           "name": "ПРОПАЛИ БУКВЫ",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r3c10q1",
@@ -1761,6 +1803,7 @@ export default {
         {
           "name": "ПРОДОЛЖИ РЯД",
           "source": "СВОЯК_Дима_3_Гудков,_ФрамеТамер,_Сатир.siq",
+          "archive": 2,
           "questions": [
             {
               "id": "siq2r3c11q1",
@@ -1802,6 +1845,7 @@ export default {
         {
           "name": "Как он выглядит?",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r3c12q1",
@@ -1843,6 +1887,7 @@ export default {
         {
           "name": "Только русский человек",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r3c13q1",
@@ -1885,6 +1930,7 @@ export default {
         {
           "name": "Всратые открытки",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r3c14q1",
@@ -1927,6 +1973,7 @@ export default {
         {
           "name": "Вспомни пять",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r3c15q1",
@@ -1968,6 +2015,7 @@ export default {
         {
           "name": "Лё Париж",
           "source": "СВОЯК_Дима_5_Куруч,_Динара,_Сатир.siq",
+          "archive": 3,
           "questions": [
             {
               "id": "siq3r3c16q1",

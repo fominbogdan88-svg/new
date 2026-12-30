@@ -415,18 +415,17 @@ export default function TeamPhone({
             <span className="px-3 py-1 rounded-full bg-[#c9a84c] text-[#1a3a2a] text-sm font-black">
               {question.value ?? '?'}
             </span>
+            {question.sourceModifier && (
+              <span
+                data-source-modifier="true"
+                title="Вопрос с модификатором из исходника"
+                className="inline-block h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/70 bg-transparent"
+              />
+            )}
           </div>
           {question.valueHidden && (
             <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-[#e8dcc8]/50">
               Номинал скрыт · ожидаем ставку аукциона
-            </div>
-          )}
-          {room.roundModifier && (
-            <div className="mb-3 rounded-xl border border-blue-400/30 bg-blue-500/10 p-3 text-center">
-              <div className="text-sm font-bold text-blue-300">{room.roundModifier.emoji} {room.roundModifier.name}</div>
-              <div className="mt-1 text-xs text-[#e8dcc8]/65">
-                {room.immunityTeamId === me.id ? 'Ваш иммунитет действует до конца раунда' : room.roundModifier.description}
-              </div>
             </div>
           )}
           <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">

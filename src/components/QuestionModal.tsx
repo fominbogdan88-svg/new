@@ -110,6 +110,13 @@ export default function QuestionModal({
                 <span className="inline-block px-4 py-1 rounded-full bg-[#c9a84c]/10 border border-[#c9a84c]/20 text-[#c9a84c]/80 text-sm uppercase tracking-wider mb-2">
                   {question.category}
                 </span>
+                {question.sourceModifier && (
+                  <span
+                    data-source-modifier="true"
+                    title="Вопрос с модификатором из исходника"
+                    className="ml-2 inline-block h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/70 bg-transparent"
+                  />
+                )}
                 <div
                   className="text-[#c9a84c] text-6xl sm:text-7xl font-black animate-pop-in"
                   style={{ fontFamily: "'Playfair Display', serif" }}

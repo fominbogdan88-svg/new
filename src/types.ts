@@ -41,14 +41,19 @@ export interface BoardQuestion {
   id: string;
   /** Null only while the auction participant has not placed a bet. */
   value: number | null;
-  /** Populated only in the host's private board view. */
+  /** Legacy field: automatic modifiers are disabled, so this is always null. */
   modifier: BoardModifier | null;
+  /** A source instruction card marked with a neutral dot in the UI. */
+  sourceModifier?: boolean;
 }
 
 export interface BoardCategory {
   /** Stable original category index; useful when names repeat across archives. */
   id: string;
   name: string;
+  /** Source archive metadata makes the weighted random draw auditable. */
+  source?: string | null;
+  archive?: number;
   questions: BoardQuestion[];
 }
 
@@ -61,8 +66,10 @@ export interface RoomQuestion extends Media {
   answer: string | null;
   /** True when the source has no answer and the answer is visible to this viewer. */
   answerMissing?: boolean;
-  /** True while a modifier replaces the ordinary question card. */
+  /** Legacy field: automatic replacement cards are disabled. */
   modifierOnly?: boolean;
+  /** True for a source instruction card marked with a neutral dot. */
+  sourceModifier?: boolean;
 }
 
 export interface RoomFinal extends Media {
@@ -184,6 +191,7 @@ export interface RoomState {
   deckTitle: string;
   joinPassword: string | null;
   roundCount: number;
+  categoriesPerRound: number;
   audioNonce: number;
   board: BoardCategory[];
   question: RoomQuestion | null;

@@ -245,12 +245,6 @@ export default {
       "/media/siq/01/051.png"
     ]
   },
-  "siq1r2c4q6": {
-    "image": "/media/siq/01/052.png",
-    "images": [
-      "/media/siq/01/052.png"
-    ]
-  },
   "siq1r2c5q2": {
     "image": "/media/siq/01/053.jpg",
     "images": [

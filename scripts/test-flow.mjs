@@ -1,6 +1,6 @@
 /** End-to-end protocol smoke test: host + 3 phones on the local server. */
 import { WebSocket } from 'ws';
-import { randomToken } from '../src/shared/engine.mjs';
+import { DECKS, randomToken } from '../src/shared/engine.mjs';
 
 const url = 'ws://127.0.0.1:3000/ws';
 const waitFor = (ws, pred, label, ms = 4000) => new Promise((resolve, reject) => {
@@ -65,8 +65,12 @@ const started = await startedP;
 assert(started.room.stage === 'board', 'stage board');
 console.log('✓ show started');
 
+const questionHasAnswer = (id) => DECKS.zoomer.rounds
+  .flatMap((round) => round.categories.flatMap((category) => category.questions))
+  .some((question) => question.id === id && Boolean(question.answer));
 const ordinaryQuestion = created.room.board.flatMap((category) => category.questions)
-  .find((question) => question.value >= 250) ||
+  .find((question) => question.value >= 250 && questionHasAnswer(question.id)) ||
+  created.room.board.flatMap((category) => category.questions).find((question) => questionHasAnswer(question.id)) ||
   created.room.board.flatMap((category) => category.questions)[0];
 assert(ordinaryQuestion, 'an ordinary question is available');
 const qId = ordinaryQuestion.id;

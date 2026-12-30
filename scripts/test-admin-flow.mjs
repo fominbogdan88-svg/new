@@ -1,6 +1,6 @@
 /** WebSocket smoke test for the admin dashboard actions on the local server. */
 import { WebSocket } from 'ws';
-import { randomToken } from '../src/shared/engine.mjs';
+import { DECKS, randomToken } from '../src/shared/engine.mjs';
 import { fixedSlotOrder } from '../src/shared/team-order.mjs';
 import { resultSummary } from '../src/shared/results.mjs';
 
@@ -47,8 +47,12 @@ const joined = await joinedPending;
 assert(joined.slot === 0, 'phone did not join slot 0');
 
 await action(host, { t: 'host:start' }, (message) => message.t === 'state' && message.room.stage === 'board', 'start');
+const questionHasAnswer = (id) => DECKS.zoomer.rounds
+  .flatMap((round) => round.categories.flatMap((category) => category.questions))
+  .some((question) => question.id === id && Boolean(question.answer));
 const ordinaryQuestion = created.room.board.flatMap((category) => category.questions)
-  [0];
+  .find((question) => questionHasAnswer(question.id)) ||
+  created.room.board.flatMap((category) => category.questions)[0];
 assert(ordinaryQuestion, 'ordinary question available');
 await action(host, { t: 'host:select', qId: ordinaryQuestion.id }, (message) => message.t === 'state' && message.room.stage === 'question', 'question');
 await action(host, { t: 'host:reveal' }, (message) => message.t === 'state' && message.room.answerVisible, 'reveal');

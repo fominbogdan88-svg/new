@@ -1,6 +1,6 @@
 /** Admin dashboard actions: answer visibility, scoring, naming and session revocation. */
 import assert from 'node:assert/strict';
-import { createRoom, handleAction, publicRoom } from '../src/shared/engine.mjs';
+import { DECKS, createRoom, handleAction, publicRoom } from '../src/shared/engine.mjs';
 
 const room = createRoom('ADMIN', 'zoomer');
 const host = { role: 'host', token: room.hostToken };
@@ -14,8 +14,13 @@ const oldToken = joined.response.token;
 const team = { role: 'team', token: oldToken, teamId: joined.response.teamId };
 
 act(host, { t: 'host:start' });
-const ordinaryQuestion = publicRoom(room, host).board.flatMap((category) => category.questions)
-  [0];
+const withAnswer = (questions) => {
+  const deck = DECKS.zoomer;
+  const answered = new Set(deck.rounds.flatMap((round) => round.categories.flatMap((category) =>
+    category.questions.filter((question) => question.answer).map((question) => question.id))));
+  return questions.find((question) => answered.has(question.id)) || questions[0];
+};
+const ordinaryQuestion = withAnswer(publicRoom(room, host).board.flatMap((category) => category.questions));
 assert.ok(ordinaryQuestion, 'ordinary question available');
 act(host, { t: 'host:select', qId: ordinaryQuestion.id });
 assert.equal(room.stage, 'question');

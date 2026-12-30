@@ -124,19 +124,11 @@ export default function AdminPanel({
 
             {room.stage === 'board' && (
               <div className="space-y-4">
-                <div className="quiz-panel space-y-2 rounded-2xl p-2.5">
+                <div className="space-y-2">
                   {room.board.map((category) => (
-                    <div
-                      key={category.id || category.name}
-                      className="grid items-stretch gap-2"
-                      style={{ gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 3fr)' }}
-                    >
-                      <div className="flex min-w-0 flex-col justify-center px-1">
-                        <span className="quiz-name text-sm leading-tight" title={category.name}>{category.name}</span>
-                        {category.archive && <span className="text-[10px] text-white/30">архив {category.archive}</span>}
-                      </div>
+                    <div key={category.id || category.name} className="flex items-stretch gap-2 rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
                       <div
-                        className="grid gap-1.5"
+                        className="grid min-w-0 flex-1 gap-1"
                         style={{ gridTemplateColumns: `repeat(${Math.max(1, ...room.board.map((c) => c.questions.length))}, minmax(0, 1fr))` }}
                       >
                         {category.questions.map((item) => {
@@ -147,7 +139,7 @@ export default function AdminPanel({
                               type="button"
                               key={item.id}
                               onClick={() => onAction({ t: 'host:select', qId: item.id })}
-                              className="quiz-cell relative flex h-9 items-center justify-center rounded-lg text-sm tabular-nums"
+                              className="cell relative rounded-lg py-2 text-sm font-black"
                               title={`Открыть вопрос ${item.value}`}
                               aria-label={`Вопрос ${item.value}`}
                             >
@@ -157,12 +149,18 @@ export default function AdminPanel({
                                   data-source-modifier="true"
                                   aria-hidden="true"
                                   title="Вопрос с модификатором из исходника"
-                                  className="absolute right-1 top-1 h-2 w-2 rounded-full border border-[#e8dcc8]/80 bg-transparent"
+                                  className="absolute right-1 top-1 h-2 w-2 rounded-full border border-[#f1d67f]/80 bg-transparent"
                                 />
                               )}
                             </button>
                           );
                         })}
+                      </div>
+                      <div className="flex w-28 shrink-0 items-center justify-center rounded-lg border border-[#c9a84c]/25 bg-[#0d2818]/80 p-2 text-center text-xs font-bold text-[#e8dcc8] sm:w-40">
+                        <span>
+                          {category.name}
+                          {category.archive && <span className="ml-1 font-normal text-[#c9a84c]/55">· архив {category.archive}</span>}
+                        </span>
                       </div>
                     </div>
                   ))}

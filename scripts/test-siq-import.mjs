@@ -18,10 +18,10 @@ const boardQuestions = deck.rounds.flatMap((round) => round.categories.flatMap((
 const allQuestions = [...boardQuestions, ...deck.final.themes];
 assert.equal(deck.rounds.length, 3);
 assert.deepEqual(deck.rounds.map((round) => round.categories.length), [13, 14, 14]);
-assert.equal(boardQuestions.length, 206);
+assert.equal(boardQuestions.length, 205);
 assert.equal(deck.final.themes.length, 17);
-assert.equal(allQuestions.length, 223);
-assert.equal(new Set(boardQuestions.map((question) => question.id)).size, 206);
+assert.equal(allQuestions.length, 222);
+assert.equal(new Set(boardQuestions.map((question) => question.id)).size, 205);
 assert.equal(allQuestions.filter((question) => question.answer === null).length, 30);
 assert.deepEqual(boardQuestions.filter((question) => question.sourceModifier).map((question) => question.id), [
   'siq1r1c3q3',
@@ -35,6 +35,9 @@ assert.deepEqual(boardQuestions.filter((question) => question.sourceModifier).ma
 ]);
 assert.equal(deck.final.themes.some((theme) => theme.sourceModifier), false);
 assert.equal(CATEGORIES_PER_ROUND, 5);
+assert.deepEqual([...new Set(deck.rounds[0].categories.map((c) => c.questions.map((q) => q.value).join(',')))], ['100,200,300,400,500']);
+assert.deepEqual([...new Set(deck.rounds[1].categories.map((c) => c.questions.map((q) => q.value).join(',')))], ['200,400,600,800,1000']);
+assert.deepEqual([...new Set(deck.rounds[2].categories.map((c) => c.questions.map((q) => q.value).join(',')))], ['300,600,900,1200,1500']);
 assert.deepEqual(ARCHIVE_WEIGHTS, [0.5, 0.25, 0.25]);
 
 for (const name of ['Мужчины поймут', 'Мужчины не поймут']) {
@@ -99,7 +102,7 @@ for (const room of [first, second]) {
 // The host media list still contains every source occurrence, including themes
 // not drawn for this particular room. Nothing is silently deleted from the bank.
 const mediaList = publicRoom(first, host(first)).mediaList;
-assert.equal(mediaList.length, 223);
+assert.equal(mediaList.length, 222);
 assert.deepEqual(new Set(mediaList.filter((item) => !item.key.startsWith('final-')).map((item) => item.key)),
   new Set(boardQuestions.map((question) => question.id)));
 
@@ -120,7 +123,7 @@ assert.ok(archiveCounts[1] / totalDraws > 0.43 && archiveCounts[1] / totalDraws 
 assert.ok(archiveCounts[2] / totalDraws > 0.18 && archiveCounts[2] / totalDraws < 0.32, 'second archive is approximately 25%');
 assert.ok(archiveCounts[3] / totalDraws > 0.18 && archiveCounts[3] / totalDraws < 0.32, 'third archive is approximately 25%');
 
-console.log('✓ complete 223-question SIQ source bank and all referenced media preserved');
+console.log('✓ complete 222-question SIQ source bank and all referenced media preserved');
 console.log('✓ each room has 3 rounds × 5 distinct themes, with intact source themes');
 console.log('✓ independent archive draw is approximately 50% / 25% / 25%');
 console.log('✓ every question opens normally with no modifier layer');

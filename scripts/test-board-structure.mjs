@@ -71,7 +71,7 @@ console.log('✓ 250 rooms: five themes per round and ordinary cells only');
   act({ t: 'host:start' });
   room.roundIndex = 1;
   room.shuffle.categories[1] = [3, 0, 1, 2, 4];
-  room.shuffle.questions[1][3] = [0, 1, 2, 3, 4, 5];
+  room.shuffle.questions[1][3] = [0, 1, 2, 3, 4];
   room.stage = 'board';
   act({ t: 'host:select', qId: 'siq1r2c4q4' });
   assert.equal(publicRoom(room, host(room)).question.question, '+1000 баллов команде, которая открыла вопрос');

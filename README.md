@@ -83,6 +83,13 @@ Published: https://svoyak-show.<ваш-аккаунт>.workers.dev
 
 **Свой домен (по желанию):** Cloudflare Dashboard → Workers & Pages → `svoyak-show` → Settings → Domains & Routes → Add → укажите домен, привязанный к аккаунту Cloudflare.
 
+**Автодеплой без командной строки (GitHub Actions).** В репозитории лежит `.github/workflows/deploy.yml`: каждый пуш в `main` сам собирает игру и выкладывает её на Cloudflare. Включить один раз: GitHub → репозиторий → **Settings → Secrets and variables → Actions → New repository secret**, добавить два секрета:
+
+- `CLOUDFLARE_API_TOKEN` — Cloudflare Dashboard → My Profile → **API Tokens** → Create Token → шаблон **Edit Cloudflare Workers**;
+- `CLOUDFLARE_ACCOUNT_ID` — Cloudflare Dashboard → Workers & Pages → справа внизу **Account ID**.
+
+После этого деплой идёт сам при каждом пуше в `main` (или вручную: вкладка **Actions** → *Deploy to Cloudflare Workers* → **Run workflow**), а логи сборки видны там же.
+
 **Альтернатива без терминала:** Cloudflare Dashboard → Workers & Pages → **Create** → **Import from GitHub** → репозиторий `fominbogdan88-svg/new`, ветка `main`, build command `npm run build`, deploy command `npm run deploy` → **Deploy**.
 
 Проверить сборку без выкладки: `npm run deploy:dry`.

@@ -243,16 +243,18 @@ export default function TeamPhone({
         </div>
       </div>
 
-      {/* Мини-табло раунда всегда на экране: и в ожидании, и во время вопроса */}
-      <MiniBoard
-        categories={room.board}
-        answered={room.answered}
-        currentId={room.currentId}
-        bonusTeamId={room.buzzBonus?.teamId || null}
-        bonusAmount={room.buzzBonus?.amount || 0}
-        teams={room.teams}
-        myTeamId={me.id}
-      />
+      {/* Между вопросами — табло раунда. Во время вопроса оно уступает место самому вопросу. */}
+      {room.stage !== 'question' && (
+        <MiniBoard
+          categories={room.board}
+          answered={room.answered}
+          currentId={room.currentId}
+          bonusTeamId={room.buzzBonus?.teamId || null}
+          bonusAmount={room.buzzBonus?.amount || 0}
+          teams={room.teams}
+          myTeamId={me.id}
+        />
+      )}
 
       {/* Кнопка жму всегда сверху страницы: липкая, чтобы не терялась при прокрутке */}
       <div className="ny-card sticky top-2 z-20 mb-4 p-4">
@@ -296,7 +298,7 @@ export default function TeamPhone({
         )}
       </div>
 
-      {/* Вопрос под кнопкой */}
+      {/* Вопрос вместо табло */}
       {room.stage === 'question' && question && (
         <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="flex items-center justify-center gap-2 mb-3">

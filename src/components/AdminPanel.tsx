@@ -122,6 +122,7 @@ export default function AdminPanel({
               </div>
             )}
 
+            {/* Табло показываем только между вопросами: во время вопроса его заменяет вопрос. */}
             {room.stage === 'board' && (
               <div className="space-y-4">
                 <div className="space-y-2">
@@ -131,7 +132,7 @@ export default function AdminPanel({
                     style={{ gridTemplateColumns: `minmax(0, 1.25fr) repeat(${Math.max(1, ...room.board.map((c) => c.questions.length))}, minmax(0, 1fr))` }}
                   >
                     <div
-                      className="flex h-8 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-br from-[#3d1216] to-[#1a0a0c] text-[11px] font-bold text-[#f1d67f]"
+                      className="flex h-8 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-br from-[#3d1216] to-[#1a0a0c] text-[11px] font-black text-[#f1d67f]"
                       style={{ fontFamily: 'var(--font-heading)' }}
                     >
                       Раунд {room.roundIndex + 1}
@@ -164,7 +165,13 @@ export default function AdminPanel({
                       >
                         {category.questions.map((item) => {
                           const answered = room.answered.includes(item.id);
-                          if (answered) return <div key={item.id} aria-hidden="true" className="h-9" />;
+                          if (answered) {
+                            return (
+                              <div key={item.id} aria-hidden="true" className="flex h-9 items-center justify-center rounded-lg border border-[#c9a84c]/10 bg-[#08200f]/50">
+                                <span className="text-sm text-[#c9a84c]/25">—</span>
+                              </div>
+                            );
+                          }
                           return (
                             <button
                               type="button"

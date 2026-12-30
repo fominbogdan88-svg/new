@@ -527,6 +527,8 @@ export function publicRoom(room, viewer = null) {
       return {
         id: `r${room.roundIndex}c${categoryIndex}`,
         name: category.name,
+        // Тема, в которой уже открывали вопрос, зафиксирована и не участвует в перестановке.
+        locked: category.questions.some((q) => room.answered.includes(q.id)),
         source: category.source || null,
         archive: archiveNumber(category),
         questions: order.map((questionIndex) => category.questions[questionIndex]).filter(Boolean).map(boardQuestion),
@@ -874,6 +876,29 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answerVisible = false;
       room.stage = 'board';
       resetQuestionFlags(room);
+      return ok;
+    }
+    case 'host:swap-categories': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      
+      if (room.stage === 'question') return ok;
+      const deck = DECKS[room.deckId];
+      const round = deck.rounds[room.roundIndex];
+      const order = room.shuffle?.categories?.[room.roundIndex];
+      if (!round || !Array.isArray(order) || order.length !== CATEGORIES_PER_ROUND) return ok;
+      const first = Number(msg.first);
+      const second = Number(msg.second);
+      if (!Number.isInteger(first) || !Number.isInteger(second)) return ok;
+      if (first === second || first < 0 || second < 0 || first >= order.length || second >= order.length) return ok;
+      const firstCategory = round.categories[order[first]];
+      const secondCategory = round.categories[order[second]];
+      // Уже сыгранные вопросы менять нельзя: тема фиксируется, как только её открыли.
+      const started = (category) => category.questions.some((q) => room.answered.includes(q.id));
+      if (!firstCategory || !secondCategory) return ok;
+      if (started(firstCategory) || started(secondCategory)) return ok;
+      [order[first], order[second]] = [order[second], order[first]];
+      pushEvent(room, 'system', `Темы поменялись местами: «${firstCategory.name}» ↔ «${secondCategory.name}»`);
+
       return ok;
     }
     case 'host:next-round': {

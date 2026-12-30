@@ -23,17 +23,19 @@ export default function GameBoard({
     0,
   );
   const totalCount = categories.reduce((acc, cat) => acc + cat.questions.length, 0);
+  const columns = Math.max(1, ...categories.map((cat) => cat.questions.length));
+  const columnsStyle = { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` };
+  const rowStyle = { gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 3fr)' };
 
-  const cell = (q: BoardQuestion, className: string) => {
-    const isAnswered = answeredQuestions.has(q.id);
-    if (isAnswered) return <div key={q.id} aria-hidden="true" className={className} />;
+  const cell = (q: BoardQuestion) => {
+    if (answeredQuestions.has(q.id)) return <div key={q.id} aria-hidden="true" />;
     return (
       <button
         key={q.id}
         type="button"
         onClick={() => onSelectQuestion?.(q.id)}
         aria-label={`Открыть вопрос за ${q.value}`}
-        className={`cell relative rounded-lg text-center font-black md:rounded-xl ${className}`}
+        className="cell relative flex h-12 items-center justify-center rounded-lg text-center text-lg font-black md:h-16 md:rounded-xl md:text-2xl lg:text-3xl tabular-nums"
       >
         {q.value}
         {q.sourceModifier && (
@@ -70,35 +72,34 @@ export default function GameBoard({
       </div>
 
       <div className="flex flex-1 items-start justify-center">
-        <div className="ny-card w-full max-w-7xl p-3 md:p-4">
+        <div className="ny-card w-full max-w-7xl p-3 md:p-5">
           <p className="mb-3 text-center text-xs text-[#e8dcc8]/45">
             Для комнаты выбраны 5 тем из трёх архивов (50% / 25% / 25%) · нейтральная точка — вопрос с модификатором из исходника
           </p>
-          {/* Questions stay on the left; the source theme is on the right.
-              Each room still draws five themes, with every source card intact. */}
-          <div className="space-y-3">
-            {categories.map((cat) => {
-              const columns = Math.max(1, ...categories.map((item) => item.questions.length));
-              return (
-                <section
-                  key={cat.id || cat.name}
-                  className="flex items-stretch gap-2 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/45 p-2.5 sm:gap-3"
+          <div className="space-y-2.5 md:space-y-3">
+            {categories.map((cat) => (
+              <section
+                key={cat.id || cat.name}
+                className="grid items-stretch gap-2 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/45 p-2 sm:gap-3"
+                style={rowStyle}
+              >
+                <h2
+                  className="flex min-w-0 flex-col items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-sm font-bold leading-tight text-[#fff1d6] sm:text-base md:text-xl"
+                  style={{ fontFamily: 'var(--font-heading)' }}
+                  title={cat.name}
                 >
-                  <div
-                    className="grid min-w-0 flex-1 gap-1.5"
-                    style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-                  >
-                    {cat.questions.map((question) => cell(question, 'board-cell min-h-[48px] p-2 text-lg'))}
-                  </div>
-                  <h2
-                    className="flex w-28 shrink-0 items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-sm font-bold leading-tight text-[#fff1d6] sm:w-48"
-                    style={{ fontFamily: 'var(--font-heading)' }}
-                  >
-                    <span>{cat.name}{cat.archive ? ` · архив ${cat.archive}` : ''}</span>
-                  </h2>
-                </section>
-              );
-            })}
+                  <span className="break-words">{cat.name}</span>
+                  {cat.archive && (
+                    <span className="mt-0.5 text-[10px] font-normal uppercase tracking-wider text-[#f1d67f]/60">
+                      архив {cat.archive}
+                    </span>
+                  )}
+                </h2>
+                <div className="grid gap-1.5 sm:gap-2" style={columnsStyle}>
+                  {cat.questions.map(cell)}
+                </div>
+              </section>
+            ))}
           </div>
         </div>
       </div>

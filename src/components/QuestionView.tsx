@@ -8,6 +8,7 @@ interface Props {
   buzzOrder: string[];
   showAnswer: boolean;
   audioNonce: number;
+  roundLabel: string;
   /** Только авторизованный ведущий может показать или скрыть ответ. */
   onReveal?: () => void;
   /** Только на устройстве ведущего: крестик «закрыть вопрос». */
@@ -32,27 +33,41 @@ function BuzzerPriority({ teams, buzzOrder }: { teams: RoomTeam[]; buzzOrder: st
   );
 }
 
-/** Общий экран: текущий вопрос, очередь кнопок и правильный ответ. */
-export default function QuestionModal({
-  question, teams, buzzOrder, showAnswer, audioNonce, onReveal, onClose,
+/**
+ * Экран вопроса вместо табло: пока идёт ответ на вопрос, табло скрыто,
+ * а после закрытия вопроса возвращается доска (stage снова 'board').
+ * Оформление — то же новогоднее: зелёно-золотая карточка, золотой заголовок.
+ */
+export default function QuestionView({
+  question, teams, buzzOrder, showAnswer, audioNonce, roundLabel, onReveal, onClose,
 }: Props) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 animate-fade-in">
-      <div className="absolute inset-0 bg-[#04120b]/85 backdrop-blur-md" />
-      <div className="ny-card z-10 relative flex max-h-[94vh] w-full max-w-4xl animate-slide-up flex-col">
-        {onClose && <button
-          onClick={onClose}
-          className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/5 text-[#e8dcc8]/60 flex items-center justify-center hover:bg-white/10 hover:text-[#e8dcc8] transition-all"
-          aria-label="Закрыть вопрос"
-        ><X className="w-5 h-5" /></button>}
-        <div className="min-h-0 overflow-y-auto p-5 sm:p-9">
-          <div className="text-center mb-5">
+    <div className="flex flex-col px-3 pb-6 md:px-6" style={{ minHeight: 'calc(100dvh - var(--bar, 0px))' }}>
+      <div className="mb-4 mt-2 flex items-start justify-between gap-3">
+        <div className="mx-auto text-center">
+          <h1 className="title-gold text-xl md:text-3xl">{roundLabel}</h1>
+          <p className="mt-1 text-xs text-[#e8dcc8]/55">Вопрос открыт · табло вернётся после закрытия вопроса</p>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть вопрос и вернуться к табло"
+            title="Закрыть вопрос и вернуться к табло"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#c9a84c]/30 bg-white/5 text-[#e8dcc8]/60 transition hover:bg-white/10 hover:text-[#e8dcc8]"
+          ><X className="h-5 w-5" /></button>
+        )}
+      </div>
+
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col">
+        <div className="ny-card animate-slide-up p-4 sm:p-7">
+          <div className="mb-4 text-center">
             <span className="inline-block px-4 py-1 rounded-full bg-[#c9a84c]/10 border border-[#c9a84c]/20 text-[#c9a84c]/80 text-sm uppercase tracking-wider mb-2">
               {question.category}
             </span>
             <div className="relative inline-block">
               <div
-                className="text-[#c9a84c] text-6xl sm:text-7xl font-black animate-pop-in"
+                className="text-[#c9a84c] text-5xl sm:text-7xl font-black animate-pop-in tabular-nums"
                 style={{ fontFamily: "'Playfair Display', serif" }}
               >{question.value}</div>
               {question.sourceModifier && (
@@ -67,7 +82,7 @@ export default function QuestionModal({
             <div className="divider text-lg">❄</div>
           </div>
 
-          <div className="relative mb-4 rounded-2xl border border-[#c9a84c]/30 bg-[#0d2818]/75 p-5 sm:p-8">
+          <div className="relative mb-4 rounded-2xl border border-[#c9a84c]/30 bg-[#0d2818]/75 p-4 sm:p-7">
             <p className="text-balance text-center text-xl leading-relaxed text-[#fff6e3] sm:text-3xl">
               {question.question}
             </p>
@@ -77,7 +92,7 @@ export default function QuestionModal({
           {!showAnswer && <BuzzerPriority teams={teams} buzzOrder={buzzOrder} />}
 
           {onReveal && (
-            <div className="relative mb-5 text-center">
+            <div className="relative mb-4 text-center">
               <button
                 type="button"
                 onClick={onReveal}
@@ -88,8 +103,9 @@ export default function QuestionModal({
               </button>
             </div>
           )}
+
           {showAnswer && (question.answer || question.answerMissing) && (
-            <div className="relative animate-slide-up rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-r from-[#c9a84c]/20 to-[#daa520]/10 p-5 text-center">
+            <div className="relative animate-slide-up rounded-2xl border-2 border-[#f1d67f]/60 bg-gradient-to-r from-[#c9a84c]/20 to-[#daa520]/10 p-4 text-center sm:p-5">
               <p className="text-xs uppercase tracking-widest text-[#e8dcc8]/55">Правильный ответ</p>
               <p className="mt-1 text-2xl font-bold text-[#f1d67f] sm:text-3xl">
                 {question.answerMissing ? 'Ответ не указан в исходнике' : `✨ ${question.answer}`}
@@ -100,6 +116,16 @@ export default function QuestionModal({
                 images={question.answerImages}
                 audios={question.answerAudios}
               />
+            </div>
+          )}
+
+          {onClose && (
+            <div className="mt-5 text-center">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-[#c9a84c]/35 bg-[#c9a84c]/15 px-5 py-2.5 text-sm font-bold text-[#c9a84c] transition hover:bg-[#c9a84c]/25"
+              >Закрыть вопрос → вернуть табло</button>
             </div>
           )}
         </div>

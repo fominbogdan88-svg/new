@@ -5,7 +5,7 @@ import { playTone } from './lib/sound';
 import Scenery from './components/Scenery';
 import HostLobby from './components/HostLobby';
 import GameBoard from './components/GameBoard';
-import QuestionModal from './components/QuestionModal';
+import QuestionView from './components/QuestionView';
 import { FinalThemeSelection, FinalBetting, FinalQuestionView, GameOver } from './components/FinalRound';
 import QRCode from './components/QRCode';
 import TeamPhone from './components/TeamPhone';
@@ -376,7 +376,12 @@ export default function App() {
           <HostLobby room={screen} onCreate={createRoom} onOpen={open} />
         )}
 
-        {screen && (screen.stage === 'board' || screen.stage === 'question') && (
+        {/*
+          Табло показывается только между вопросами. Как только ведущий открыл
+          вопрос, табло уступает место вопросу; после закрытия оно возвращается
+          (stage снова становится board).
+        */}
+        {screen && screen.stage === 'board' && (
           <GameBoard
             categories={screen.board}
             answeredQuestions={new Set(screen.answered)}
@@ -388,12 +393,13 @@ export default function App() {
         )}
 
         {screen?.stage === 'question' && screen.question && (
-          <QuestionModal
+          <QuestionView
             question={screen.question}
             teams={screen.teams}
             buzzOrder={screen.buzzOrder}
             showAnswer={screen.answerVisible}
             audioNonce={screen.audioNonce}
+            roundLabel={`${screen.deckTitle} · Раунд ${screen.roundIndex + 1}`}
             onReveal={canControl ? () => send({ t: screen.answerVisible ? 'host:hide' : 'host:reveal' }) : undefined}
             onClose={canControl ? () => send({ t: 'host:close' }) : undefined}
           />

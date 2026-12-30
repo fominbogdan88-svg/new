@@ -126,9 +126,26 @@ export default function AdminPanel({
               <div className="space-y-4">
                 <div className="space-y-2">
                   {room.board.map((category) => (
-                    <div key={category.id || category.name} className="flex items-stretch gap-2 rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
+                    <div
+                      key={category.id || category.name}
+                      className="grid items-stretch gap-2 rounded-xl border border-[#c9a84c]/20 bg-[#0d2818]/60 p-2"
+                      style={{ gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 3fr)' }}
+                    >
                       <div
-                        className="grid min-w-0 flex-1 gap-1"
+                        className="flex min-w-0 items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-xs font-bold leading-tight text-[#fff1d6] sm:text-sm"
+                        style={{ fontFamily: 'var(--font-heading)' }}
+                      >
+                        <span className="break-words">
+                          {category.name}
+                          {category.archive && (
+                            <span className="mt-0.5 block text-[10px] font-normal uppercase tracking-wider text-[#f1d67f]/60">
+                              архив {category.archive}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <div
+                        className="grid gap-1.5"
                         style={{ gridTemplateColumns: `repeat(${Math.max(1, ...room.board.map((c) => c.questions.length))}, minmax(0, 1fr))` }}
                       >
                         {category.questions.map((item) => {
@@ -139,7 +156,7 @@ export default function AdminPanel({
                               type="button"
                               key={item.id}
                               onClick={() => onAction({ t: 'host:select', qId: item.id })}
-                              className="cell relative rounded-lg py-2 text-sm font-black"
+                              className="cell relative flex h-9 items-center justify-center rounded-lg py-2 text-sm font-black tabular-nums"
                               title={`Открыть вопрос ${item.value}`}
                               aria-label={`Вопрос ${item.value}`}
                             >
@@ -156,17 +173,12 @@ export default function AdminPanel({
                           );
                         })}
                       </div>
-                      <div className="flex w-28 shrink-0 items-center justify-center rounded-lg border border-[#c9a84c]/25 bg-[#0d2818]/80 p-2 text-center text-xs font-bold text-[#e8dcc8] sm:w-40">
-                        <span>
-                          {category.name}
-                          {category.archive && <span className="ml-1 font-normal text-[#c9a84c]/55">· архив {category.archive}</span>}
-                        </span>
-                      </div>
                     </div>
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-[#e8dcc8]/45">
-                  В каждом раунде пять случайно выбранных тем. Архив с «Дорой» имеет вес 50%, остальные архивы — по 25%; темы не повторяются внутри раунда. Остальные SIQ-вопросы остаются в резерве для других комнат.                </p>
+                  В каждом раунде пять случайно выбранных тем. Архив с «Дорой» имеет вес 50%, остальные архивы — по 25%; темы не повторяются внутри раунда. Остальные SIQ-вопросы остаются в резерве для других комнат.
+                </p>
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:next-round' })}

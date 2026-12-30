@@ -13,8 +13,8 @@ interface Props {
 
 /**
  * Мини-версия табло текущего раунда на телефоне команды.
- * Видно, какие темы и номиналы ещё не сыграны, какая ячейка открыта,
- * кто получил автоматический бонус и как изменились счета.
+ * Темы слева, ровные столбцы цен справа; видно, какие клетки сыграны,
+ * какая открыта и кто получил автоматический бонус.
  * Ячейки не нажимаются: вопрос выбирает только ведущий.
  */
 export default function MiniBoard({
@@ -37,10 +37,14 @@ export default function MiniBoard({
         {categories.map((category) => (
           <div
             key={category.id || category.name}
-            className="flex items-stretch gap-1.5 rounded-lg border border-[#c9a84c]/25 bg-[#0d2818]/60 p-1.5"
+            className="grid items-stretch gap-1.5 rounded-lg border border-[#c9a84c]/25 bg-[#0d2818]/60 p-1.5"
+            style={{ gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 2.6fr)' }}
           >
+            <div className="flex min-w-0 items-center justify-center rounded-md border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 px-1 py-1 text-center text-[9px] font-bold leading-tight text-[#fff1d6]">
+              <span className="break-words" title={category.name}>{category.name}</span>
+            </div>
             <div
-              className="grid min-w-0 flex-1 gap-1"
+              className="grid gap-1"
               style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
             >
               {category.questions.map((q) => {
@@ -54,8 +58,8 @@ export default function MiniBoard({
                     ? bonusMine
                       ? 'border border-green-400/70 bg-green-500/20 text-green-200'
                       : bonusOther
-                        ? 'border border-[#f1d67f]/70 bg-[#c9a84c]/20 text-[#f1d67f]'
-                        : 'border border-[#c9a84c] bg-[#c9a84c]/20 text-[#f1d67f]'
+                        ? 'border border-[#f1d67f]/70 bg-[#c9a84c]/25 text-[#f1d67f]'
+                        : 'border border-[#f1d67f] bg-[#c9a84c]/25 text-[#f1d67f]'
                     : 'cell border';
                 return (
                   <div
@@ -67,9 +71,6 @@ export default function MiniBoard({
                   </div>
                 );
               })}
-            </div>
-            <div className="flex w-16 shrink-0 items-center justify-center rounded-md border border-[#c9a84c]/30 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 px-1 text-center text-[9px] font-bold leading-tight text-[#fff1d6]">
-              {category.name}
             </div>
           </div>
         ))}

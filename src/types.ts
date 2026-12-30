@@ -42,6 +42,8 @@ export interface BoardCategory {
   /** Stable original category index; useful when names repeat across archives. */
   id: string;
   name: string;
+  /** В теме уже открывали вопрос — её нельзя менять местами с другой. */
+  locked?: boolean;
   /** Source archive metadata makes the weighted random draw auditable. */
   source?: string | null;
   archive?: number;

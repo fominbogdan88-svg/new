@@ -67,6 +67,35 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   console.log('✓ source cards open normally with their original text');
 }
 
+// Host can swap two untouched themes on the board; started themes stay put.
+{
+  const room = createRoom('SWAP-1');
+  const act = (msg, auth = host(room)) => handleAction(room, msg, auth);
+  act({ t: 'host:start' });
+  room.stage = 'board';
+  const before = publicRoom(room, host(room)).board.map((category) => category.id);
+  const firstCard = publicRoom(room, host(room)).board[0].questions[0].id;
+  act({ t: 'host:swap-categories', first: 0, second: 1 });
+  const after = publicRoom(room, host(room)).board.map((category) => category.id);
+  assert.deepEqual(after, [before[1], before[0], ...before.slice(2)], 'two themes swap places');
+  // Уже открытый вопрос фиксирует тему: её нельзя менять местами.
+  act({ t: 'host:select', qId: publicRoom(room, host(room)).board[2].questions[0].id });
+  act({ t: 'host:close' });
+  const board = publicRoom(room, host(room)).board;
+  assert.equal(board[2].locked, true, 'started theme is locked');
+  const current = board.map((category) => category.id);
+  act({ t: 'host:swap-categories', first: 2, second: 0 });
+  assert.deepEqual(publicRoom(room, host(room)).board.map((category) => category.id), current,
+    'a started theme cannot be swapped');
+  // Во время открытого вопроса перестановка запрещена целиком.
+  act({ t: 'host:select', qId: board[3].questions[0].id });
+  act({ t: 'host:swap-categories', first: 0, second: 1 });
+  act({ t: 'host:close' });
+  assert.deepEqual(publicRoom(room, host(room)).board.map((category) => category.id), current,
+    'no swaps while a question is open');
+  console.log('✓ untouched themes can be swapped, started ones stay locked');
+}
+
 // The «ЛОПАЕМ ШАРЫ» card is now +1000 to the first team that buzzes.
 {
   const room = createRoom('BUZZ-BONUS');

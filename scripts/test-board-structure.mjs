@@ -1,4 +1,4 @@
-/** Regression checks for the weighted 3 × 5 board and absence of modifiers. */
+/** Regression checks for the weighted 3 × 5 board and passive source-modifier dots. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -23,7 +23,8 @@ for (let index = 0; index < 250; index += 1) {
     assert.equal(new Set(view.board.map((category) => category.id)).size, CATEGORIES_PER_ROUND);
     const questions = view.board.flatMap((category) => category.questions);
     assert.equal(questions.length, activeQuestions(room, deck, roundIndex).length);
-    assert.ok(questions.every((question) => Object.keys(question).sort().join(',') === 'id,value'));
+    assert.ok(questions.every((question) => Object.keys(question).sort().join(',') === 'id,sourceModifier,value'));
+    assert.ok(questions.every((question) => typeof question.sourceModifier === 'boolean'));
   }
 }
 console.log('✓ 250 rooms: five themes per round and ordinary cells only');
@@ -57,17 +58,30 @@ console.log('✓ 250 rooms: five themes per round and ordinary cells only');
   console.log('✓ source cards open normally with their original text');
 }
 
-// No modifier vocabulary remains in the shared engine or public UI state.
+// Source modifier cards are passive dots only: no automatic modifier state exists.
 {
   const engine = readFileSync(new URL('../src/shared/engine.mjs', import.meta.url), 'utf8');
   const board = readFileSync(new URL('../src/components/GameBoard.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(engine, /modifier|immunity|auction|MODIFIER_MAP/i);
-  assert.doesNotMatch(board, /data-source-modifier|data-modifier|sourceModifier/i);
+  assert.doesNotMatch(engine, /immunity|auction|MODIFIER_MAP|modifierOnly|roundModifier/i);
+  assert.match(board, /data-source-modifier/);
+  const marked = deck.rounds.flatMap((round) => round.categories.flatMap((category) =>
+    category.questions.filter((question) => question.sourceModifier).map((question) => question.id)));
+  assert.deepEqual(marked, [
+    'siq1r1c3q3',
+    'siq3r1c16q3',
+    'siq1r2c4q4',
+    'siq1r2c5q1',
+    'siq3r2c12q2',
+    'siq1r3c3q4',
+    'siq3r3c13q1',
+    'siq3r3c14q4',
+  ]);
+  assert.equal(deck.final.themes.some((theme) => theme.sourceModifier), false);
   const view = publicRoom(createRoom('CLEAN'), host(createRoom('CLEAN')));
-  for (const key of ['modifier', 'modifierOnly', 'roundModifier', 'immunityTeamId', 'event', 'sourceModifier']) {
+  for (const key of ['modifier', 'modifierOnly', 'roundModifier', 'immunityTeamId', 'event']) {
     assert.equal(key in view, false, `${key} must not be exposed`);
   }
-  console.log('✓ no modifier state or markers in engine, board or publicRoom');
+  console.log('✓ exactly eight source cards carry a passive dot; no automatic modifier state exists');
 }
 
 console.log('\nALL BOARD STRUCTURE CHECKS PASSED ✅');

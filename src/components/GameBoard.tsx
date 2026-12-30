@@ -35,9 +35,17 @@ export default function GameBoard({
         type="button"
         onClick={() => onSelectQuestion?.(q.id)}
         aria-label={`Открыть вопрос за ${q.value}`}
-        className="quiz-cell flex h-12 items-center justify-center rounded-lg text-lg sm:h-14 sm:text-2xl md:h-16 md:text-3xl tabular-nums"
+        className="quiz-cell relative flex h-12 items-center justify-center rounded-lg text-lg sm:h-14 sm:text-2xl md:h-16 md:text-3xl tabular-nums"
       >
         {q.value}
+        {q.sourceModifier && (
+          <span
+            data-source-modifier="true"
+            aria-hidden="true"
+            title="Вопрос с модификатором из исходника"
+            className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/80 bg-transparent"
+          />
+        )}
       </button>
     );
   };

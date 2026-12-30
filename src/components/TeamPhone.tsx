@@ -237,8 +237,16 @@ export default function TeamPhone({
             <span className="px-3 py-1 rounded-full bg-[#c9a84c]/15 text-[#c9a84c] text-xs font-bold uppercase tracking-wider">
               {question.category}
             </span>
-            <span className="px-3 py-1 rounded-full bg-[#c9a84c] text-[#1a3a2a] text-sm font-black">
+            <span className="relative px-3 py-1 rounded-full bg-[#c9a84c] text-[#1a3a2a] text-sm font-black">
               {question.value ?? '?'}
+              {question.sourceModifier && (
+                <span
+                  data-source-modifier="true"
+                  aria-hidden="true"
+                  title="Вопрос с модификатором из исходника"
+                  className="absolute -right-2 -top-1 h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/80 bg-transparent"
+                />
+              )}
             </span>
           </div>
           <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">

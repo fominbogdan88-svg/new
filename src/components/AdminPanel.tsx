@@ -147,11 +147,19 @@ export default function AdminPanel({
                               type="button"
                               key={item.id}
                               onClick={() => onAction({ t: 'host:select', qId: item.id })}
-                              className="quiz-cell flex h-9 items-center justify-center rounded-lg text-sm tabular-nums"
+                              className="quiz-cell relative flex h-9 items-center justify-center rounded-lg text-sm tabular-nums"
                               title={`Открыть вопрос ${item.value}`}
                               aria-label={`Вопрос ${item.value}`}
                             >
                               {item.value}
+                              {item.sourceModifier && (
+                                <span
+                                  data-source-modifier="true"
+                                  aria-hidden="true"
+                                  title="Вопрос с модификатором из исходника"
+                                  className="absolute right-1 top-1 h-2 w-2 rounded-full border border-[#e8dcc8]/80 bg-transparent"
+                                />
+                              )}
                             </button>
                           );
                         })}

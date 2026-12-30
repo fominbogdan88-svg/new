@@ -34,6 +34,8 @@ export interface Media {
 export interface BoardQuestion {
   id: string;
   value: number;
+  /** Исходная SIQ-карточка с модификатором: нейтральная точка, без автоматических эффектов. */
+  sourceModifier?: boolean;
 }
 
 export interface BoardCategory {
@@ -48,6 +50,7 @@ export interface BoardCategory {
 
 export interface RoomQuestion extends Media {
   id: string;
+  sourceModifier?: boolean;
   category: string;
   value: number;
   question: string;

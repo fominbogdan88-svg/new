@@ -50,10 +50,20 @@ export default function QuestionModal({
             <span className="inline-block px-4 py-1 rounded-full bg-[#c9a84c]/10 border border-[#c9a84c]/20 text-[#c9a84c]/80 text-sm uppercase tracking-wider mb-2">
               {question.category}
             </span>
-            <div
-              className="text-[#c9a84c] text-6xl sm:text-7xl font-black animate-pop-in"
-              style={{ fontFamily: "'Playfair Display', serif" }}
-            >{question.value}</div>
+            <div className="relative inline-block">
+              <div
+                className="text-[#c9a84c] text-6xl sm:text-7xl font-black animate-pop-in"
+                style={{ fontFamily: "'Playfair Display', serif" }}
+              >{question.value}</div>
+              {question.sourceModifier && (
+                <span
+                  data-source-modifier="true"
+                  aria-hidden="true"
+                  title="Вопрос с модификатором из исходника"
+                  className="absolute -right-5 top-1 h-3 w-3 rounded-full border border-[#e8dcc8]/80 bg-transparent"
+                />
+              )}
+            </div>
             <div className="divider text-lg">❄</div>
           </div>
 

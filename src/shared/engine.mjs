@@ -442,6 +442,7 @@ export function publicRoom(room, viewer = null) {
   const boardQuestion = (q) => ({
     id: q.id,
     value: q.value,
+    sourceModifier: Boolean(q.sourceModifier),
   });
 
   let question = null;
@@ -450,6 +451,7 @@ export function publicRoom(room, viewer = null) {
     if (q) {
       question = {
         id: q.id,
+        sourceModifier: Boolean(q.sourceModifier),
         category: round.categories.find((c) => c.questions.some((x) => x.id === q.id))?.name || '',
         value: q.value,
         question: q.question,

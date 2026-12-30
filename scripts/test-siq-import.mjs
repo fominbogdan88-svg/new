@@ -23,6 +23,17 @@ assert.equal(deck.final.themes.length, 17);
 assert.equal(allQuestions.length, 223);
 assert.equal(new Set(boardQuestions.map((question) => question.id)).size, 206);
 assert.equal(allQuestions.filter((question) => question.answer === null).length, 31);
+assert.deepEqual(boardQuestions.filter((question) => question.sourceModifier).map((question) => question.id), [
+  'siq1r1c3q3',
+  'siq3r1c16q3',
+  'siq1r2c4q4',
+  'siq1r2c5q1',
+  'siq3r2c12q2',
+  'siq1r3c3q4',
+  'siq3r3c13q1',
+  'siq3r3c14q4',
+]);
+assert.equal(deck.final.themes.some((theme) => theme.sourceModifier), false);
 assert.equal(CATEGORIES_PER_ROUND, 5);
 assert.deepEqual(ARCHIVE_WEIGHTS, [0.5, 0.25, 0.25]);
 

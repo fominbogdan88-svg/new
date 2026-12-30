@@ -33,6 +33,23 @@ export default function MiniBoard({
 
   return (
     <div className="ny-card mb-3 rounded-2xl p-2" aria-label="Мини-табло текущего раунда">
+      <div
+        className="grid items-center gap-1.5 px-0.5 pb-1.5"
+        style={{ gridTemplateColumns: `minmax(0, 1.15fr) repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        <div className="flex h-6 items-center justify-center rounded-md border border-[#c9a84c]/40 bg-gradient-to-br from-[#3d1216] to-[#1a0a0c] text-[9px] font-bold text-[#f1d67f]" style={{ fontFamily: 'var(--font-heading)' }}>
+          Раунд
+        </div>
+        {Array.from({ length: columns }, (_, index) => (
+          <div
+            key={`mini-head-${index}`}
+            className="flex h-6 items-center justify-center rounded-md border border-[#c9a84c]/40 bg-[#0d2818]/80 text-[9px] font-black tabular-nums text-[#f1d67f]"
+            style={{ fontFamily: 'var(--font-heading)' }}
+          >
+            {categories.find((c) => c.questions[index])?.questions[index]?.value ?? ''}
+          </div>
+        ))}
+      </div>
       <div className="space-y-1.5">
         {categories.map((category) => (
           <div
@@ -53,7 +70,7 @@ export default function MiniBoard({
                 const bonusMine = opened && bonusTeamId === myTeamId;
                 const bonusOther = opened && Boolean(bonusTeamId) && bonusTeamId !== myTeamId;
                 const cls = played
-                  ? 'border border-white/5 bg-white/[0.03] text-[#e8dcc8]/20 line-through'
+                  ? 'border border-white/5 bg-white/[0.03] text-[#e8dcc8]/20'
                   : opened
                     ? bonusMine
                       ? 'border border-green-400/70 bg-green-500/20 text-green-200'
@@ -67,7 +84,7 @@ export default function MiniBoard({
                     className={`flex h-6 items-center justify-center rounded-md text-[10px] font-bold tabular-nums ${cls}`}
                     title={`${category.name} · ${q.value}${played ? ' — сыграно' : opened ? ' — открыт' : ''}`}
                   >
-                    {q.value}
+                    {played ? '—' : q.value}
                   </div>
                 );
               })}

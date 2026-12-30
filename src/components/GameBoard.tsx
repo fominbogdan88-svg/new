@@ -11,31 +11,51 @@ interface Props {
   roundIndex: number;
 }
 
+/**
+ * Табло в классическом формате «Своей игры»: слева столбец тем,
+ * справа ровные столбцы клеток с номиналами (по одному на строку темы).
+ * Оформление — новогоднее: зелёно-золотое, темы на бордовых плашках.
+ */
 export default function GameBoard({
   categories,
   answeredQuestions,
   teams,
   onSelectQuestion,
   roundLabel,
+  roundIndex,
 }: Props) {
-  const answeredCount = categories.reduce(
-    (acc, cat) => acc + cat.questions.filter((q) => answeredQuestions.has(q.id)).length,
-    0,
-  );
-  const totalCount = categories.reduce((acc, cat) => acc + cat.questions.length, 0);
   const columns = Math.max(1, ...categories.map((cat) => cat.questions.length));
-  const columnsStyle = { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` };
-  const rowStyle = { gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 3fr)' };
+  // Номиналы ведём по первому столбцу: в каждом раунде это ровная лестница
+  // (100–500 / 200–1000 / 300–1500), остальные темы стоят по тем же строкам.
+  const values = Array.from(
+    { length: columns },
+    (_, index) => categories.find((cat) => cat.questions[index])?.questions[index]?.value ?? null,
+  );
+  const gridStyle = { gridTemplateColumns: `minmax(0, 1.15fr) repeat(${columns}, minmax(0, 1fr))` };
 
-  const cell = (q: BoardQuestion) => {
-    if (answeredQuestions.has(q.id)) return <div key={q.id} aria-hidden="true" />;
+  const cell = (category: BoardCategory, rowIndex: number): BoardQuestion | null =>
+    category.questions[rowIndex] ?? null;
+
+  const renderCell = (q: BoardQuestion | null, key: string) => {
+    if (!q || answeredQuestions.has(q.id)) {
+      return (
+        <div
+          key={key}
+          aria-hidden="true"
+          className="flex h-11 items-center justify-center rounded-lg border border-[#c9a84c]/10 bg-[#08200f]/50 md:h-14 md:rounded-xl"
+        >
+          <span className="text-lg text-[#c9a84c]/20 md:text-2xl">—</span>
+        </div>
+      );
+    }
     return (
       <button
-        key={q.id}
+        key={`${key}-${q.id}`}
         type="button"
         onClick={() => onSelectQuestion?.(q.id)}
+        disabled={!onSelectQuestion}
         aria-label={`Открыть вопрос за ${q.value}`}
-        className="cell relative flex h-12 items-center justify-center rounded-lg text-center text-lg font-black md:h-16 md:rounded-xl md:text-2xl lg:text-3xl tabular-nums"
+        className="cell relative flex h-11 items-center justify-center rounded-lg text-center text-base font-black tabular-nums md:h-14 md:rounded-xl md:text-2xl lg:text-3xl"
       >
         {q.value}
         {q.sourceModifier && (
@@ -51,58 +71,64 @@ export default function GameBoard({
   };
 
   return (
-    <div className="flex flex-col px-3 pb-6 md:px-6" style={{ minHeight: 'calc(100dvh - var(--bar, 0px))' }}>
-      <div className="mb-4 mt-2 text-center">
+    <div className="flex min-h-[calc(100dvh-var(--bar,0px))] flex-col px-3 pb-6 md:px-6" style={{ '--bar': '5.5rem' } as React.CSSProperties}>
+      <div className="mb-3 mt-2 text-center">
         <h1 className="title-gold text-2xl md:text-4xl">{roundLabel}</h1>
-        <p className="mt-1 text-sm text-[#e8dcc8]/65">Сыграно вопросов: {answeredCount} из {totalCount}</p>
-        <div className="mx-auto mt-2 h-1.5 w-56 overflow-hidden rounded-full bg-[#0d2818]/80">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#c9a84c] to-[#f4dc92] transition-all duration-500"
-            style={{ width: `${totalCount ? (answeredCount / totalCount) * 100 : 0}%` }}
-          />
-        </div>
       </div>
 
       <div className="mx-auto mb-3 w-full max-w-7xl">
-        <div className="mb-2 flex items-center justify-between px-1 text-xs">
-          <span className="font-bold uppercase tracking-wider text-[#c9a84c]/70">Места и очки</span>
-          <span className="text-[#e8dcc8]/40">{teams.filter((team) => team.claimed).length} из 3 команд подключено</span>
-        </div>
         <ScoreBoard teams={teams} compact />
       </div>
 
       <div className="flex flex-1 items-start justify-center">
-        <div className="ny-card w-full max-w-7xl p-3 md:p-5">
-          <p className="mb-3 text-center text-xs text-[#e8dcc8]/45">
-            Для комнаты выбраны 5 тем из трёх архивов (50% / 25% / 25%) · нейтральная точка — вопрос с модификатором из исходника
-          </p>
-          <div className="space-y-2.5 md:space-y-3">
-            {categories.map((cat) => (
-              <section
-                key={cat.id || cat.name}
-                className="grid items-stretch gap-2 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/45 p-2 sm:gap-3"
-                style={rowStyle}
+        <div className="ny-card w-full max-w-7xl p-2 md:p-5">
+          {/* Шапка табло: угловая плашка и столбцы с номиналами */}
+          <div className="grid gap-1.5 md:gap-2" style={gridStyle}>
+            <div
+              className="flex h-12 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-br from-[#3d1216] to-[#1a0a0c] text-center md:h-16 md:rounded-xl"
+              style={{ fontFamily: 'var(--font-heading)' }}
+            >
+              <span className="title-gold text-sm md:text-xl">Раунд {roundIndex + 1}</span>
+            </div>
+            {values.map((value, index) => (
+              <div
+                key={`head-${index}`}
+                className="flex h-12 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-[#0d2818]/80 text-base font-black tabular-nums text-[#f1d67f] md:h-16 md:rounded-xl md:text-2xl"
+                style={{ fontFamily: 'var(--font-heading)' }}
               >
+                {value ?? ''}
+              </div>
+            ))}
+          </div>
+
+          {/* Строки: тема слева в бордовой плашке, клетки с ценами справа */}
+          <div className="mt-1.5 space-y-1.5 md:mt-2 md:space-y-2">
+            {categories.map((cat) => (
+              <section key={cat.id || cat.name} className="grid gap-1.5 md:gap-2" style={gridStyle}>
                 <h2
-                  className="flex min-w-0 flex-col items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-sm font-bold leading-tight text-[#fff1d6] sm:text-base md:text-xl"
+                  className="flex h-11 min-w-0 flex-col items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-b from-[#6e1f24]/95 to-[#3d1216]/95 p-1 text-center text-xs font-bold leading-tight text-[#fff1d6] md:h-14 md:rounded-xl md:p-2 md:text-lg xl:text-xl"
                   style={{ fontFamily: 'var(--font-heading)' }}
                   title={cat.name}
                 >
-                  <span className="break-words">{cat.name}</span>
+                  <span className="line-clamp-3 break-words">{cat.name}</span>
                   {cat.archive && (
-                    <span className="mt-0.5 text-[10px] font-normal uppercase tracking-wider text-[#f1d67f]/60">
+                    <span className="mt-0.5 hidden text-[10px] font-normal uppercase tracking-wider text-[#f1d67f]/60 md:block">
                       архив {cat.archive}
                     </span>
                   )}
                 </h2>
-                <div className="grid gap-1.5 sm:gap-2" style={columnsStyle}>
-                  {cat.questions.map(cell)}
-                </div>
+                {Array.from({ length: columns }, (_, rowIndex) =>
+                  renderCell(cell(cat, rowIndex), `${cat.id || cat.name}-${rowIndex}`),
+                )}
               </section>
             ))}
           </div>
         </div>
       </div>
+
+      {!categories.length && (
+        <p className="mt-6 text-center text-sm text-[#e8dcc8]/60">Темы ещё не разыграны — выберите раунд.</p>
+      )}
     </div>
   );
 }

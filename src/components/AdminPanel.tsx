@@ -125,6 +125,27 @@ export default function AdminPanel({
             {room.stage === 'board' && (
               <div className="space-y-4">
                 <div className="space-y-2">
+                  {/* верхняя строка как на стенном табло: угол + лестница номиналов */}
+                  <div
+                    className="grid items-center gap-2 px-2"
+                    style={{ gridTemplateColumns: `minmax(0, 1.25fr) repeat(${Math.max(1, ...room.board.map((c) => c.questions.length))}, minmax(0, 1fr))` }}
+                  >
+                    <div
+                      className="flex h-8 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-br from-[#3d1216] to-[#1a0a0c] text-[11px] font-bold text-[#f1d67f]"
+                      style={{ fontFamily: 'var(--font-heading)' }}
+                    >
+                      Раунд {room.roundIndex + 1}
+                    </div>
+                    {Array.from({ length: Math.max(1, ...room.board.map((c) => c.questions.length)) }, (_, index) => (
+                      <div
+                        key={`admin-head-${index}`}
+                        className="flex h-8 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-[#0d2818]/80 text-xs font-black tabular-nums text-[#f1d67f]"
+                        style={{ fontFamily: 'var(--font-heading)' }}
+                      >
+                        {room.board.find((c) => c.questions[index])?.questions[index]?.value ?? ''}
+                      </div>
+                    ))}
+                  </div>
                   {room.board.map((category) => (
                     <div
                       key={category.id || category.name}

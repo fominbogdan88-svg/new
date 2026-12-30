@@ -51,10 +51,10 @@ npm start
 **Шаг 1.** Установите Node.js 22.12+ с https://nodejs.org (на Windows при установке отметьте «Add to PATH»).
 Wrangler закреплён на версии `3.114.17`, поэтому **Node.js 22.13.1 подходит без обновления** (Wrangler 4 требует ≥22.19).
 
-**Шаг 2.** Скачайте код к себе на компьютер — ZIP ветки `arena/b529b063-new` с GitHub, либо в терминале:
+**Шаг 2.** Скачайте код к себе на компьютер — ZIP ветки `arena/17aa3489-new` с GitHub, либо в терминале:
 
 ```bash
-git clone -b arena/b529b063-new https://github.com/fominbogdan88-svg/new.git
+git clone -b arena/17aa3489-new https://github.com/fominbogdan88-svg/new.git
 cd new
 ```
 

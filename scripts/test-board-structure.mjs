@@ -1,4 +1,4 @@
-/** Regression checks for the weighted 3 × 5 board with modifiers disabled. */
+/** Regression checks for the weighted 3 × 5 board and absence of modifiers. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -14,20 +14,19 @@ const deck = DECKS.zoomer;
 const host = (room) => ({ role: 'host', token: room.hostToken, view: 'admin' });
 const atRound = (room, roundIndex) => ({ ...room, roundIndex });
 
-// Every room has five distinct themes, but no automatic modifier assignments.
+// Every room has five distinct themes per round, and no modifier state exists.
 for (let index = 0; index < 250; index += 1) {
   const room = createRoom(`BOARD-${index}`);
-  assert.deepEqual(room.modifierAssignments, {});
   for (let roundIndex = 0; roundIndex < 3; roundIndex += 1) {
     const view = publicRoom(atRound(room, roundIndex), host(room));
     assert.equal(view.board.length, CATEGORIES_PER_ROUND);
     assert.equal(new Set(view.board.map((category) => category.id)).size, CATEGORIES_PER_ROUND);
     const questions = view.board.flatMap((category) => category.questions);
     assert.equal(questions.length, activeQuestions(room, deck, roundIndex).length);
-    assert.ok(questions.every((question) => question.modifier === null));
+    assert.ok(questions.every((question) => Object.keys(question).sort().join(',') === 'id,value'));
   }
 }
-console.log('✓ 250 rooms: five themes per round and no automatic modifiers');
+console.log('✓ 250 rooms: five themes per round and ordinary cells only');
 
 // A source-theme in the reserve must not be openable from a stale client.
 {
@@ -43,58 +42,32 @@ console.log('✓ 250 rooms: five themes per round and no automatic modifiers');
   console.log('✓ reserve questions cannot be opened from a stale board');
 }
 
-// Put a known source instruction card on the board deterministically. The
-// source flag is public to every role, but there is no automatic modifier.
-function roomWithSourceCard(code) {
-  const room = createRoom(code);
+// Source instruction cards open with their original text like any other card.
+{
+  const room = createRoom('SOURCE-CARD');
   room.stage = 'board';
   room.shuffle.categories[0] = [2, 0, 1, 3, 4];
-  return room;
-}
-{
-  const room = roomWithSourceCard('PHONE-MARKERS');
-  room.teams[0].token = 'phone-token';
-  const viewer = { role: 'team', teamId: 't1', token: 'phone-token' };
-  const hostView = publicRoom(room, host(room));
-  const phoneView = publicRoom(room, viewer);
-  const sourceCards = (view) => view.board.flatMap((category) => category.questions)
-    .filter((question) => question.sourceModifier);
-  assert.ok(sourceCards(hostView).length > 0);
-  assert.deepEqual(
-    sourceCards(phoneView).map((question) => question.id),
-    sourceCards(hostView).map((question) => question.id),
-  );
-  assert.ok(phoneView.board.flatMap((category) => category.questions).every((question) => question.modifier === null));
-  assert.equal('modifierAssignments' in phoneView, false);
-  console.log('✓ source cards have the same neutral marker data for host and phones');
-}
-
-// Opening a source instruction card shows its original text and never creates
-// an app modifier or hides the question behind a replacement card.
-{
-  const room = roomWithSourceCard('SOURCE-CARD');
-  const card = publicRoom(room, host(room)).board.flatMap((category) => category.questions)
-    .find((question) => question.sourceModifier);
-  assert.ok(card);
+  const card = publicRoom(room, host(room)).board.flatMap((category) => category.questions)[0];
   handleAction(room, { t: 'host:select', qId: card.id }, host(room));
   const opened = publicRoom(room, host(room));
-  assert.equal(opened.question.sourceModifier, true);
-  assert.equal(opened.question.modifierOnly, false);
-  assert.equal(opened.question.question, deck.rounds[0].categories
-    .flatMap((category) => category.questions).find((question) => question.id === card.id).question);
-  assert.equal(room.modifier, null);
-  assert.equal(room.modifierOnly, false);
-  console.log('✓ source instruction cards open normally with their original text');
+  const original = deck.rounds[0].categories.flatMap((category) => category.questions)
+    .find((question) => question.id === card.id);
+  assert.equal(opened.question.question, original.question);
+  assert.equal(opened.question.answer, original.answer);
+  console.log('✓ source cards open normally with their original text');
 }
 
-// The common-screen component must not resurrect colored automatic markers.
+// No modifier vocabulary remains in the shared engine or public UI state.
 {
-  const source = readFileSync(new URL('../src/components/GameBoard.tsx', import.meta.url), 'utf8');
-  assert.match(source, /data-source-modifier/);
-  assert.match(source, /bg-transparent/);
-  assert.doesNotMatch(source, /data-modifier=/);
-  assert.doesNotMatch(source, /modifierDotClasses/);
-  console.log('✓ common-screen source markers are neutral dots, not colored modifier badges');
+  const engine = readFileSync(new URL('../src/shared/engine.mjs', import.meta.url), 'utf8');
+  const board = readFileSync(new URL('../src/components/GameBoard.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(engine, /modifier|immunity|auction|MODIFIER_MAP/i);
+  assert.doesNotMatch(board, /data-source-modifier|data-modifier|sourceModifier/i);
+  const view = publicRoom(createRoom('CLEAN'), host(createRoom('CLEAN')));
+  for (const key of ['modifier', 'modifierOnly', 'roundModifier', 'immunityTeamId', 'event', 'sourceModifier']) {
+    assert.equal(key in view, false, `${key} must not be exposed`);
+  }
+  console.log('✓ no modifier state or markers in engine, board or publicRoom');
 }
 
 console.log('\nALL BOARD STRUCTURE CHECKS PASSED ✅');

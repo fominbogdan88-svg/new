@@ -65,11 +65,9 @@ const started = await startedP;
 assert(started.room.stage === 'board', 'stage board');
 console.log('✓ show started');
 
-// The generic flow exercises an ordinary question. Dedicated modifier tests
-// cover replacement cards; random presets must not make this smoke test flaky.
 const ordinaryQuestion = created.room.board.flatMap((category) => category.questions)
-  .find((question) => !question.modifier && question.value >= 250) ||
-  created.room.board.flatMap((category) => category.questions).find((question) => !question.modifier);
+  .find((question) => question.value >= 250) ||
+  created.room.board.flatMap((category) => category.questions)[0];
 assert(ordinaryQuestion, 'an ordinary question is available');
 const qId = ordinaryQuestion.id;
 const questionValue = ordinaryQuestion.value;
@@ -77,7 +75,6 @@ const qStateP = waitFor(phones[2].ws, (m) => m.t === 'state' && m.room.stage ===
 send(admin, { t: 'host:select', qId });
 const qState = await qStateP;
 assert(qState.room.currentId === qId, 'question opened on phones');
-assert(qState.room.modifier === null, 'generic flow selected an ordinary question');
 const buzzedP = waitFor(host, (m) => m.t === 'state' && m.room.buzzOrder.length === 1, 'buzz');
 const answeredP = waitFor(host, (m) => m.t === 'state' && m.room.teams[2].answer === 'Я тебя могну', 'answer relayed');
 send(phones[2].ws, { t: 'team:buzz' });

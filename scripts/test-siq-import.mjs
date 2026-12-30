@@ -61,8 +61,6 @@ const signature = (room) => deck.rounds.map((_, roundIndex) =>
 
 const first = createRoom('SHUF-A');
 const second = createRoom('SHUF-B');
-assert.deepEqual(first.modifierAssignments, {}, 'automatic modifiers are disabled');
-assert.deepEqual(second.modifierAssignments, {}, 'automatic modifiers are disabled');
 
 const firstSignature = signature(first);
 const secondSignature = signature(second);
@@ -84,19 +82,6 @@ for (const room of [first, second]) {
       assert.equal(category.questions.length, source.questions.length, 'all source cards in a selected theme are retained');
     }
     const questions = view.board.flatMap((category) => category.questions);
-    assert.ok(questions.every((question) => question.modifier === null), 'no automatic modifier markers');
-    const sourceMarkers = questions.filter((question) => question.sourceModifier).map((question) => question.id);
-    const expectedSourceMarkers = activeQuestions(room, deck, roundIndex)
-      .filter((question) => question.sourceKind === 'modifier').map((question) => question.id);
-    assert.deepEqual(new Set(sourceMarkers), new Set(expectedSourceMarkers), 'only source cards get the neutral marker');
-
-    const hostScreen = publicRoom(atRound(room, roundIndex), host(room, 'screen'));
-    const ordinaryScreen = publicRoom(atRound(room, roundIndex), { role: 'screen', view: 'screen', token: null });
-    assert.deepEqual(
-      hostScreen.board.flatMap((category) => category.questions).map((question) => question.sourceModifier),
-      ordinaryScreen.board.flatMap((category) => category.questions).map((question) => question.sourceModifier),
-      'the common screen receives the same source-card markers as the host',
-    );
   }
 }
 
@@ -127,5 +112,5 @@ assert.ok(archiveCounts[3] / totalDraws > 0.18 && archiveCounts[3] / totalDraws 
 console.log('✓ complete 258-question SIQ source bank and all referenced media preserved');
 console.log('✓ each room has 3 rounds × 5 distinct themes, with intact source themes');
 console.log('✓ independent archive draw is approximately 50% / 25% / 25%');
-console.log('✓ automatic modifiers are disabled; source cards keep neutral marker data');
+console.log('✓ every question opens normally with no modifier layer');
 console.log('\nALL SIQ IMPORT CHECKS PASSED');

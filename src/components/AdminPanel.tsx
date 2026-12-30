@@ -8,8 +8,6 @@ import MediaManager from './MediaManager';
 import QRCode from './QRCode';
 import { toUiTeams, type RoomAccess, type RoomState } from '../types';
 import AnswerReview from './AnswerReview';
-import ModifierPanel from './ModifierPanel';
-import EventPanel from './EventPanel';
 import ScoreBoard from './ScoreBoard';
 import TeamManagement from './TeamManagement';
 
@@ -31,7 +29,6 @@ const stageName: Record<RoomState['stage'], string> = {
   lobby: 'Подготовка',
   board: 'Табло и выбор вопроса',
   question: 'Текущий вопрос',
-  event: 'Отдельное событие',
   'final-themes': 'Отсев тем финала',
   'final-bets': 'Ставки команд',
   'final-question': 'Финальный вопрос',
@@ -143,18 +140,10 @@ export default function AdminPanel({
                               disabled={answered}
                               onClick={() => onAction({ t: 'host:select', qId: item.id })}
                               className={`relative rounded-lg py-2 text-sm font-black ${answered ? 'bg-white/5 text-[#e8dcc8]/20' : 'bg-[#c9a84c]/15 text-[#c9a84c] hover:bg-[#c9a84c]/30'}`}
-                              title={`${answered ? 'Вопрос уже завершён' : `Открыть вопрос ${item.value ?? '?'}`}${item.sourceModifier ? ' · вопрос с модификатором из исходника' : ''}`}
-                              aria-label={`${answered ? 'Сыгранный вопрос' : `Вопрос ${item.value ?? '?'}`}${item.sourceModifier ? ', вопрос с модификатором из исходника' : ''}`}
+                              title={answered ? 'Вопрос уже завершён' : `Открыть вопрос ${item.value}`}
+                              aria-label={answered ? 'Сыгранный вопрос' : `Вопрос ${item.value}`}
                             >
-                              {answered ? '✓' : item.value ?? '?'}
-                              {item.sourceModifier && (
-                                <span
-                                  data-source-modifier="true"
-                                  aria-hidden="true"
-                                  className="absolute right-1 top-1 h-2 w-2 rounded-full border border-[#e8dcc8]/70 bg-transparent"
-                                  title="Вопрос с модификатором из исходника"
-                                />
-                              )}
+                              {answered ? '✓' : item.value}
                             </button>
                           );
                         })}
@@ -169,9 +158,7 @@ export default function AdminPanel({
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-[#e8dcc8]/45">
-                  В каждом раунде пять случайно выбранных тем. Архив с «Дорой» имеет вес 50%, остальные архивы — по 25%; темы не повторяются внутри раунда. Остальные SIQ-вопросы остаются в резерве для других комнат.
-                  <br />Автоматические модификаторы отключены. Нейтральная точка обозначает вопрос с модификатором из исходного SIQ-архива.
-                </p>
+                  В каждом раунде пять случайно выбранных тем. Архив с «Дорой» имеет вес 50%, остальные архивы — по 25%; темы не повторяются внутри раунда. Остальные SIQ-вопросы остаются в резерве для других комнат.                </p>
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:next-round' })}
@@ -180,59 +167,10 @@ export default function AdminPanel({
               </div>
             )}
 
-            {room.stage === 'event' && room.event && (
-              <div className="space-y-4">
-                <EventPanel
-                  teams={room.teams}
-                  event={room.event}
-                  onClose={() => onAction({ t: 'host:close-event' })}
-                />
-              </div>
-            )}
-
-            {room.stage === 'question' && question?.modifierOnly && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 p-4 text-center">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[#c9a84c]/70">
-                    Модификатор замещает обычный вопрос
-                  </div>
-                  <p className="mt-2 text-sm text-[#e8dcc8]/65">
-                    Текст, ответ и медиа обычного вопроса не открываются.
-                  </p>
-                </div>
-                <ModifierPanel
-                  key={`question-${room.currentId}`}
-                  teams={room.teams}
-                  modifier={room.modifier}
-                  onResolveAskPoints={(decision, amount) => onAction({ t: 'host:ask-points', decision, amount })}
-                />
-                {room.buzzOrder.length > 0 && (
-                  <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-center text-sm">
-                    <div className="font-bold text-red-300">
-                      {firstBuzzer?.emoji} {firstBuzzer?.name} — первый на кнопке
-                    </div>
-                    {buzzerQueue && <div className="mt-1 text-xs text-[#e8dcc8]/50">Очередь: {buzzerQueue}</div>}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onAction({ t: 'host:close' })}
-                  className="w-full btn-gold rounded-xl py-3 font-black"
-                >Закрыть модификатор → табло</button>
-              </div>
-            )}
-
-            {room.stage === 'question' && question && !question.modifierOnly && (
+            {room.stage === 'question' && question && (
               <div className="space-y-4">
                 <div className="text-center">
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{question.category} · {question.value ?? '?'} очк.</div>
-                  {question.sourceModifier && (
-                    <span
-                      data-source-modifier="true"
-                      title="Вопрос с модификатором из исходника"
-                      className="mx-auto mt-2 block h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/70 bg-transparent"
-                    />
-                  )}
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{question.question}</p>
                   <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} />
                 </div>
@@ -272,9 +210,6 @@ export default function AdminPanel({
                 )}
                 <AnswerReview
                   teams={hostTeams}
-                  modifier={room.modifier}
-                  roundModifier={room.roundModifier}
-                  immunityTeamId={room.immunityTeamId}
                   questionValue={question.value}
                   onVerdict={(teamId, verdict) => onAction({ t: 'host:verdict', teamId, verdict })}
                 />

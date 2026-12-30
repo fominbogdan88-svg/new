@@ -1,26 +1,16 @@
 import { Check, Minus, X } from 'lucide-react';
-import type { RoomModifier, RoomTeam } from '../types';
+import type { RoomTeam } from '../types';
 
 type Verdict = 'correct' | 'wrong' | 'zero' | null;
 
 interface Props {
   teams: RoomTeam[];
-  modifier: RoomModifier | null;
-  questionValue: number | null;
-  roundModifier?: RoomModifier | null;
-  immunityTeamId?: string | null;
+  questionValue: number;
   onVerdict: (teamId: string, verdict: Verdict) => void;
 }
 
-/** Verdicts are shown only for an ordinary question or an opened auction. */
-export default function AnswerReview({
-  teams, modifier, questionValue, roundModifier, immunityTeamId, onVerdict,
-}: Props) {
-  const auctionOpen = modifier?.id === 'auction' && modifier.questionOpen;
-  const restrictedTeamId = auctionOpen ? modifier.teamId : null;
-  const auctionPending = modifier?.id === 'auction' &&
-    (!modifier.questionOpen || !modifier.betPlaced || modifier.amount === null);
-
+/** Host verdicts for one ordinary question. */
+export default function AnswerReview({ teams, questionValue, onVerdict }: Props) {
   return (
     <div className="border-t border-[#c9a84c]/15 pt-4">
       <div className="text-center mb-1">
@@ -35,22 +25,9 @@ export default function AnswerReview({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
         {teams.map((team) => {
           const status = team.verdict;
-          const isRestricted = Boolean(
-            auctionPending || (restrictedTeamId && team.id !== restrictedTeamId),
-          );
-          const lockTitle = auctionPending
-            ? 'Сначала первая команда должна назначить ставку аукциона'
-            : isRestricted
-              ? 'По аукциону отвечает другая команда'
-              : '';
-          const hasImmunity = immunityTeamId === team.id || roundModifier?.teamId === team.id ||
-            (modifier?.id === 'immunity' && modifier.teamId === team.id);
-          const baseValue = auctionOpen && modifier.teamId === team.id && modifier.amount !== null
-            ? modifier.amount
-            : questionValue ?? 0;
-          const correctValue = baseValue;
-          const wrongValue = hasImmunity ? 0 : baseValue;
-          const wrongLabel = wrongValue === 0 ? '0' : `−${wrongValue}`;
+          const correctValue = questionValue;
+          const wrongValue = questionValue;
+          const wrongLabel = `−${wrongValue}`;
           const statusLabel = status === 'correct'
             ? '✓ Верно'
             : status === 'wrong'
@@ -83,11 +60,6 @@ export default function AnswerReview({
               </div>
 
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {hasImmunity && (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-500/15 border border-blue-400/30 text-blue-300 text-[11px] font-bold">
-                    🛡️ Иммунитет · неверно = 0
-                  </span>
-                )}
                 <span className={`inline-flex px-2 py-1 rounded-lg text-[11px] font-bold ${
                   status === 'correct'
                     ? 'bg-green-500/15 text-green-300'
@@ -110,30 +82,27 @@ export default function AnswerReview({
 
               <div className="grid grid-cols-3 gap-1.5 mt-2">
                 <button
-                  disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'correct' ? null : 'correct')}
-                  title={lockTitle || `Верно: прибавить ${correctValue}`}
-                  className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
+                  title={`Верно: прибавить ${correctValue}`}
+                  className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition ${
                     status === 'correct'
                       ? 'bg-green-600/50 border-green-400 text-white'
                       : 'bg-green-500/10 border-green-500/25 text-green-300 hover:bg-green-500/20'
                   }`}
                 ><Check className="w-3.5 h-3.5" />+{correctValue}</button>
                 <button
-                  disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'wrong' ? null : 'wrong')}
-                  title={lockTitle || (hasImmunity ? 'Неверно, но иммунитет: 0 очков' : `Неверно: снять ${wrongValue}`)}
-                  className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
+                  title={`Неверно: снять ${wrongValue}`}
+                  className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition ${
                     status === 'wrong'
                       ? 'bg-red-600/50 border-red-400 text-white'
                       : 'bg-red-500/10 border-red-500/25 text-red-300 hover:bg-red-500/20'
                   }`}
-                >{wrongValue === 0 ? <X className="w-3.5 h-3.5" /> : <Minus className="w-3.5 h-3.5" />}{wrongLabel}</button>
+                ><Minus className="w-3.5 h-3.5" />{wrongLabel}</button>
                 <button
-                  disabled={isRestricted}
                   onClick={() => onVerdict(team.id, status === 'zero' ? null : 'zero')}
-                  title={lockTitle || 'Оставить 0 очков за этот ответ'}
-                  className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition disabled:opacity-20 ${
+                  title="Оставить 0 очков за этот ответ"
+                  className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition ${
                     status === 'zero'
                       ? 'bg-gray-500/50 border-gray-300 text-white'
                       : 'bg-white/5 border-white/10 text-[#e8dcc8]/70 hover:bg-white/10'

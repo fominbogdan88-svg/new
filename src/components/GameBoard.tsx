@@ -26,27 +26,15 @@ export default function GameBoard({
 
   const cell = (q: BoardQuestion, className: string) => {
     const isAnswered = answeredQuestions.has(q.id);
-    const hidden = q.value === null;
     return (
       <button
         key={q.id}
         onClick={() => onSelectQuestion?.(q.id)}
         disabled={isAnswered}
-        aria-label={isAnswered
-          ? `Вопрос за ${q.value ?? '?'} уже сыгран`
-          : hidden ? 'Открыть вопрос со скрытым номиналом' : `Открыть вопрос за ${q.value}`}
+        aria-label={isAnswered ? `Вопрос за ${q.value} уже сыгран` : `Открыть вопрос за ${q.value}`}
         className={`cell relative rounded-lg text-center font-black md:rounded-xl ${className}`}
-        title={q.sourceModifier ? 'Вопрос с модификатором из исходника' : undefined}
       >
-        {isAnswered ? '❄' : q.value ?? '?'}
-        {q.sourceModifier && (
-          <span
-            data-source-modifier="true"
-            aria-hidden="true"
-            className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/70 bg-transparent"
-            title="Вопрос с модификатором из исходника"
-          />
-        )}
+        {isAnswered ? '❄' : q.value}
       </button>
     );
   };

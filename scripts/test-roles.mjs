@@ -18,7 +18,7 @@ assert.equal(act({ t: 'host:start' }, screen).response.t, 'error');
 
 act({ t: 'host:start' });
 const ordinaryQuestion = publicRoom(room, host).board.flatMap((category) => category.questions)
-  .find((question) => !question.modifier);
+  [0];
 assert.ok(ordinaryQuestion, 'ordinary question available');
 act({ t: 'host:select', qId: ordinaryQuestion.id });
 act({ t: 'team:answer', text: 'secret-a' }, a);

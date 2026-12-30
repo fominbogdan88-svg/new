@@ -1,0 +1,10 @@
+# Единственный HTML содержит всю игру целиком (vite-plugin-singlefile),
+# поэтому его нельзя кешировать: иначе после деплоя открывается старая колода.
+/
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/index.html
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/media/*
+  Cache-Control: public, max-age=86400

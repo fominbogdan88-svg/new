@@ -58,7 +58,7 @@ if (hostWs.sent.slice(sentBeforeDuplicateCreate).some((m) => m.t === 'error')) {
 }
 console.log('✓ DO tolerates the browser duplicate create message');
 const ordinaryQuestion = created.room.board.flatMap((category) => category.questions)
-  .find((question) => !question.modifier);
+  [0];
 if (!ordinaryQuestion) throw new Error('ordinary question missing');
 
 // Phone joins

@@ -124,14 +124,15 @@ console.log('✓ host authorization enforced');
 
 // Jump to final: mark rest of round1 answered via host actions would be long;
 // drive through final stages by answering all remaining questions programmatically
-const { DECKS } = await import('../src/shared/engine.mjs');
-const deck = DECKS[created.room.deckId];
 const alreadyDone = new Set([qId]);
+let roundBoard = started;
 for (let round = 0; round < 3; round++) {
   if (round > 0) {
-    await waitFor(host, (m) => m.t === 'state' && m.room.roundIndex === round && m.room.stage === 'board', `round ${round}`);
+    roundBoard = await waitFor(host, (m) => m.t === 'state' && m.room.roundIndex === round && m.room.stage === 'board', `round ${round}`);
   }
-  for (const c of deck.rounds[round].categories) {
+  // Only the five themes drawn for this room are playable. The remaining
+  // SIQ themes stay in the source reserve and must not be opened here.
+  for (const c of roundBoard.room.board) {
     for (const q of c.questions) {
       if (alreadyDone.has(q.id)) continue;
       alreadyDone.add(q.id);

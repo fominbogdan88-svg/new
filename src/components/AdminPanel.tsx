@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Copy, Play, X } from 'lucide-react';
 import { GAME_TITLE } from '../data/meta';
 import { fixedSlotOrder } from '../shared/team-order.mjs';
-import { modifiersForRound } from '../shared/modifiers.mjs';
 import { adminShareUrl, roomShareUrl, screenShareUrl } from '../lib/connection';
 import MediaBlock from './MediaBlock';
 import MediaManager from './MediaManager';
@@ -27,16 +26,6 @@ interface Props {
 }
 
 const cleanPassword = (value: string) => value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-
-const modifierDotClasses: Record<string, string> = {
-  immunity: 'bg-blue-400',
-  gift: 'bg-pink-400',
-  ask_points: 'bg-violet-400',
-  auction: 'bg-orange-400',
-  plus_minus: 'bg-emerald-400',
-  gifts: 'bg-yellow-300',
-};
-const modifierDotClass = (id: string) => modifierDotClasses[id] || 'bg-[#f1d67f]';
 
 const stageName: Record<RoomState['stage'], string> = {
   lobby: 'Подготовка',
@@ -138,12 +127,11 @@ export default function AdminPanel({
 
             {room.stage === 'board' && (
               <div className="space-y-4">
-                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <div className="space-y-2">
                   {room.board.map((category) => (
-                    <div key={category.id || category.name} className="rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
-                      <div className="mb-2 text-center text-xs font-bold text-[#e8dcc8]">{category.name}</div>
+                    <div key={category.id || category.name} className="flex items-stretch gap-2 rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
                       <div
-                        className="grid gap-1"
+                        className="grid min-w-0 flex-1 gap-1"
                         style={{ gridTemplateColumns: `repeat(${category.questions.length > 5 ? 3 : Math.max(1, category.questions.length)}, minmax(0, 1fr))` }}
                       >
                         {category.questions.map((item) => {
@@ -155,35 +143,35 @@ export default function AdminPanel({
                               disabled={answered}
                               onClick={() => onAction({ t: 'host:select', qId: item.id })}
                               className={`relative rounded-lg py-2 text-sm font-black ${answered ? 'bg-white/5 text-[#e8dcc8]/20' : 'bg-[#c9a84c]/15 text-[#c9a84c] hover:bg-[#c9a84c]/30'}`}
-                              title={`${answered ? 'Вопрос уже завершён' : `Открыть вопрос ${item.value ?? '?'}`}${item.modifier ? ` · ${item.modifier.emoji} ${item.modifier.name}` : ''}`}
-                              aria-label={`${answered ? 'Сыгранный вопрос' : `Вопрос ${item.value ?? '?'}`}${item.modifier ? `, модификатор ${item.modifier.name}` : ''}`}
+                              title={`${answered ? 'Вопрос уже завершён' : `Открыть вопрос ${item.value ?? '?'}`}${item.sourceModifier ? ' · вопрос с модификатором из исходника' : ''}`}
+                              aria-label={`${answered ? 'Сыгранный вопрос' : `Вопрос ${item.value ?? '?'}`}${item.sourceModifier ? ', вопрос с модификатором из исходника' : ''}`}
                             >
                               {answered ? '✓' : item.value ?? '?'}
-                              {item.modifier && (
+                              {item.sourceModifier && (
                                 <span
-                                  data-modifier={item.modifier.id}
+                                  data-source-modifier="true"
                                   aria-hidden="true"
-                                  className={`absolute right-1 top-1 h-2 w-2 rounded-full shadow-[0_0_6px_#c9a84c] ${modifierDotClass(item.modifier.id)}`}
+                                  className="absolute right-1 top-1 h-2 w-2 rounded-full border border-[#e8dcc8]/70 bg-transparent"
+                                  title="Вопрос с модификатором из исходника"
                                 />
                               )}
                             </button>
                           );
                         })}
                       </div>
+                      <div className="flex w-28 shrink-0 items-center justify-center rounded-lg border border-[#c9a84c]/25 bg-[#0d2818]/80 p-2 text-center text-xs font-bold text-[#e8dcc8] sm:w-40">
+                        <span>
+                          {category.name}
+                          {category.archive && <span className="ml-1 font-normal text-[#c9a84c]/55">· архив {category.archive}</span>}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-[#e8dcc8]/45">
-                  В комнате ровно шесть модифицированных вопросов — по одному для каждого модификатора. Остальные вопросы обычные. Точка обозначает модификатор; название видно при наведении.
+                  В каждом раунде пять случайно выбранных тем. Архив с «Дорой» имеет вес 50%, остальные архивы — по 25%; темы не повторяются внутри раунда. Остальные SIQ-вопросы остаются в резерве для других комнат.
+                  <br />Автоматические модификаторы отключены. Нейтральная точка обозначает вопрос с модификатором из исходного SIQ-архива.
                 </p>
-                <div className="flex flex-wrap gap-2" aria-label="Расшифровка точек модификаторов">
-                  {modifiersForRound(room.roundIndex).map((modifier) => (
-                    <span key={modifier.id} className="inline-flex items-center gap-1.5 rounded-full border border-[#c9a84c]/20 bg-[#0d2818]/60 px-2 py-1 text-[11px] text-[#e8dcc8]/70">
-                      <span className={`h-2 w-2 rounded-full ${modifierDotClass(modifier.id)}`} aria-hidden="true" />
-                      {modifier.emoji} {modifier.name}
-                    </span>
-                  ))}
-                </div>
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:next-round' })}
@@ -238,6 +226,13 @@ export default function AdminPanel({
               <div className="space-y-4">
                 <div className="text-center">
                   <div className="text-xs uppercase tracking-wider text-[#c9a84c]/70">{question.category} · {question.value ?? '?'} очк.</div>
+                  {question.sourceModifier && (
+                    <span
+                      data-source-modifier="true"
+                      title="Вопрос с модификатором из исходника"
+                      className="mx-auto mt-2 block h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/70 bg-transparent"
+                    />
+                  )}
                   <p className="mt-2 text-lg leading-relaxed text-[#e8dcc8]">{question.question}</p>
                   <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} />
                 </div>

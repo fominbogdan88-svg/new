@@ -1,6 +1,6 @@
 import zoomer from '../data/decks/zoomer.js';
 import MEDIA from '../data/media.js';
-import { MODIFIER_MAP, modifiersForRound } from './modifiers.mjs';
+import { MODIFIER_MAP } from './modifiers.mjs';
 
 // В игре всегда один набор вопросов. Старые id колод остаются только для
 // совместимости с сохранёнными комнатами, но выбор колоды больше не существует.
@@ -15,6 +15,12 @@ export const TEAM_SLOTS = [
   { color: '#2ecc71', emoji: '🐼' },
 ];
 
+// The board is a classic three-round game. The complete SIQ bank remains in
+// `zoomer.js`; each room draws five different themes per round from it.
+export const CATEGORIES_PER_ROUND = 5;
+// Archive 1 is the package containing «Дора». The other two packages have
+// equal probability. A draw is made independently for every board slot.
+export const ARCHIVE_WEIGHTS = Object.freeze([0.5, 0.25, 0.25]);
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rand = (n) => {
   const bytes = new Uint8Array(n);
@@ -34,14 +40,58 @@ function shuffleItems(items) {
   return result;
 }
 
+/** Return the one-based SIQ archive number attached to a source theme. */
+function archiveNumber(category) {
+  const configured = Number(category?.archive);
+  if (Number.isInteger(configured) && configured >= 1 && configured <= ARCHIVE_WEIGHTS.length) {
+    return configured;
+  }
+  // This fallback keeps rooms created before the archive metadata was added
+  // readable. Current imports always have the explicit `archive` field.
+  const match = /^siq(\d+)r/.exec(category?.questions?.[0]?.id || '');
+  return match ? Number(match[1]) : 1;
+}
+
+function drawArchive() {
+  // Use the byte directly, not byte % 100: modulo would distort the weights.
+  const value = rand(1)[0] / 256;
+  if (value < ARCHIVE_WEIGHTS[0]) return 1;
+  if (value < ARCHIVE_WEIGHTS[0] + ARCHIVE_WEIGHTS[1]) return 2;
+  return 3;
+}
+
+function drawOnce(round) {
+  const remaining = round.categories.map((category, index) => ({ category, index }));
+  const selected = [];
+  for (let slot = 0; slot < CATEGORIES_PER_ROUND; slot += 1) {
+    const wantedArchive = drawArchive();
+    let candidates = remaining.filter((entry) => archiveNumber(entry.category) === wantedArchive);
+    if (!candidates.length) candidates = remaining;
+    const picked = candidates[rand(1)[0] % candidates.length];
+    selected.push(picked.index);
+    remaining.splice(remaining.findIndex((entry) => entry.index === picked.index), 1);
+  }
+  return selected;
+}
+
 /**
- * A room keeps its own board order. Category names stay attached to their
- * questions (in particular the two «Мужчины…» themes), while categories and
- * the cards inside every category are mixed independently in each new room.
+ * Draw five distinct source themes for one round. Archive choice and theme
+ * choice are independent; the draw order is also the display order, so themes
+ * from different packages are interleaved instead of being grouped by archive.
+ */
+function drawCategories(round) {
+  return drawOnce(round);
+}
+
+/**
+ * A room keeps its own board. Only the selected categories are playable; all
+ * other source categories stay in the imported bank/reserve for later rooms.
+ * Question order is shuffled inside each source theme without changing its
+ * membership (including the two «Мужчины…» themes).
  */
 function createShuffleState(deck) {
   return {
-    categories: deck.rounds.map((round) => shuffleItems(round.categories.map((_, index) => index))),
+    categories: deck.rounds.map((round) => drawCategories(round)),
     questions: deck.rounds.map((round) => round.categories.map((category) =>
       shuffleItems(category.questions.map((_, index) => index)))),
   };
@@ -49,6 +99,9 @@ function createShuffleState(deck) {
 
 const validOrder = (order, length) => Array.isArray(order) && order.length === length &&
   new Set(order).size === length && order.every((index) => Number.isInteger(index) && index >= 0 && index < length);
+const validCategorySelection = (order, length) => Array.isArray(order) &&
+  order.length === CATEGORIES_PER_ROUND && new Set(order).size === CATEGORIES_PER_ROUND &&
+  order.every((index) => Number.isInteger(index) && index >= 0 && index < length);
 
 function ensureShuffleState(room, deck) {
   const state = room.shuffle;
@@ -56,12 +109,33 @@ function ensureShuffleState(room, deck) {
     Array.isArray(state.categories) && state.categories.length === deck.rounds.length &&
     Array.isArray(state.questions) && state.questions.length === deck.rounds.length &&
     deck.rounds.every((round, roundIndex) =>
-      validOrder(state.categories[roundIndex], round.categories.length) &&
+      validCategorySelection(state.categories[roundIndex], round.categories.length) &&
       Array.isArray(state.questions[roundIndex]) &&
       state.questions[roundIndex].length === round.categories.length &&
       round.categories.every((category, categoryIndex) =>
         validOrder(state.questions[roundIndex][categoryIndex], category.questions.length)));
   if (!valid) room.shuffle = createShuffleState(deck);
+}
+
+/** Original category indices currently on a room's board. */
+export function activeCategoryIndices(room, deck = DECKS[DEFAULT_DECK_ID], roundIndex = room.roundIndex) {
+  const order = room.shuffle?.categories?.[roundIndex];
+  const length = deck.rounds[roundIndex]?.categories.length || 0;
+  return validCategorySelection(order, length) ? [...order] : [];
+}
+
+/** Questions that can actually be opened in the current room/round. */
+export function activeQuestions(room, deck = DECKS[DEFAULT_DECK_ID], roundIndex = room.roundIndex) {
+  const round = deck.rounds[roundIndex];
+  if (!round) return [];
+  return activeCategoryIndices(room, deck, roundIndex)
+    .map((categoryIndex) => round.categories[categoryIndex])
+    .filter(Boolean)
+    .flatMap((category) => category.questions);
+}
+
+function isActiveQuestion(room, deck, questionId, roundIndex = room.roundIndex) {
+  return activeQuestions(room, deck, roundIndex).some((question) => question.id === questionId);
 }
 
 /**
@@ -88,66 +162,6 @@ export const questionById = (deck, id) => allQuestions(deck).find((q) => q.id ==
 export const roundOfQuestion = (deck, id) =>
   deck.rounds.findIndex((r) => r.categories.some((c) => c.questions.some((q) => q.id === id)));
 
-/**
- * Each modifier occurs exactly once in a room. Other questions stay ordinary.
- * Valid saved assignments are preserved; old repeated assignments are migrated
- * once to this unique-six layout.
- */
-function normalizeModifierAssignments(room, deck) {
-  const previous = room.modifierAssignments && typeof room.modifierAssignments === 'object'
-    ? room.modifierAssignments
-    : {};
-  // Source modifier instructions, source-empty answers, and media-only cards
-  // remain visible as imported cards instead of being hidden by an unrelated
-  // app modifier. The two explicitly requested themes also stay fully intact.
-  const requiredThemes = new Set(['Мужчины поймут', 'Мужчины не поймут']);
-  const preservedQuestions = new Set(deck.rounds.flatMap((round) => round.categories
-    .filter((category) => requiredThemes.has(category.name))
-    .flatMap((category) => category.questions.map((question) => question.id))));
-  const canReplace = (question) =>
-    !preservedQuestions.has(question.id) && question.sourceKind !== 'modifier' &&
-    Boolean(question.answer) && Boolean(question.question);
-  const assignments = {};
-  const usedQuestions = new Set();
-  const usedModifiers = new Set();
-
-  // Keep one valid occurrence of each modifier, in stable deck order.
-  deck.rounds.forEach((round, roundIndex) => {
-    const options = modifiersForRound(roundIndex);
-    for (const category of round.categories) {
-      for (const question of category.questions) {
-        if (!canReplace(question)) continue;
-        const saved = previous[question.id];
-        if (!options.some((modifier) => modifier.id === saved)) continue;
-        if (usedModifiers.has(saved) || usedQuestions.has(question.id)) continue;
-        assignments[question.id] = saved;
-        usedModifiers.add(saved);
-        usedQuestions.add(question.id);
-      }
-    }
-  });
-
-  // Fill missing modifiers on random, still-unassigned questions.
-  deck.rounds.forEach((round, roundIndex) => {
-    const options = modifiersForRound(roundIndex);
-    const questions = round.categories.flatMap((category) => category.questions);
-    for (const modifier of options) {
-      if (usedModifiers.has(modifier.id)) continue;
-      const candidates = questions.filter((question) => !usedQuestions.has(question.id) && canReplace(question));
-      if (!candidates.length) continue;
-      const question = candidates[rand(1)[0] % candidates.length];
-      assignments[question.id] = modifier.id;
-      usedQuestions.add(question.id);
-      usedModifiers.add(modifier.id);
-    }
-  });
-  return assignments;
-}
-
-function createModifierAssignments(deck) {
-  return normalizeModifierAssignments({ modifierAssignments: {} }, deck);
-}
-
 export function createRoom(code = randomToken(5)) {
   const room = {
     code,
@@ -163,7 +177,7 @@ export function createRoom(code = randomToken(5)) {
     answerVisible: false,
     modifier: null,
     modifierOnly: false,
-    modifierAssignments: createModifierAssignments(DECKS[DEFAULT_DECK_ID]),
+    modifierAssignments: {},
     // Legacy events and round-long labels are deliberately kept outside
     // the per-question modifier so closing a question cannot erase them.
     event: null,
@@ -199,6 +213,7 @@ export function createRoom(code = randomToken(5)) {
     audioNonce: 0,
     shuffle: createShuffleState(DECKS[DEFAULT_DECK_ID]),
   };
+  // Automatic question modifiers are intentionally disabled.
   return room;
 }
 
@@ -233,48 +248,23 @@ export function normalizeRoom(room) {
   if (!('immunityTeamId' in room)) room.immunityTeamId = null;
   if (!('immunityRound' in room)) room.immunityRound = null;
   ensureShuffleState(room, DECKS[room.deckId]);
-  room.modifierAssignments = normalizeModifierAssignments(room, DECKS[room.deckId]);
-
-  const modifierDefinition = room.modifier ? MODIFIER_MAP[room.modifier.id] : null;
-  if (room.modifier && (!modifierDefinition || modifierDefinition.event ||
-      !modifierDefinition.rounds.includes(room.roundIndex))) {
+  // Rooms saved under the old 16-theme layout can point at a question that is
+  // no longer on the active five-theme board. Do not expose that reserve card.
+  if (room.currentId && !isActiveQuestion(room, DECKS[room.deckId], room.currentId)) {
+    room.currentId = null;
+    room.answerVisible = false;
     room.modifier = null;
-  }
-  if (room.modifier) {
-    // A modifier is a replacement card until the auction explicitly opens
-    // its question after the bet. This also migrates old simultaneous cards.
-    if (room.modifier.revealed === undefined) {
-      room.modifier.revealed = Boolean(room.modifier.teamId || room.modifier.applied);
-    }
-    if (room.modifier.questionOpen === undefined) room.modifier.questionOpen = false;
-    if (room.modifier.id === 'ask_points') {
-      const modifier = room.modifier;
-      if (!modifier.resolution) modifier.resolution = modifier.applied ? 'awarded' : 'pending';
-      if (!('requested' in modifier)) {
-        modifier.requested = modifier.requestedAmount !== undefined && modifier.requestedAmount !== null;
-      }
-      if (!('requestedAmount' in modifier) && modifier.amount !== null &&
-          modifier.amount !== undefined && modifier.resolution === 'pending') {
-        modifier.requestedAmount = modifier.amount;
-        modifier.requested = true;
-      }
-      if (modifier.resolution === 'pending') modifier.amount = null;
-    }
-    room.modifierOnly = room.stage === 'question' && !room.modifier.questionOpen;
-  } else {
     room.modifierOnly = false;
+    if (room.stage === 'question') room.stage = 'board';
   }
-  if (room.stage !== 'question') room.modifierOnly = false;
-  const eventDefinition = room.event ? MODIFIER_MAP[room.event.id] : null;
-  // gift/gifts are question presets now, but an already saved event is still
-  // allowed to finish instead of being destroyed during migration.
-  const legacyGiftEvent = room.event && (room.event.id === 'gift' || room.event.id === 'gifts');
-  if (room.event && (!eventDefinition || (!eventDefinition.event && !legacyGiftEvent) ||
-      !eventDefinition.rounds.includes(room.roundIndex))) {
-    room.event = null;
-  }
-  if (room.event && room.stage !== 'event') room.stage = 'event';
-  if (room.stage === 'event' && !room.event) room.stage = 'board';
+  // Automatic question modifiers are disabled. Do not resurrect assignments,
+  // replacement cards, events or round-long immunity from saved old rooms.
+  room.modifier = null;
+  room.modifierOnly = false;
+  room.modifierAssignments = {};
+  room.event = null;
+  clearRoundModifier(room);
+  if (room.stage === 'event') room.stage = 'board';
 
   if (room.roundModifier && room.roundModifier.id !== 'immunity') clearRoundModifier(room);
   if (room.immunityRound !== null && room.immunityRound !== undefined && room.immunityRound !== room.roundIndex) {
@@ -674,14 +664,13 @@ export function publicRoom(room, viewer = null) {
     const shownValue = !admin && currentAuction && q.id === room.currentId && currentAuction.betPlaced
       ? currentAuction.amount
       : q.value;
-    // The host sees preset markers on both the admin panel and the host's
-    // common-screen board. Ordinary screen viewers and team phones do not get
-    // this private information.
-    const assigned = isHost ? MODIFIER_MAP[room.modifierAssignments?.[q.id]] : null;
     return {
       id: q.id,
       value: hidden ? null : shownValue,
-      modifier: assigned ? { id: assigned.id, name: assigned.name, emoji: assigned.emoji } : null,
+      // Automatic modifiers are disabled; only the neutral source-card flag
+      // remains for the nine imported SIQ instruction cards.
+      modifier: null,
+      sourceModifier: q.sourceKind === 'modifier',
     };
   };
 
@@ -715,6 +704,7 @@ export function publicRoom(room, viewer = null) {
           answer: admin || room.answerVisible ? q.answer : null,
           answerMissing: Boolean((admin || room.answerVisible) && !q.answer),
           modifierOnly: false,
+          sourceModifier: q.sourceKind === 'modifier',
           ...mediaFor(room, q.id, q, admin || room.answerVisible),
         };
       }
@@ -738,18 +728,19 @@ export function publicRoom(room, viewer = null) {
   }
 
   const board = insider && round
-    ? (room.shuffle?.categories?.[room.roundIndex] || round.categories.map((_, index) => index))
-      .map((categoryIndex) => {
-        const category = round.categories[categoryIndex];
-        if (!category) return null;
-        const order = room.shuffle?.questions?.[room.roundIndex]?.[categoryIndex] ||
-          category.questions.map((_, index) => index);
-        return {
-          id: `r${room.roundIndex}c${categoryIndex}`,
-          name: category.name,
-          questions: order.map((questionIndex) => category.questions[questionIndex]).filter(Boolean).map(boardQuestion),
-        };
-      })
+    ? activeCategoryIndices(room, deck).map((categoryIndex) => {
+      const category = round.categories[categoryIndex];
+      if (!category) return null;
+      const order = room.shuffle?.questions?.[room.roundIndex]?.[categoryIndex] ||
+        category.questions.map((_, index) => index);
+      return {
+        id: `r${room.roundIndex}c${categoryIndex}`,
+        name: category.name,
+        source: category.source || null,
+        archive: archiveNumber(category),
+        questions: order.map((questionIndex) => category.questions[questionIndex]).filter(Boolean).map(boardQuestion),
+      };
+    })
       .filter(Boolean)
     : [];
 
@@ -760,6 +751,7 @@ export function publicRoom(room, viewer = null) {
     // Пароль команд показывают только ведущий и общий экран.
     joinPassword: isHost || viewer?.role === 'screen' ? room.joinPassword : null,
     roundCount: deck.rounds.length,
+    categoriesPerRound: CATEGORIES_PER_ROUND,
     // Password entry is mandatory even for rooms saved before this feature.
     joinPasswordRequired: true,
     adminPasswordRequired: true,
@@ -990,17 +982,18 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       const q = questionById(deck, msg.qId);
       if (!q || room.answered.includes(q.id)) return ok;
       if (roundOfQuestion(deck, q.id) !== room.roundIndex) return ok;
-      const assignedDefinition = MODIFIER_MAP[room.modifierAssignments?.[q.id]];
+      // A question from the preserved SIQ reserve is not playable until a
+      // future room draws its theme. This prevents stale/hidden cells opening.
+      if (!isActiveQuestion(room, deck, q.id)) return ok;
       room.currentId = q.id;
       room.answerVisible = false;
       room.stage = 'question';
       resetQuestionFlags(room);
-      // The assignment was fixed when the room was created. Opening the
-      // question only activates it; the host cannot replace it manually.
-      const hasAssignedModifier = Boolean(assignedDefinition && assignedDefinition.rounds.includes(room.roundIndex));
-      room.modifierOnly = hasAssignedModifier;
-      if (hasAssignedModifier) room.modifier = makeModifierState(assignedDefinition.id);
-      pushEvent(room, 'question', hasAssignedModifier ? 'Модификатор замещает вопрос' : `Вопрос ${q.value}`);
+      // Every question is ordinary now. In particular, source modifier cards
+      // keep their imported text instead of activating an app modifier.
+      room.modifier = null;
+      room.modifierOnly = false;
+      pushEvent(room, 'question', `Вопрос ${q.value}`);
       return ok;
     }
     case 'host:modifier': {

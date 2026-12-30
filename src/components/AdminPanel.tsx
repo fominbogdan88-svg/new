@@ -124,35 +124,37 @@ export default function AdminPanel({
 
             {room.stage === 'board' && (
               <div className="space-y-4">
-                <div className="space-y-2">
+                <div className="quiz-panel space-y-2 rounded-2xl p-2.5">
                   {room.board.map((category) => (
-                    <div key={category.id || category.name} className="flex items-stretch gap-2 rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-2">
+                    <div
+                      key={category.id || category.name}
+                      className="grid items-stretch gap-2"
+                      style={{ gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 3fr)' }}
+                    >
+                      <div className="flex min-w-0 flex-col justify-center px-1">
+                        <span className="quiz-name text-sm leading-tight" title={category.name}>{category.name}</span>
+                        {category.archive && <span className="text-[10px] text-white/30">архив {category.archive}</span>}
+                      </div>
                       <div
-                        className="grid min-w-0 flex-1 gap-1"
-                        style={{ gridTemplateColumns: `repeat(${category.questions.length > 5 ? 3 : Math.max(1, category.questions.length)}, minmax(0, 1fr))` }}
+                        className="grid gap-1.5"
+                        style={{ gridTemplateColumns: `repeat(${Math.max(1, ...room.board.map((c) => c.questions.length))}, minmax(0, 1fr))` }}
                       >
                         {category.questions.map((item) => {
                           const answered = room.answered.includes(item.id);
+                          if (answered) return <div key={item.id} aria-hidden="true" className="h-9" />;
                           return (
                             <button
                               type="button"
                               key={item.id}
-                              disabled={answered}
                               onClick={() => onAction({ t: 'host:select', qId: item.id })}
-                              className={`relative rounded-lg py-2 text-sm font-black ${answered ? 'bg-white/5 text-[#e8dcc8]/20' : 'bg-[#c9a84c]/15 text-[#c9a84c] hover:bg-[#c9a84c]/30'}`}
-                              title={answered ? 'Вопрос уже завершён' : `Открыть вопрос ${item.value}`}
-                              aria-label={answered ? 'Сыгранный вопрос' : `Вопрос ${item.value}`}
+                              className="quiz-cell flex h-9 items-center justify-center rounded-lg text-sm tabular-nums"
+                              title={`Открыть вопрос ${item.value}`}
+                              aria-label={`Вопрос ${item.value}`}
                             >
-                              {answered ? '✓' : item.value}
+                              {item.value}
                             </button>
                           );
                         })}
-                      </div>
-                      <div className="flex w-28 shrink-0 items-center justify-center rounded-lg border border-[#c9a84c]/25 bg-[#0d2818]/80 p-2 text-center text-xs font-bold text-[#e8dcc8] sm:w-40">
-                        <span>
-                          {category.name}
-                          {category.archive && <span className="ml-1 font-normal text-[#c9a84c]/55">· архив {category.archive}</span>}
-                        </span>
                       </div>
                     </div>
                   ))}

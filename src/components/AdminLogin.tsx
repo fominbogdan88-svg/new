@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ConnStatus } from '../lib/connection';
 import Scenery from './Scenery';
+import UpdateButton from './UpdateButton';
 
 interface Props {
   roomCode: string;
@@ -67,6 +68,9 @@ export default function AdminLogin({ roomCode, screen = false, status, error, on
             {status === 'connecting' ? 'Проверяем...' : screen ? 'Открыть общий экран' : 'Открыть админ-пульт'}
           </button>
           <a href={window.location.pathname} className="mt-4 block text-center text-sm text-[#e8dcc8]/55 hover:text-[#f1d67f]">← На главную</a>
+          <div className="mt-4 flex justify-center">
+            <UpdateButton compact />
+          </div>
         </form>
       </div>
       </div>

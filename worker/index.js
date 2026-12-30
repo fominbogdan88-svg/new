@@ -4,6 +4,7 @@
  * - else → static built React app via Workers Assets (dist/)
  */
 import { GameRoom } from './room.js';
+import { GAME_VERSION } from '../src/shared/version.mjs';
 
 export { GameRoom };
 
@@ -20,6 +21,11 @@ export default {
       }
       const id = env.GAME_ROOM.idFromName(code);
       return env.GAME_ROOM.get(id).fetch(request);
+    }
+    if (url.pathname === '/api/version') {
+      return new Response(JSON.stringify({ version: GAME_VERSION }), {
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+      });
     }
     const media = /^\/api\/media\/([A-Z0-9]{4,8})(?:\/[A-Z0-9]+)?$/.exec(url.pathname);
     if (media) {

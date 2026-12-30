@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createRoom, handleAction, publicRoom, randomToken } from '../src/shared/engine.mjs';
 import { MAX_MEDIA_BYTES, cleanType, mediaError, mediaParts } from '../src/shared/media.mjs';
+import { GAME_VERSION } from '../src/shared/version.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(root, 'dist');
@@ -74,6 +75,13 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+    return;
+  }
+  // Версия сборки, которая сейчас лежит на сервере: по ней кнопка «Обновить»
+  // понимает, что в браузере открыта старая версия игры.
+  if (url.pathname === '/api/version') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ version: GAME_VERSION }));
     return;
   }
   const mediaPath = /^\/api\/media\/([A-Z0-9]{4,8})(?:\/([A-Z0-9]+))?$/.exec(url.pathname);

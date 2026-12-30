@@ -11,6 +11,7 @@ import QRCode from './components/QRCode';
 import TeamPhone from './components/TeamPhone';
 import AdminLogin from './components/AdminLogin';
 import AdminPanel from './components/AdminPanel';
+import UpdateButton from './components/UpdateButton';
 import { toUiTeams, type RoomAccess, type RoomState } from './types';
 import { GAME_TITLE } from './data/meta';
 import { GAME_VERSION } from './shared/version.mjs';
@@ -359,6 +360,7 @@ export default function App() {
                 <Radio className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{status === 'online' ? 'ОНЛАЙН' : 'ПЕРЕПОДКЛЮЧЕНИЕ'}</span>
               </div>
+              <UpdateButton compact serverVersion={screen.gameVersion} />
               <button onClick={() => setQrOpen(true)} title="Подключить команды"
                 className={`${barButton} border-[#c9a84c]/60 bg-[#0d2818]/85 text-[#f1d67f] hover:bg-[#1a3a2a]`}>
                 <QrCode className="h-4 w-4" />
@@ -374,6 +376,12 @@ export default function App() {
 
         {(mode === 'home' || screen?.stage === 'lobby') && (
           <HostLobby room={screen} onCreate={createRoom} onOpen={open} />
+        )}
+
+        {mode === 'home' && (
+          <div className="flex justify-center px-3 pb-8">
+            <UpdateButton />
+          </div>
         )}
 
         {/*

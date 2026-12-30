@@ -551,46 +551,6 @@ export default {
       "/media/siq/02/022.png"
     ]
   },
-  "siq2r2c11q1": {
-    "image": "/media/siq/02/023.jpg",
-    "images": [
-      "/media/siq/02/023.jpg"
-    ],
-    "answerImage": "/media/siq/02/024.jpg",
-    "answerImages": [
-      "/media/siq/02/024.jpg"
-    ]
-  },
-  "siq2r2c11q2": {
-    "image": "/media/siq/02/025.jpg",
-    "images": [
-      "/media/siq/02/025.jpg"
-    ],
-    "answerImage": "/media/siq/02/026.jpg",
-    "answerImages": [
-      "/media/siq/02/026.jpg"
-    ]
-  },
-  "siq2r2c11q3": {
-    "image": "/media/siq/02/027.jpg",
-    "images": [
-      "/media/siq/02/027.jpg"
-    ],
-    "answerImage": "/media/siq/02/028.jpg",
-    "answerImages": [
-      "/media/siq/02/028.jpg"
-    ]
-  },
-  "siq2r2c11q4": {
-    "image": "/media/siq/02/029.jpg",
-    "images": [
-      "/media/siq/02/029.jpg"
-    ],
-    "answerImage": "/media/siq/02/030.jpg",
-    "answerImages": [
-      "/media/siq/02/030.jpg"
-    ]
-  },
   "siq2r3c7q1": {
     "image": "/media/siq/02/031.png",
     "images": [
@@ -791,52 +751,6 @@ export default {
     "image": "/media/siq/03/025.jpg",
     "images": [
       "/media/siq/03/025.jpg"
-    ]
-  },
-  "siq3r2c16q1": {
-    "image": "/media/siq/03/026.png",
-    "images": [
-      "/media/siq/03/026.png"
-    ]
-  },
-  "siq3r2c16q2": {
-    "image": "/media/siq/03/027.png",
-    "images": [
-      "/media/siq/03/027.png"
-    ],
-    "answerImage": "/media/siq/03/028.png",
-    "answerImages": [
-      "/media/siq/03/028.png"
-    ]
-  },
-  "siq3r2c16q3": {
-    "image": "/media/siq/03/029.png",
-    "images": [
-      "/media/siq/03/029.png"
-    ],
-    "answerImage": "/media/siq/03/030.png",
-    "answerImages": [
-      "/media/siq/03/030.png"
-    ]
-  },
-  "siq3r2c16q4": {
-    "image": "/media/siq/03/031.png",
-    "images": [
-      "/media/siq/03/031.png"
-    ],
-    "answerImage": "/media/siq/03/032.png",
-    "answerImages": [
-      "/media/siq/03/032.png"
-    ]
-  },
-  "siq3r2c16q5": {
-    "image": "/media/siq/03/033.jpg",
-    "images": [
-      "/media/siq/03/033.jpg"
-    ],
-    "answerImage": "/media/siq/03/034.png",
-    "answerImages": [
-      "/media/siq/03/034.png"
     ]
   },
   "siq3r3c12q1": {

@@ -256,49 +256,30 @@ export default function TeamPhone({
         />
       )}
 
-      {/* Кнопка жму всегда сверху страницы: липкая, чтобы не терялась при прокрутке */}
-      <div className="ny-card sticky top-2 z-20 mb-4 p-4">
-        <button
-          disabled={!canBuzz}
-          onClick={onBuzz}
-          className={`relative w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
-            canBuzz
-              ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
-              : buzzRank === 0
-                ? 'bg-green-500/20 text-green-300 border border-green-500/40'
-                : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
-          }`}
-        >
-          <Zap className="w-6 h-6 fill-current" />
-          {buzzLabel}
-        </button>
-
-        {room.stage === 'question' && !room.answerVisible && (
-          <>
-            <div className="relative flex gap-2 mt-3">
-              <input
-                value={answerText}
-                onChange={(e) => setAnswerText(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) { onAnswer(answerText); setSentAnswer(answerText); } }}
-                placeholder="Написать ответ ведущему..."
-                className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
-              />
-              <button
-                disabled={!answerText.trim()}
-                onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
-                className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
-              ><Send className="w-4 h-4" /></button>
-            </div>
-            {(sentAnswer || me.answer) && <div className="text-green-400/80 text-xs mt-2 text-center">✓ Ответ отправлен ведущему</div>}
-          </>
-        )}
-
-        {room.stage !== 'question' && (
+      {/* Между вопросами: липкий блок с кнопкой «ЖМУ КНОПКУ», полем ответа и подсказкой.
+          Пока идёт ответ на вопрос — на его месте сам вопрос, а после закрытия вопроса
+          кнопка и табло возвращаются. */}
+      {room.stage !== 'question' && (
+        <div className="ny-card sticky top-2 z-20 mb-4 p-4">
+          <button
+            disabled={!canBuzz}
+            onClick={onBuzz}
+            className={`relative w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
+              canBuzz
+                ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
+                : buzzRank === 0
+                  ? 'bg-green-500/20 text-green-300 border border-green-500/40'
+                  : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
+            }`}
+          >
+            <Zap className="w-6 h-6 fill-current" />
+            {buzzLabel}
+          </button>
           <p className="mt-3 text-center text-xs leading-relaxed text-[#e8dcc8]/45">{stageHint}</p>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Вопрос вместо табло */}
+      {/* Вопрос вместо табло и вместо блока с кнопкой */}
       {room.stage === 'question' && question && (
         <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="flex items-center justify-center gap-2 mb-3">
@@ -335,6 +316,41 @@ export default function TeamPhone({
                 audios={question.answerAudios}
                 phone
               />
+            </div>
+          )}
+
+          {/* Кнопка и поле ответа живут внутри вопроса: табло в этот момент на экране нет */}
+          {!room.answerVisible && (
+            <div className="mt-5">
+              <button
+                disabled={!canBuzz}
+                onClick={onBuzz}
+                className={`relative w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
+                  canBuzz
+                    ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
+                    : buzzRank === 0
+                      ? 'bg-green-500/20 text-green-300 border border-green-500/40'
+                      : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
+                }`}
+              >
+                <Zap className="w-6 h-6 fill-current" />
+                {buzzLabel}
+              </button>
+              <div className="relative flex gap-2 mt-3">
+                <input
+                  value={answerText}
+                  onChange={(e) => setAnswerText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) { onAnswer(answerText); setSentAnswer(answerText); } }}
+                  placeholder="Написать ответ ведущему..."
+                  className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
+                />
+                <button
+                  disabled={!answerText.trim()}
+                  onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
+                  className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
+                ><Send className="w-4 h-4" /></button>
+              </div>
+              {(sentAnswer || me.answer) && <div className="text-green-400/80 text-xs mt-2 text-center">✓ Ответ отправлен ведущему</div>}
             </div>
           )}
         </div>

@@ -1,29 +1,5 @@
 /** Static SIQ media. Host-uploaded files still take priority in the engine. */
 export default {
-  "siq1r1c2q2": {
-    "image": "/media/siq/01/001.png",
-    "images": [
-      "/media/siq/01/001.png"
-    ]
-  },
-  "siq1r1c2q3": {
-    "image": "/media/siq/01/002.png",
-    "images": [
-      "/media/siq/01/002.png"
-    ]
-  },
-  "siq1r1c2q4": {
-    "image": "/media/siq/01/003.png",
-    "images": [
-      "/media/siq/01/003.png"
-    ]
-  },
-  "siq1r1c2q5": {
-    "image": "/media/siq/01/004.png",
-    "images": [
-      "/media/siq/01/004.png"
-    ]
-  },
   "siq1r1c3q1": {
     "image": "/media/siq/01/005.jpg",
     "images": [
@@ -269,12 +245,6 @@ export default {
       "/media/siq/01/051.png"
     ]
   },
-  "siq1r2c4q6": {
-    "image": "/media/siq/01/052.png",
-    "images": [
-      "/media/siq/01/052.png"
-    ]
-  },
   "siq1r2c5q2": {
     "image": "/media/siq/01/053.jpg",
     "images": [
@@ -327,36 +297,6 @@ export default {
     "image": "/media/siq/01/061.jpg",
     "images": [
       "/media/siq/01/061.jpg"
-    ]
-  },
-  "siq1r3c1q1": {
-    "image": "/media/siq/01/062.jpg",
-    "images": [
-      "/media/siq/01/062.jpg"
-    ]
-  },
-  "siq1r3c1q2": {
-    "image": "/media/siq/01/063.jpg",
-    "images": [
-      "/media/siq/01/063.jpg"
-    ]
-  },
-  "siq1r3c1q3": {
-    "image": "/media/siq/01/064.jpg",
-    "images": [
-      "/media/siq/01/064.jpg"
-    ]
-  },
-  "siq1r3c1q4": {
-    "image": "/media/siq/01/065.jpg",
-    "images": [
-      "/media/siq/01/065.jpg"
-    ]
-  },
-  "siq1r3c1q5": {
-    "image": "/media/siq/01/066.jpg",
-    "images": [
-      "/media/siq/01/066.jpg"
     ]
   },
   "siq1r3c2q1": {
@@ -545,36 +485,6 @@ export default {
       "/media/siq/02/007.png"
     ]
   },
-  "siq2r1c11q1": {
-    "image": "/media/siq/02/008.jpg",
-    "images": [
-      "/media/siq/02/008.jpg"
-    ]
-  },
-  "siq2r1c11q2": {
-    "image": "/media/siq/02/009.jpg",
-    "images": [
-      "/media/siq/02/009.jpg"
-    ]
-  },
-  "siq2r1c11q3": {
-    "image": "/media/siq/02/010.jpg",
-    "images": [
-      "/media/siq/02/010.jpg"
-    ]
-  },
-  "siq2r1c11q4": {
-    "image": "/media/siq/02/011.jpg",
-    "images": [
-      "/media/siq/02/011.jpg"
-    ]
-  },
-  "siq2r1c11q5": {
-    "image": "/media/siq/02/012.jpg",
-    "images": [
-      "/media/siq/02/012.jpg"
-    ]
-  },
   "siq2r2c8q1": {
     "image": "/media/siq/02/013.png",
     "images": [
@@ -633,46 +543,6 @@ export default {
     "image": "/media/siq/02/022.png",
     "images": [
       "/media/siq/02/022.png"
-    ]
-  },
-  "siq2r2c11q1": {
-    "image": "/media/siq/02/023.jpg",
-    "images": [
-      "/media/siq/02/023.jpg"
-    ],
-    "answerImage": "/media/siq/02/024.jpg",
-    "answerImages": [
-      "/media/siq/02/024.jpg"
-    ]
-  },
-  "siq2r2c11q2": {
-    "image": "/media/siq/02/025.jpg",
-    "images": [
-      "/media/siq/02/025.jpg"
-    ],
-    "answerImage": "/media/siq/02/026.jpg",
-    "answerImages": [
-      "/media/siq/02/026.jpg"
-    ]
-  },
-  "siq2r2c11q3": {
-    "image": "/media/siq/02/027.jpg",
-    "images": [
-      "/media/siq/02/027.jpg"
-    ],
-    "answerImage": "/media/siq/02/028.jpg",
-    "answerImages": [
-      "/media/siq/02/028.jpg"
-    ]
-  },
-  "siq2r2c11q4": {
-    "image": "/media/siq/02/029.jpg",
-    "images": [
-      "/media/siq/02/029.jpg"
-    ],
-    "answerImage": "/media/siq/02/030.jpg",
-    "answerImages": [
-      "/media/siq/02/030.jpg"
     ]
   },
   "siq2r3c7q1": {
@@ -875,52 +745,6 @@ export default {
     "image": "/media/siq/03/025.jpg",
     "images": [
       "/media/siq/03/025.jpg"
-    ]
-  },
-  "siq3r2c16q1": {
-    "image": "/media/siq/03/026.png",
-    "images": [
-      "/media/siq/03/026.png"
-    ]
-  },
-  "siq3r2c16q2": {
-    "image": "/media/siq/03/027.png",
-    "images": [
-      "/media/siq/03/027.png"
-    ],
-    "answerImage": "/media/siq/03/028.png",
-    "answerImages": [
-      "/media/siq/03/028.png"
-    ]
-  },
-  "siq3r2c16q3": {
-    "image": "/media/siq/03/029.png",
-    "images": [
-      "/media/siq/03/029.png"
-    ],
-    "answerImage": "/media/siq/03/030.png",
-    "answerImages": [
-      "/media/siq/03/030.png"
-    ]
-  },
-  "siq3r2c16q4": {
-    "image": "/media/siq/03/031.png",
-    "images": [
-      "/media/siq/03/031.png"
-    ],
-    "answerImage": "/media/siq/03/032.png",
-    "answerImages": [
-      "/media/siq/03/032.png"
-    ]
-  },
-  "siq3r2c16q5": {
-    "image": "/media/siq/03/033.jpg",
-    "images": [
-      "/media/siq/03/033.jpg"
-    ],
-    "answerImage": "/media/siq/03/034.png",
-    "answerImages": [
-      "/media/siq/03/034.png"
     ]
   },
   "siq3r3c12q1": {

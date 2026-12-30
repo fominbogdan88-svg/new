@@ -13,6 +13,10 @@ globalThis.Request = class {
 };
 
 const { GameRoom } = await import('../worker/room.js');
+const { DECKS } = await import('../src/shared/engine.mjs');
+const questionHasAnswer = (id) => DECKS.zoomer.rounds
+  .flatMap((round) => round.categories.flatMap((category) => category.questions))
+  .some((question) => question.id === id && Boolean(question.answer));
 
 const makeWs = () => {
   let attachment = null;
@@ -58,7 +62,7 @@ if (hostWs.sent.slice(sentBeforeDuplicateCreate).some((m) => m.t === 'error')) {
 }
 console.log('✓ DO tolerates the browser duplicate create message');
 const ordinaryQuestion = created.room.board.flatMap((category) => category.questions)
-  .find((question) => !question.modifier);
+  .find((question) => questionHasAnswer(question.id)) || created.room.board.flatMap((category) => category.questions)[0];
 if (!ordinaryQuestion) throw new Error('ordinary question missing');
 
 // Phone joins

@@ -26,25 +26,22 @@ export default function GameBoard({
 
   const cell = (q: BoardQuestion, className: string) => {
     const isAnswered = answeredQuestions.has(q.id);
-    const hidden = q.value === null;
+    if (isAnswered) return <div key={q.id} aria-hidden="true" className={className} />;
     return (
       <button
         key={q.id}
+        type="button"
         onClick={() => onSelectQuestion?.(q.id)}
-        disabled={isAnswered}
-        aria-label={isAnswered
-          ? `Вопрос за ${q.value ?? '?'} уже сыгран`
-          : hidden ? 'Открыть вопрос со скрытым номиналом' : `Открыть вопрос за ${q.value}`}
+        aria-label={`Открыть вопрос за ${q.value}`}
         className={`cell relative rounded-lg text-center font-black md:rounded-xl ${className}`}
-        title={q.sourceModifier ? 'Вопрос с модификатором из исходника' : undefined}
       >
-        {isAnswered ? '❄' : q.value ?? '?'}
+        {q.value}
         {q.sourceModifier && (
           <span
             data-source-modifier="true"
             aria-hidden="true"
-            className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/70 bg-transparent"
             title="Вопрос с модификатором из исходника"
+            className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border border-[#f1d67f]/80 bg-transparent"
           />
         )}
       </button>
@@ -81,7 +78,7 @@ export default function GameBoard({
               Each room still draws five themes, with every source card intact. */}
           <div className="space-y-3">
             {categories.map((cat) => {
-              const columns = cat.questions.length > 5 ? 3 : Math.max(1, cat.questions.length);
+              const columns = Math.max(1, ...categories.map((item) => item.questions.length));
               return (
                 <section
                   key={cat.id || cat.name}

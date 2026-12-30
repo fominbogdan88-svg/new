@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Zap, Send, Trophy, Wifi, WifiOff, Check, Edit3 } from 'lucide-react';
 import MediaBlock from './MediaBlock';
+import MiniBoard from './MiniBoard';
 import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
 import { rankForScore } from '../utils/ranking';
@@ -19,13 +20,12 @@ interface Props {
   onBuzz: () => void;
   onAnswer: (text: string) => void;
   onBet: (amount: number) => void;
-  onAskPoints: () => void;
   onProfile: (name: string, emoji: string) => void;
   onEliminate: (index: number) => void;
 }
 
 export default function TeamPhone({
-  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onBet, onAskPoints, onProfile, onEliminate,
+  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onBet, onProfile, onEliminate,
 }: Props) {
   const [code, setCode] = useState(roomCodeFromUrl || '');
   const [name, setName] = useState('');
@@ -36,16 +36,12 @@ export default function TeamPhone({
   const [sentAnswer, setSentAnswer] = useState<string | null>(null);
   const [betValue, setBetValue] = useState(0);
   const [betSent, setBetSent] = useState(false);
-  const [auctionBetValue, setAuctionBetValue] = useState(0);
-  const [auctionBetSent, setAuctionBetSent] = useState(false);
-  const [askPointsSent, setAskPointsSent] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const lastSeq = useRef(0);
 
   const me = room?.teams.find((t) => t.id === teamId && t.claimed) || null;
   const question = room?.stage === 'question' ? room.question : null;
-  const gameEvent = room?.stage === 'event' ? room.event : null;
   const finalTheme = room?.final.current || null;
   const finalTurnTeam = room?.final.turnTeamId
     ? room.teams.find((team) => team.id === room.final.turnTeamId) || null
@@ -73,11 +69,6 @@ export default function TeamPhone({
   useEffect(() => { setAnswerText(me?.answer || ''); }, [me?.answer, room?.currentId, room?.stage]);
   useEffect(() => { setBetValue(me?.bet || 0); }, [me?.bet, room?.stage]);
   useEffect(() => { if (room?.stage !== 'final-bets') setBetSent(false); }, [room?.stage]);
-  useEffect(() => {
-    setAuctionBetValue(0);
-    setAuctionBetSent(false);
-    setAskPointsSent(false);
-  }, [room?.currentId, room?.stage]);
 
   const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
   const displayTeams = useMemo(() => (room ? fixedSlotOrder(room.teams) : []), [room]);
@@ -184,21 +175,19 @@ export default function TeamPhone({
     );
   }
 
-  const auction = room.modifier?.id === 'auction' && room.modifier.revealed ? room.modifier : null;
-  const askPoints = room.modifier?.id === 'ask_points' && room.modifier.revealed ? room.modifier : null;
-  const askPointsPending = Boolean(askPoints && askPoints.resolution !== 'awarded' && askPoints.resolution !== 'none');
-  const auctionParticipant = Boolean(auction && auction.teamId === me.id);
-  const auctionMaxBet = Math.max(0, me.score);
-  const auctionAnswerBlocked = Boolean(auction && (!auctionParticipant || !auction.betPlaced));
-  const modifierRestricted = Boolean(auction?.teamId && auction.teamId !== me.id);
-  const modifierTeam = room.modifier?.teamId
-    ? room.teams.find((team) => team.id === room.modifier?.teamId)
-    : null;
-  const replacementModifier = room.modifierOnly ? room.modifier : null;
-  const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1 && !modifierRestricted &&
-    (!room.modifierOnly || !room.modifier?.revealed);
-  const canEventBuzz = Boolean(gameEvent?.id === 'gift' && !gameEvent.applied && buzzRank === -1);
-  const answerBlocked = modifierRestricted || auctionAnswerBlocked;
+  const canBuzz = room.stage === 'question' && !room.answerVisible && buzzRank === -1;
+  const buzzLabel = room.stage === 'question'
+    ? (buzzRank === -1 ? 'ЖМУ КНОПКУ!' : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : `Очередь №${buzzRank + 1}`)
+    : room.stage === 'results'
+      ? 'ИГРА ОКОНЧЕНА'
+      : room.stage.startsWith('final')
+        ? 'ФИНАЛ'
+        : 'ЖДЁМ ВОПРОС';
+  const stageHint = room.stage === 'lobby' || room.stage === 'board'
+    ? 'Вы в команде — ждём вопрос от ведущего. Как только он откроется, кнопка станет активной.'
+    : room.stage === 'results'
+      ? 'Игра завершена.'
+      : 'Финал — кнопка не используется, ответ вводится ниже.';
 
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12 sm:px-5">
@@ -254,186 +243,84 @@ export default function TeamPhone({
         </div>
       </div>
 
-      {/* Main interactive area */}
-      {room.stage === 'event' && gameEvent && (
-        <div className="ny-card mb-4 animate-slide-up p-5 text-center">
-          <div className="text-5xl">{gameEvent.emoji}</div>
-          <h2 className="title-gold mt-2 text-2xl">{gameEvent.name}</h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#e8dcc8]/70">{gameEvent.description}</p>
-          {gameEvent.id === 'gift' && (
-            <div className="mt-4">
-              <div className="text-4xl font-black text-[#c9a84c]">{gameEvent.value ?? '?'}</div>
-              <div className="mt-1 text-xs uppercase tracking-wider text-[#e8dcc8]/45">номинал вопроса</div>
-              {!gameEvent.applied ? (
-                <button
-                  disabled={!canEventBuzz}
-                  onClick={onBuzz}
-                  className={`mt-5 w-full rounded-2xl py-4 text-lg font-black transition ${canEventBuzz ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl' : 'bg-[#0d2818] text-[#e8dcc8]/30'}`}
-                ><Zap className="mr-2 inline h-5 w-5" />{buzzRank === -1 ? 'ЖМУ КНОПКУ!' : 'Вы уже нажали'}</button>
-              ) : (
-                <div className="mt-5 rounded-xl bg-green-500/15 p-3 font-bold text-green-300">✓ Подарок начислен</div>
-              )}
+      {/* Мини-табло раунда всегда на экране: и в ожидании, и во время вопроса */}
+      <MiniBoard
+        categories={room.board}
+        answered={room.answered}
+        currentId={room.currentId}
+        bonusTeamId={room.buzzBonus?.teamId || null}
+        bonusAmount={room.buzzBonus?.amount || 0}
+        teams={room.teams}
+        myTeamId={me.id}
+      />
+
+      {/* Кнопка жму всегда сверху страницы: липкая, чтобы не терялась при прокрутке */}
+      <div className="ny-card sticky top-2 z-20 mb-4 p-4">
+        <button
+          disabled={!canBuzz}
+          onClick={onBuzz}
+          className={`relative w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
+            canBuzz
+              ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
+              : buzzRank === 0
+                ? 'bg-green-500/20 text-green-300 border border-green-500/40'
+                : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
+          }`}
+        >
+          <Zap className="w-6 h-6 fill-current" />
+          {buzzLabel}
+        </button>
+
+        {room.stage === 'question' && !room.answerVisible && (
+          <>
+            <div className="relative flex gap-2 mt-3">
+              <input
+                value={answerText}
+                onChange={(e) => setAnswerText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim()) { onAnswer(answerText); setSentAnswer(answerText); } }}
+                placeholder="Написать ответ ведущему..."
+                className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
+              />
+              <button
+                disabled={!answerText.trim()}
+                onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
+                className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
+              ><Send className="w-4 h-4" /></button>
             </div>
-          )}
-          {gameEvent.teamId && (
-            <div className="mt-4 text-sm text-[#c9a84c]">
-              Команда: {room.teams.find((team) => team.id === gameEvent.teamId)?.emoji} {room.teams.find((team) => team.id === gameEvent.teamId)?.name}
-            </div>
-          )}
-          {gameEvent.id !== 'gift' && (
-            <p className="mt-5 text-sm text-[#e8dcc8]/50">Это событие управляется ведущим на общем экране.</p>
-          )}
-        </div>
-      )}
+            {(sentAnswer || me.answer) && <div className="text-green-400/80 text-xs mt-2 text-center">✓ Ответ отправлен ведущему</div>}
+          </>
+        )}
 
-      {room.stage === 'question' && question?.modifierOnly && replacementModifier && (
-        <div className="ny-card mb-4 animate-slide-up p-5 text-center">
-          <div className="text-xs font-bold uppercase tracking-wider text-[#c9a84c]/70">
-            Модификатор замещает вопрос
-          </div>
-          {replacementModifier.revealed ? (
-            <>
-              <div className="mt-3 text-5xl">{replacementModifier.emoji}</div>
-              <h2 className="title-gold mt-2 text-2xl">{replacementModifier.name}</h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#e8dcc8]/70">{replacementModifier.description}</p>
-              {modifierTeam && (
-                <div className="mt-3 text-sm font-bold text-[#c9a84c]">
-                  Первая команда: {modifierTeam.emoji} {modifierTeam.name}
-                </div>
-              )}
-              {replacementModifier.id === 'gift' && replacementModifier.applied && (
-                <div className="mt-4 text-2xl font-black text-green-300">✓ +{replacementModifier.amount ?? 1000} очков</div>
-              )}
-              {replacementModifier.id === 'immunity' && replacementModifier.applied && (
-                <div className="mt-4 text-sm font-bold text-blue-300">✓ Иммунитет до конца раунда</div>
-              )}
-              {replacementModifier.id === 'plus_minus' && replacementModifier.applied && (
-                <div className="mt-4 text-sm font-bold text-[#c9a84c]">
-                  ✓ {replacementModifier.teamId === me.id ? 'Знак вашего счёта изменён' : 'Знак счёта первой команды изменён'}
-                </div>
-              )}
-              {replacementModifier.id === 'gifts' && replacementModifier.applied && (
-                <div className="mt-4 text-sm font-bold text-[#c9a84c]">🎁 Ведущий выдаст подарки вручную</div>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="mt-3 text-5xl">🎭</div>
-              <h2 className="title-gold mt-2 text-2xl">Модификатор</h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#e8dcc8]/65">
-                Обычный вопрос скрыт. Первая команда, нажавшая кнопку, откроет модификатор.
-              </p>
-            </>
-          )}
+        {room.stage !== 'question' && (
+          <p className="mt-3 text-center text-xs leading-relaxed text-[#e8dcc8]/45">{stageHint}</p>
+        )}
+      </div>
 
-          <button
-            disabled={!canBuzz}
-            onClick={onBuzz}
-            className={`relative mt-5 w-full py-4 rounded-2xl font-black text-lg flex items-center justify-center gap-2 transition-all select-none ${
-              canBuzz
-                ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 animate-glow'
-                : buzzRank === 0
-                  ? 'bg-green-500/20 text-green-300 border border-green-500/40'
-                  : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
-            }`}
-          >
-            <Zap className="w-5 h-5 fill-current" />
-            {!replacementModifier.revealed
-              ? buzzRank === -1 ? 'ЖМУ КНОПКУ!' : 'Вы уже нажали'
-              : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : 'Модификатор уже открыт'}
-          </button>
-
-          {replacementModifier.revealed && replacementModifier.id === 'auction' && auction && (
-            <div className="mt-4 rounded-xl border border-[#c9a84c]/30 bg-[#0d2818]/60 p-3 text-center">
-              {auctionParticipant ? (
-                auction.betPlaced ? (
-                  <div className="font-bold text-[#c9a84c]">✓ Ставка аукциона: {auction.amount}</div>
-                ) : (
-                  <>
-                    <div className="text-sm font-bold text-[#c9a84c]">Вы первый — введите ставку</div>
-                    <div className="mt-1 text-xs text-[#e8dcc8]/55">
-                      Не больше вашего текущего счёта: {auctionMaxBet} очков
-                    </div>
-                    <div className="mt-2 flex gap-2">
-                      <input
-                        type="number"
-                        min={1}
-                        max={auctionMaxBet}
-                        value={auctionBetValue}
-                        onChange={(event) => setAuctionBetValue(Math.min(auctionMaxBet, Math.max(0, Math.round(Number(event.target.value) || 0))))}
-                        className="min-w-0 flex-1 rounded-lg border border-[#c9a84c]/40 bg-[#0d2818] px-3 py-2 text-center text-lg font-black text-[#c9a84c]"
-                        aria-label="Ставка аукциона"
-                      />
-                      <button
-                        disabled={auctionMaxBet <= 0 || auctionBetValue <= 0 || auctionBetValue > auctionMaxBet || auctionBetSent}
-                        onClick={() => { onBet(auctionBetValue); setAuctionBetSent(true); }}
-                        className="rounded-lg border border-[#c9a84c]/40 bg-[#c9a84c]/20 px-3 py-2 text-sm font-bold text-[#c9a84c] disabled:opacity-30"
-                      >Принять</button>
-                    </div>
-                    {auctionMaxBet <= 0 && <div className="mt-2 text-xs text-red-300">На вашем счёте нет доступных очков для ставки</div>}
-                  </>
-                )
-              ) : (
-                <div className="text-xs text-[#e8dcc8]/55">Ставку вводит {modifierTeam?.name || 'первая команда'}</div>
-              )}
-            </div>
-          )}
-
-          {replacementModifier.revealed && replacementModifier.id === 'ask_points' && askPoints && (
-            <div className="mt-4 rounded-xl border border-[#c9a84c]/30 bg-[#0d2818]/60 p-3 text-center">
-              {askPoints.teamId === me.id && askPointsPending ? (
-                askPoints.requested || askPointsSent ? (
-                  <div className="text-sm font-bold text-green-300">
-                    ✓ Запрос отправлен. Ведущий введёт сумму перевода.
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => { onAskPoints(); setAskPointsSent(true); }}
-                    className="w-full rounded-xl border border-[#c9a84c]/40 bg-[#c9a84c]/20 px-3 py-3 text-sm font-bold text-[#c9a84c]"
-                  >Попросить очки у ведущего</button>
-                )
-              ) : askPoints.resolution === 'awarded' ? (
-                <div className="mt-2 text-sm font-bold text-green-300">
-                  ✓ Ведущий перевёл {(askPoints.amount ?? 0) >= 0 ? '+' : ''}{askPoints.amount ?? 0} очков
-                </div>
-              ) : askPoints.resolution === 'none' ? (
-                <div className="mt-2 text-sm text-[#e8dcc8]/60">Перевод отклонён — счёт не изменён</div>
-              ) : (
-                <div className="mt-2 text-xs text-[#e8dcc8]/55">Просьбу отправляет {modifierTeam?.name || 'первая команда'}</div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {room.stage === 'question' && question && !question.modifierOnly && (
+      {/* Вопрос под кнопкой */}
+      {room.stage === 'question' && question && (
         <div className="ny-card mb-4 animate-slide-up p-5">
           <div className="flex items-center justify-center gap-2 mb-3">
             <span className="px-3 py-1 rounded-full bg-[#c9a84c]/15 text-[#c9a84c] text-xs font-bold uppercase tracking-wider">
               {question.category}
             </span>
-            <span className="px-3 py-1 rounded-full bg-[#c9a84c] text-[#1a3a2a] text-sm font-black">
+            <span className="relative px-3 py-1 rounded-full bg-[#c9a84c] text-[#1a3a2a] text-sm font-black">
               {question.value ?? '?'}
+              {question.sourceModifier && (
+                <span
+                  data-source-modifier="true"
+                  aria-hidden="true"
+                  title="Вопрос с модификатором из исходника"
+                  className="absolute -right-2 -top-1 h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/80 bg-transparent"
+                />
+              )}
             </span>
-            {question.sourceModifier && (
-              <span
-                data-source-modifier="true"
-                title="Вопрос с модификатором из исходника"
-                className="inline-block h-2.5 w-2.5 rounded-full border border-[#e8dcc8]/70 bg-transparent"
-              />
-            )}
           </div>
-          {question.valueHidden && (
-            <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-[#e8dcc8]/50">
-              Номинал скрыт · ожидаем ставку аукциона
-            </div>
-          )}
           <p className="text-[#e8dcc8] text-lg sm:text-xl text-center leading-relaxed mb-5">
             {question.question}
           </p>
           <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} phone />
 
-          {room.answerVisible ? (
+          {room.answerVisible && (
             <div className="rounded-2xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 p-4 text-center animate-slide-up">
               <div className="text-[#c9a84c]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>
               <div className="text-[#c9a84c] text-xl font-bold">
@@ -447,40 +334,6 @@ export default function TeamPhone({
                 phone
               />
             </div>
-          ) : (
-            <>
-              <button
-                disabled={!canBuzz}
-                onClick={onBuzz}
-                className={`relative w-full py-5 rounded-2xl font-black text-xl flex items-center justify-center gap-2 transition-all select-none ${
-                  canBuzz
-                    ? 'bg-gradient-to-r from-[#e74c3c] to-[#ff6b4a] text-white shadow-xl shadow-red-600/30 active:scale-95 hover:brightness-110 animate-glow'
-                    : buzzRank === 0
-                      ? 'bg-green-500/20 text-green-300 border border-green-500/40'
-                      : 'bg-[#0d2818] text-[#e8dcc8]/30 border border-white/10'
-                }`}
-              >
-                <Zap className="w-6 h-6 fill-current" />
-                {buzzRank === -1 ? 'ЖМУ КНОПКУ!' : buzzRank === 0 ? 'Я ПЕРВЫЙ! 🤩' : `Очередь №${buzzRank + 1}`}
-              </button>
-
-              <div className="relative flex gap-2 mt-3">
-                <input
-                  value={answerText}
-                  disabled={answerBlocked}
-                  onChange={(e) => setAnswerText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && answerText.trim() && !answerBlocked) { onAnswer(answerText); setSentAnswer(answerText); } }}
-                  placeholder={modifierRestricted ? 'Отвечает другая команда' : auctionAnswerBlocked ? 'Сначала назначьте ставку аукциона' : 'Написать ответ ведущему...'}
-                  className="min-w-0 flex-1 bg-[#0d2818] border border-[#c9a84c]/25 rounded-xl px-3 py-3 text-[#e8dcc8] text-sm focus:outline-none focus:border-[#c9a84c] disabled:opacity-40"
-                />
-                <button
-                  disabled={!answerText.trim() || answerBlocked}
-                  onClick={() => { onAnswer(answerText); setSentAnswer(answerText); }}
-                  className="px-4 rounded-xl bg-[#c9a84c]/20 border border-[#c9a84c]/40 text-[#c9a84c] disabled:opacity-30"
-                ><Send className="w-4 h-4" /></button>
-              </div>
-              {(sentAnswer || me.answer) && <div className="text-green-400/80 text-xs mt-2 text-center">✓ Ответ отправлен ведущему</div>}
-            </>
           )}
         </div>
       )}
@@ -609,14 +462,6 @@ export default function TeamPhone({
               <span className="text-[#c9a84c] font-bold">{totalScore(t)}</span>
             </div>
           ))}
-        </div>
-      )}
-
-      {(room.stage === 'lobby' || room.stage === 'board') && (
-        <div className="ny-card mb-4 p-8 text-center">
-          <div className="mb-3 animate-float text-5xl">🎄</div>
-          <p className="text-[#e8dcc8] font-semibold">Вы в команде — ждём вопрос от ведущего</p>
-          <p className="text-[#e8dcc8]/40 text-xs mt-1">Как только откроется вопрос, появится кнопка ответа</p>
         </div>
       )}
 

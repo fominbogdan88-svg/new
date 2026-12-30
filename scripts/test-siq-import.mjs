@@ -17,13 +17,27 @@ const sourceCategories = deck.rounds.flatMap((round) => round.categories);
 const boardQuestions = deck.rounds.flatMap((round) => round.categories.flatMap((category) => category.questions));
 const allQuestions = [...boardQuestions, ...deck.final.themes];
 assert.equal(deck.rounds.length, 3);
-assert.deepEqual(deck.rounds.map((round) => round.categories.length), [16, 16, 16]);
-assert.equal(boardQuestions.length, 241);
+assert.deepEqual(deck.rounds.map((round) => round.categories.length), [13, 14, 14]);
+assert.equal(boardQuestions.length, 205);
 assert.equal(deck.final.themes.length, 17);
-assert.equal(allQuestions.length, 258);
-assert.equal(new Set(boardQuestions.map((question) => question.id)).size, 241);
-assert.equal(allQuestions.filter((question) => question.answer === null).length, 33);
+assert.equal(allQuestions.length, 222);
+assert.equal(new Set(boardQuestions.map((question) => question.id)).size, 205);
+assert.equal(allQuestions.filter((question) => question.answer === null).length, 30);
+assert.deepEqual(boardQuestions.filter((question) => question.sourceModifier).map((question) => question.id), [
+  'siq1r1c3q3',
+  'siq3r1c16q3',
+  'siq1r2c4q4',
+  'siq1r2c5q1',
+  'siq3r2c12q2',
+  'siq1r3c3q4',
+  'siq3r3c13q1',
+  'siq3r3c14q4',
+]);
+assert.equal(deck.final.themes.some((theme) => theme.sourceModifier), false);
 assert.equal(CATEGORIES_PER_ROUND, 5);
+assert.deepEqual([...new Set(deck.rounds[0].categories.map((c) => c.questions.map((q) => q.value).join(',')))], ['100,200,300,400,500']);
+assert.deepEqual([...new Set(deck.rounds[1].categories.map((c) => c.questions.map((q) => q.value).join(',')))], ['200,400,600,800,1000']);
+assert.deepEqual([...new Set(deck.rounds[2].categories.map((c) => c.questions.map((q) => q.value).join(',')))], ['300,600,900,1200,1500']);
 assert.deepEqual(ARCHIVE_WEIGHTS, [0.5, 0.25, 0.25]);
 
 for (const name of ['Мужчины поймут', 'Мужчины не поймут']) {
@@ -42,7 +56,7 @@ for (const entry of Object.values(MEDIA)) {
     for (const url of entry[key] || []) mediaUrls.add(url);
   }
 }
-assert.ok(mediaUrls.size >= 170, 'the import retains the referenced SIQ media');
+assert.ok(mediaUrls.size >= 138, 'the import retains the referenced SIQ media');
 for (const url of mediaUrls) {
   assert.ok(url.startsWith('/media/siq/'), `unexpected media URL: ${url}`);
   assert.ok(existsSync(`public${url}`), `missing media file: ${url}`);
@@ -61,8 +75,6 @@ const signature = (room) => deck.rounds.map((_, roundIndex) =>
 
 const first = createRoom('SHUF-A');
 const second = createRoom('SHUF-B');
-assert.deepEqual(first.modifierAssignments, {}, 'automatic modifiers are disabled');
-assert.deepEqual(second.modifierAssignments, {}, 'automatic modifiers are disabled');
 
 const firstSignature = signature(first);
 const secondSignature = signature(second);
@@ -84,26 +96,13 @@ for (const room of [first, second]) {
       assert.equal(category.questions.length, source.questions.length, 'all source cards in a selected theme are retained');
     }
     const questions = view.board.flatMap((category) => category.questions);
-    assert.ok(questions.every((question) => question.modifier === null), 'no automatic modifier markers');
-    const sourceMarkers = questions.filter((question) => question.sourceModifier).map((question) => question.id);
-    const expectedSourceMarkers = activeQuestions(room, deck, roundIndex)
-      .filter((question) => question.sourceKind === 'modifier').map((question) => question.id);
-    assert.deepEqual(new Set(sourceMarkers), new Set(expectedSourceMarkers), 'only source cards get the neutral marker');
-
-    const hostScreen = publicRoom(atRound(room, roundIndex), host(room, 'screen'));
-    const ordinaryScreen = publicRoom(atRound(room, roundIndex), { role: 'screen', view: 'screen', token: null });
-    assert.deepEqual(
-      hostScreen.board.flatMap((category) => category.questions).map((question) => question.sourceModifier),
-      ordinaryScreen.board.flatMap((category) => category.questions).map((question) => question.sourceModifier),
-      'the common screen receives the same source-card markers as the host',
-    );
   }
 }
 
 // The host media list still contains every source occurrence, including themes
 // not drawn for this particular room. Nothing is silently deleted from the bank.
 const mediaList = publicRoom(first, host(first)).mediaList;
-assert.equal(mediaList.length, 258);
+assert.equal(mediaList.length, 222);
 assert.deepEqual(new Set(mediaList.filter((item) => !item.key.startsWith('final-')).map((item) => item.key)),
   new Set(boardQuestions.map((question) => question.id)));
 
@@ -124,8 +123,8 @@ assert.ok(archiveCounts[1] / totalDraws > 0.43 && archiveCounts[1] / totalDraws 
 assert.ok(archiveCounts[2] / totalDraws > 0.18 && archiveCounts[2] / totalDraws < 0.32, 'second archive is approximately 25%');
 assert.ok(archiveCounts[3] / totalDraws > 0.18 && archiveCounts[3] / totalDraws < 0.32, 'third archive is approximately 25%');
 
-console.log('✓ complete 258-question SIQ source bank and all referenced media preserved');
+console.log('✓ complete 222-question SIQ source bank and all referenced media preserved');
 console.log('✓ each room has 3 rounds × 5 distinct themes, with intact source themes');
 console.log('✓ independent archive draw is approximately 50% / 25% / 25%');
-console.log('✓ automatic modifiers are disabled; source cards keep neutral marker data');
+console.log('✓ every question opens normally with no modifier layer');
 console.log('\nALL SIQ IMPORT CHECKS PASSED');

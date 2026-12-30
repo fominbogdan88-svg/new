@@ -1,4 +1,4 @@
-/** Regression checks for the weighted 3 × 5 board with modifiers disabled. */
+/** Regression checks for the weighted 3 × 5 board and passive source-modifier dots. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -14,20 +14,20 @@ const deck = DECKS.zoomer;
 const host = (room) => ({ role: 'host', token: room.hostToken, view: 'admin' });
 const atRound = (room, roundIndex) => ({ ...room, roundIndex });
 
-// Every room has five distinct themes, but no automatic modifier assignments.
+// Every room has five distinct themes per round, and no modifier state exists.
 for (let index = 0; index < 250; index += 1) {
   const room = createRoom(`BOARD-${index}`);
-  assert.deepEqual(room.modifierAssignments, {});
   for (let roundIndex = 0; roundIndex < 3; roundIndex += 1) {
     const view = publicRoom(atRound(room, roundIndex), host(room));
     assert.equal(view.board.length, CATEGORIES_PER_ROUND);
     assert.equal(new Set(view.board.map((category) => category.id)).size, CATEGORIES_PER_ROUND);
     const questions = view.board.flatMap((category) => category.questions);
     assert.equal(questions.length, activeQuestions(room, deck, roundIndex).length);
-    assert.ok(questions.every((question) => question.modifier === null));
+    assert.ok(questions.every((question) => Object.keys(question).sort().join(',') === 'id,sourceModifier,value'));
+    assert.ok(questions.every((question) => typeof question.sourceModifier === 'boolean'));
   }
 }
-console.log('✓ 250 rooms: five themes per round and no automatic modifiers');
+console.log('✓ 250 rooms: five themes per round and ordinary cells only');
 
 // A source-theme in the reserve must not be openable from a stale client.
 {
@@ -43,58 +43,82 @@ console.log('✓ 250 rooms: five themes per round and no automatic modifiers');
   console.log('✓ reserve questions cannot be opened from a stale board');
 }
 
-// Put a known source instruction card on the board deterministically. The
-// source flag is public to every role, but there is no automatic modifier.
-function roomWithSourceCard(code) {
-  const room = createRoom(code);
+// Source instruction cards open with their original text like any other card.
+{
+  const room = createRoom('SOURCE-CARD');
   room.stage = 'board';
   room.shuffle.categories[0] = [2, 0, 1, 3, 4];
-  return room;
-}
-{
-  const room = roomWithSourceCard('PHONE-MARKERS');
-  room.teams[0].token = 'phone-token';
-  const viewer = { role: 'team', teamId: 't1', token: 'phone-token' };
-  const hostView = publicRoom(room, host(room));
-  const phoneView = publicRoom(room, viewer);
-  const sourceCards = (view) => view.board.flatMap((category) => category.questions)
-    .filter((question) => question.sourceModifier);
-  assert.ok(sourceCards(hostView).length > 0);
-  assert.deepEqual(
-    sourceCards(phoneView).map((question) => question.id),
-    sourceCards(hostView).map((question) => question.id),
-  );
-  assert.ok(phoneView.board.flatMap((category) => category.questions).every((question) => question.modifier === null));
-  assert.equal('modifierAssignments' in phoneView, false);
-  console.log('✓ source cards have the same neutral marker data for host and phones');
-}
-
-// Opening a source instruction card shows its original text and never creates
-// an app modifier or hides the question behind a replacement card.
-{
-  const room = roomWithSourceCard('SOURCE-CARD');
-  const card = publicRoom(room, host(room)).board.flatMap((category) => category.questions)
-    .find((question) => question.sourceModifier);
-  assert.ok(card);
+  const card = publicRoom(room, host(room)).board.flatMap((category) => category.questions)[0];
   handleAction(room, { t: 'host:select', qId: card.id }, host(room));
   const opened = publicRoom(room, host(room));
-  assert.equal(opened.question.sourceModifier, true);
-  assert.equal(opened.question.modifierOnly, false);
-  assert.equal(opened.question.question, deck.rounds[0].categories
-    .flatMap((category) => category.questions).find((question) => question.id === card.id).question);
-  assert.equal(room.modifier, null);
-  assert.equal(room.modifierOnly, false);
-  console.log('✓ source instruction cards open normally with their original text');
+  const original = deck.rounds[0].categories.flatMap((category) => category.questions)
+    .find((question) => question.id === card.id);
+  assert.equal(opened.question.question, original.question);
+  assert.equal(opened.question.answer, original.answer);
+  console.log('✓ source cards open normally with their original text');
 }
 
-// The common-screen component must not resurrect colored automatic markers.
+// The «ЛОПАЕМ ШАРЫ» card is now +1000 to the first team that buzzes.
 {
-  const source = readFileSync(new URL('../src/components/GameBoard.tsx', import.meta.url), 'utf8');
-  assert.match(source, /data-source-modifier/);
-  assert.match(source, /bg-transparent/);
-  assert.doesNotMatch(source, /data-modifier=/);
-  assert.doesNotMatch(source, /modifierDotClasses/);
-  console.log('✓ common-screen source markers are neutral dots, not colored modifier badges');
+  const room = createRoom('BUZZ-BONUS');
+  const act = (msg, auth = host(room)) => handleAction(room, msg, auth);
+  const join = (slot) => {
+    const joined = act({ t: 'join', slot, name: `T${slot}`, password: room.joinPassword }, null).response;
+    return { role: 'team', teamId: joined.teamId, token: joined.token };
+  };
+  const first = join(0);
+  const second = join(1);
+  act({ t: 'host:start' });
+  room.roundIndex = 1;
+  room.shuffle.categories[1] = [3, 0, 1, 2, 4];
+  room.shuffle.questions[1][3] = [0, 1, 2, 3, 4];
+  room.stage = 'board';
+  act({ t: 'host:select', qId: 'siq1r2c4q4' });
+  assert.equal(publicRoom(room, host(room)).question.question, '+1000 баллов команде, которая открыла вопрос');
+  act({ t: 'team:buzz' }, second);
+  assert.equal(room.teams[1].score, 1000, 'first buzzer receives the automatic +1000');
+  assert.equal(room.teams[0].score, 0);
+  const view = publicRoom(room, first);
+  assert.equal(view.buzzBonus.teamId, second.teamId);
+  assert.equal(view.buzzBonus.amount, 1000);
+  act({ t: 'team:buzz' }, first);
+  assert.equal(room.teams[1].score, 1000, 'later buzzers do not receive the bonus again');
+  assert.equal(room.teams[0].score, 0);
+  act({ t: 'host:verdict', teamId: second.teamId, verdict: 'correct' });
+  assert.equal(room.teams[1].score, 1800, 'normal verdict stacks on top of the bonus');
+  act({ t: 'host:close' });
+  assert.equal(publicRoom(room, host(room)).buzzBonus.teamId, null, 'bonus state closes with the question');
+  assert.equal(room.teams[1].score, 1800, 'closing keeps the awarded bonus');
+  console.log('✓ «ЛОПАЕМ ШАРЫ» awards +1000 to the first buzzer');
+}
+
+// Source modifier cards are passive dots only: no automatic modifier state exists.
+{
+  const engine = readFileSync(new URL('../src/shared/engine.mjs', import.meta.url), 'utf8');
+  const board = readFileSync(new URL('../src/components/GameBoard.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(engine, /immunity|auction|MODIFIER_MAP|modifierOnly|roundModifier/i);
+  assert.match(board, /data-source-modifier/);
+  const marked = deck.rounds.flatMap((round) => round.categories.flatMap((category) =>
+    category.questions.filter((question) => question.sourceModifier).map((question) => question.id)));
+  assert.deepEqual(marked, [
+    'siq1r1c3q3',
+    'siq3r1c16q3',
+    'siq1r2c4q4',
+    'siq1r2c5q1',
+    'siq3r2c12q2',
+    'siq1r3c3q4',
+    'siq3r3c13q1',
+    'siq3r3c14q4',
+  ]);
+  assert.equal(deck.final.themes.some((theme) => theme.sourceModifier), false);
+  const bonusCard = deck.rounds[1].categories[3].questions.find((question) => question.id === 'siq1r2c4q4');
+  assert.equal(bonusCard.question, '+1000 баллов команде, которая открыла вопрос');
+  assert.equal(bonusCard.buzzBonus, 1000);
+  const view = publicRoom(createRoom('CLEAN'), host(createRoom('CLEAN')));
+  for (const key of ['modifier', 'modifierOnly', 'roundModifier', 'immunityTeamId', 'event']) {
+    assert.equal(key in view, false, `${key} must not be exposed`);
+  }
+  console.log('✓ exactly eight source cards carry a passive dot; no automatic modifier state exists');
 }
 
 console.log('\nALL BOARD STRUCTURE CHECKS PASSED ✅');

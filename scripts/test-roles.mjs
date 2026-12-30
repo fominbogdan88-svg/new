@@ -1,6 +1,6 @@
 /** Разделение ролей: что видят ведущий, общий экран и телефоны; медиа. */
 import assert from 'node:assert/strict';
-import { createRoom, handleAction, publicRoom } from '../src/shared/engine.mjs';
+import { DECKS, createRoom, handleAction, publicRoom } from '../src/shared/engine.mjs';
 import { mediaError, mediaParts } from '../src/shared/media.mjs';
 
 const room = createRoom('ROLES', 'zoomer');
@@ -17,8 +17,13 @@ assert.equal(screen.role, 'screen');
 assert.equal(act({ t: 'host:start' }, screen).response.t, 'error');
 
 act({ t: 'host:start' });
-const ordinaryQuestion = publicRoom(room, host).board.flatMap((category) => category.questions)
-  .find((question) => !question.modifier);
+const withAnswer = (questions) => {
+  const deck = DECKS.zoomer;
+  const answered = new Set(deck.rounds.flatMap((round) => round.categories.flatMap((category) =>
+    category.questions.filter((question) => question.answer).map((question) => question.id))));
+  return questions.find((question) => answered.has(question.id)) || questions[0];
+};
+const ordinaryQuestion = withAnswer(publicRoom(room, host).board.flatMap((category) => category.questions));
 assert.ok(ordinaryQuestion, 'ordinary question available');
 act({ t: 'host:select', qId: ordinaryQuestion.id });
 act({ t: 'team:answer', text: 'secret-a' }, a);

@@ -1,6 +1,6 @@
 import zoomer from '../data/decks/zoomer.js';
 import MEDIA from '../data/media.js';
-import { MODIFIER_MAP } from './modifiers.mjs';
+import { GAME_VERSION, ROOM_VERSION } from './version.mjs';
 
 // В игре всегда один набор вопросов. Старые id колод остаются только для
 // совместимости с сохранёнными комнатами, но выбор колоды больше не существует.
@@ -165,6 +165,7 @@ export const roundOfQuestion = (deck, id) =>
 export function createRoom(code = randomToken(5)) {
   const room = {
     code,
+    version: ROOM_VERSION,
     deckId: DEFAULT_DECK_ID,
     hostToken: randomToken(24),
     joinPassword: randomToken(4),
@@ -175,15 +176,7 @@ export function createRoom(code = randomToken(5)) {
     answered: [],
     currentId: null,
     answerVisible: false,
-    modifier: null,
-    modifierOnly: false,
-    modifierAssignments: {},
-    // Legacy events and round-long labels are deliberately kept outside
-    // the per-question modifier so closing a question cannot erase them.
-    event: null,
-    roundModifier: null,
-    immunityTeamId: null,
-    immunityRound: null,
+    buzzBonus: { questionId: null, teamId: null, amount: 0 },
     finalThemeIndex: null,
     // Original deck indices still in the elimination pool and the audit trail.
     finalThemeOrder: [],
@@ -213,7 +206,6 @@ export function createRoom(code = randomToken(5)) {
     audioNonce: 0,
     shuffle: createShuffleState(DECKS[DEFAULT_DECK_ID]),
   };
-  // Automatic question modifiers are intentionally disabled.
   return room;
 }
 
@@ -236,45 +228,40 @@ export function normalizeRoom(room) {
     room.answered = [];
     room.currentId = null;
     room.answerVisible = false;
-    room.modifier = null;
-    room.event = null;
     resetFinalState(room);
     if (room.stage !== 'lobby' && room.stage !== 'results') room.stage = 'board';
   }
-  // Saved rooms from the old modifier catalog must not resurrect removed
-  // rules. New rooms get these fields lazily as well.
-  if (!('event' in room)) room.event = null;
-  if (!('roundModifier' in room)) room.roundModifier = null;
-  if (!('immunityTeamId' in room)) room.immunityTeamId = null;
-  if (!('immunityRound' in room)) room.immunityRound = null;
+  // Rooms saved by an older build keep their old board and question order.
+  // Re-draw the board for the new game while keeping teams, scores and access.
+  if (room.version !== ROOM_VERSION) {
+    room.version = ROOM_VERSION;
+    room.roundIndex = 0;
+    room.answered = [];
+    room.currentId = null;
+    room.answerVisible = false;
+    room.buzzOrder = [];
+    room.shuffle = createShuffleState(DECKS[DEFAULT_DECK_ID]);
+    if (room.stage !== 'lobby' && room.stage !== 'results') room.stage = 'board';
+    for (const t of room.teams || []) {
+      t.buzzAt = null;
+      t.answer = '';
+      t.verdict = null;
+      t.finalVerdict = null;
+      t.bet = 0;
+      t.betPlaced = false;
+    }
+    resetFinalState(room);
+  }
+  if (!room.buzzBonus || typeof room.buzzBonus !== 'object') {
+    room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
+  }
   ensureShuffleState(room, DECKS[room.deckId]);
   // Rooms saved under the old 16-theme layout can point at a question that is
   // no longer on the active five-theme board. Do not expose that reserve card.
   if (room.currentId && !isActiveQuestion(room, DECKS[room.deckId], room.currentId)) {
     room.currentId = null;
     room.answerVisible = false;
-    room.modifier = null;
-    room.modifierOnly = false;
     if (room.stage === 'question') room.stage = 'board';
-  }
-  // Automatic question modifiers are disabled. Do not resurrect assignments,
-  // replacement cards, events or round-long immunity from saved old rooms.
-  room.modifier = null;
-  room.modifierOnly = false;
-  room.modifierAssignments = {};
-  room.event = null;
-  clearRoundModifier(room);
-  if (room.stage === 'event') room.stage = 'board';
-
-  if (room.roundModifier && room.roundModifier.id !== 'immunity') clearRoundModifier(room);
-  if (room.immunityRound !== null && room.immunityRound !== undefined && room.immunityRound !== room.roundIndex) {
-    clearRoundModifier(room);
-  }
-  if (room.immunityTeamId && (!room.roundModifier || room.immunityRound !== room.roundIndex)) {
-    clearRoundModifier(room);
-  }
-  if (room.roundModifier && (!room.immunityTeamId || room.immunityRound !== room.roundIndex)) {
-    clearRoundModifier(room);
   }
   normalizeFinalState(room, DECKS[room.deckId]);
   return room;
@@ -288,8 +275,7 @@ function pushEvent(room, kind, text, teamId = null) {
 
 function resetQuestionFlags(room) {
   room.buzzOrder = [];
-  room.modifier = null;
-  room.modifierOnly = false;
+  room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
   for (const t of room.teams) {
     t.buzzAt = null;
     t.answer = '';
@@ -300,58 +286,12 @@ function resetQuestionFlags(room) {
   }
 }
 
-/** Immunity belongs to the round, not to the question being closed. */
-function clearRoundModifier(room) {
-  room.roundModifier = null;
-  room.immunityTeamId = null;
-  room.immunityRound = null;
-}
-
-function closeEvent(room, announce = true) {
-  room.event = null;
-  room.currentId = null;
-  room.answerVisible = false;
-  room.stage = 'board';
-  resetQuestionFlags(room);
-  if (announce) pushEvent(room, 'modifier', 'Событие закрыто');
-}
-
-/** Create the runtime state for a modifier already assigned to a question. */
-function makeModifierState(id) {
-  const modifier = {
-    id,
-    applied: false,
-    revealed: false,
-    questionOpen: false,
-    requested: false,
-  };
-  if (id === 'ask_points') {
-    modifier.amount = null;
-    modifier.requestedAmount = null;
-    modifier.resolution = 'pending';
-  }
-  if (id === 'auction') {
-    modifier.betPlaced = false;
-    modifier.amount = null;
-  }
-  if (id === 'immunity') modifier.roundLong = true;
-  return modifier;
-}
-
-function applyModifierEvent(room) {
-  const event = room.event;
-  if (!event) return { t: 'error', message: 'Событие уже закрыто' };
-
-  if (event.id === 'gifts') {
-    closeEvent(room);
-    return null;
-  }
-
-  if (event.id === 'gift') {
-    if (!event.applied) return { t: 'error', message: 'Дождитесь первой кнопки команды' };
-    closeEvent(room);
-  }
-  return null;
+/** Return the score produced by one verdict. */
+function verdictValue(question, verdict) {
+  if (!verdict || verdict === 'zero') return 0;
+  const value = Number(question.value);
+  if (!Number.isFinite(value)) return 0;
+  return verdict === 'correct' ? value : -value;
 }
 
 function resetFinalState(room) {
@@ -422,158 +362,6 @@ function accessFor(room) {
 function ensureLegacyAccess(room) {
   if (!room.joinPassword) room.joinPassword = randomToken(4);
   if (!room.adminPassword) room.adminPassword = randomToken(8);
-}
-
-function publicModifier(modifier, admin = false, replacement = false) {
-  if (!modifier) return null;
-  const definition = MODIFIER_MAP[modifier.id];
-  const revealed = replacement ? Boolean(modifier.revealed) : true;
-  // Before the first buzzer, the public card is only a notice. The admin
-  // still sees the preset so the host can operate the replacement flow.
-  const visible = admin || revealed;
-  const pendingAuction = modifier.id === 'auction' && !modifier.betPlaced;
-  return {
-    id: modifier.id,
-    name: visible ? definition?.name || modifier.id : 'Модификатор',
-    emoji: visible ? definition?.emoji || '🎭' : '🎭',
-    description: visible
-      ? definition?.description || ''
-      : 'Первая команда, нажавшая кнопку, откроет модификатор и применит его эффект.',
-    teamId: visible ? modifier.teamId || null : null,
-    // A stake is not exposed before the first buzzer chooses it.
-    amount: visible && !(pendingAuction && !admin) ? modifier.amount ?? null : null,
-    revealed: replacement ? revealed : true,
-    questionOpen: visible && Boolean(modifier.questionOpen),
-    resolution: visible ? modifier.resolution || null : null,
-    requested: visible && Boolean(modifier.requested),
-    requestedAmount: visible ? modifier.requestedAmount ?? null : null,
-    labelOnly: visible && Boolean(definition?.labelOnly),
-    applied: visible && Boolean(modifier.applied),
-    betPlaced: visible && Boolean(modifier.betPlaced),
-    roundLong: visible && Boolean(modifier.roundLong),
-    notice: !visible,
-  };
-}
-
-function publicGameEvent(event) {
-  if (!event) return null;
-  const definition = MODIFIER_MAP[event.id];
-  return {
-    id: event.id,
-    name: definition?.name || event.id,
-    emoji: definition?.emoji || '🎭',
-    description: definition?.description || '',
-    questionId: event.questionId || null,
-    value: event.value ?? null,
-    teamId: event.teamId || null,
-    applied: Boolean(event.applied),
-    labelOnly: Boolean(event.labelOnly),
-  };
-}
-
-function activeModifier(room) {
-  if (!room.modifier) return null;
-  const definition = MODIFIER_MAP[room.modifier.id];
-  if (!definition || definition.event || !definition.rounds.includes(room.roundIndex)) return null;
-  return room.modifier;
-}
-
-function restrictedTeamId(room) {
-  const modifier = activeModifier(room);
-  return modifier?.id === 'auction' ? modifier.teamId || null : null;
-}
-
-function auctionPending(room) {
-  const modifier = activeModifier(room);
-  return modifier?.id === 'auction' &&
-    (!modifier.teamId || !modifier.betPlaced || !Number.isFinite(modifier.amount));
-}
-
-/** Reveal and apply the modifier to the first team to press the button. */
-function applyFirstBuzzModifier(room, team) {
-  const modifier = activeModifier(room);
-  // Reveal and targeting happen once, on the first buzzer. In particular an
-  // auction remains unapplied until its bet and an ask_points request until
-  // the host resolves it.
-  if (!modifier || modifier.revealed || modifier.teamId) return;
-  modifier.revealed = true;
-  modifier.teamId = team.id;
-
-  if (modifier.id === 'immunity') {
-    modifier.applied = true;
-    modifier.roundLong = true;
-    room.roundModifier = {
-      id: 'immunity', teamId: team.id, amount: null,
-      applied: true, roundLong: true, revealed: true, questionOpen: false,
-    };
-    room.immunityTeamId = team.id;
-    room.immunityRound = room.roundIndex;
-    pushEvent(room, 'modifier', `${team.name}: иммунитет до конца раунда`, team.id);
-    return;
-  }
-
-  if (modifier.id === 'auction') {
-    modifier.applied = false;
-    modifier.betPlaced = false;
-    modifier.amount = null;
-    modifier.questionOpen = false;
-    pushEvent(room, 'modifier', `${team.name}: аукцион — введите ставку`, team.id);
-    return;
-  }
-
-  if (modifier.id === 'gift') {
-    const award = MODIFIER_MAP.gift.award || 1000;
-    modifier.amount = award;
-    modifier.applied = true;
-    team.score += award;
-    pushEvent(room, 'score', `${team.name}: +${award} · подарок`, team.id);
-    return;
-  }
-
-  if (modifier.id === 'gifts') {
-    // This is deliberately only a host announcement. Real gifts are handed
-    // out manually; there is no score or verdict effect in the application.
-    modifier.applied = true;
-    pushEvent(room, 'modifier', `${team.name}: ведущий выдаст подарки участникам`, team.id);
-    return;
-  }
-
-  if (modifier.id === 'ask_points') {
-    modifier.amount = null;
-    if (modifier.requestedAmount === undefined) modifier.requestedAmount = null;
-    if (!('requested' in modifier)) modifier.requested = modifier.requestedAmount !== null;
-    modifier.resolution = 'pending';
-    modifier.applied = false;
-    modifier.questionOpen = false;
-    pushEvent(room, 'modifier', `${team.name}: просит очки у ведущего`, team.id);
-    return;
-  }
-
-  if (modifier.id === 'plus_minus') {
-    const previousScore = team.score;
-    team.score = -previousScore;
-    modifier.applied = true;
-    pushEvent(room, 'score', `${team.name}: счёт изменил знак (${previousScore} → ${team.score})`, team.id);
-  }
-}
-
-/** Return the score produced by one verdict under the current rules. */
-function verdictValue(room, question, team, verdict) {
-  if (!verdict || verdict === 'zero') return 0;
-  const modifier = activeModifier(room);
-  let value = Number(question.value);
-  if (!Number.isFinite(value)) value = 0;
-
-  if (modifier?.id === 'auction') {
-    if (!modifier.questionOpen || modifier.teamId !== team.id ||
-        !modifier.betPlaced || !Number.isFinite(modifier.amount)) return null;
-    value = Math.round(modifier.amount);
-  }
-
-  if (verdict === 'correct') return value;
-  if (room.immunityTeamId === team.id && room.immunityRound === room.roundIndex) return 0;
-  if (modifier?.id === 'immunity' && modifier.teamId === team.id) return 0;
-  return -value;
 }
 
 const finalKey = (deckId, index) => `final-${deckId}-${index}`;
@@ -656,58 +444,28 @@ export function publicRoom(room, viewer = null) {
   const activeFinalThemes = finalPool.map((index) => deck.final.themes[index]).filter(Boolean);
   const finalTurnTeam = room.stage === 'final-themes' ? currentFinalTeam(room) : null;
 
-  const currentModifier = activeModifier(room);
-  const currentAuction = currentModifier?.id === 'auction' ? currentModifier : null;
-  const currentAuctionPending = auctionPending(room);
-  const boardQuestion = (q) => {
-    const hidden = !admin && currentAuction && q.id === room.currentId && currentAuctionPending;
-    const shownValue = !admin && currentAuction && q.id === room.currentId && currentAuction.betPlaced
-      ? currentAuction.amount
-      : q.value;
-    return {
-      id: q.id,
-      value: hidden ? null : shownValue,
-      // Automatic modifiers are disabled; only the neutral source-card flag
-      // remains for the nine imported SIQ instruction cards.
-      modifier: null,
-      sourceModifier: q.sourceKind === 'modifier',
-    };
-  };
+  const buzzBonus = room.buzzBonus || { questionId: null, teamId: null, amount: 0 };
+
+  const boardQuestion = (q) => ({
+    id: q.id,
+    value: q.value,
+    sourceModifier: Boolean(q.sourceModifier),
+  });
 
   let question = null;
   if (insider && room.stage === 'question') {
     const q = questionById(deck, room.currentId);
     if (q) {
-      if (room.modifierOnly) {
-        // A modifier replaces the question card. Do not leak the ordinary
-        // question, answer, category, value, image, or audio before auction play.
-        question = {
-          id: q.id,
-          category: '',
-          value: null,
-          valueHidden: false,
-          question: '',
-          answer: null,
-          image: null,
-          audio: null,
-          modifierOnly: true,
-        };
-      } else {
-        const hidden = !admin && Boolean(currentAuction && currentAuctionPending);
-        const shownValue = currentAuction?.betPlaced ? currentAuction.amount : q.value;
-        question = {
-          id: q.id,
-          category: round.categories.find((c) => c.questions.some((x) => x.id === q.id))?.name || '',
-          value: hidden ? null : shownValue,
-          valueHidden: hidden,
-          question: q.question,
-          answer: admin || room.answerVisible ? q.answer : null,
-          answerMissing: Boolean((admin || room.answerVisible) && !q.answer),
-          modifierOnly: false,
-          sourceModifier: q.sourceKind === 'modifier',
-          ...mediaFor(room, q.id, q, admin || room.answerVisible),
-        };
-      }
+      question = {
+        id: q.id,
+        sourceModifier: Boolean(q.sourceModifier),
+        category: round.categories.find((c) => c.questions.some((x) => x.id === q.id))?.name || '',
+        value: q.value,
+        question: q.question,
+        answer: admin || room.answerVisible ? q.answer : null,
+        answerMissing: Boolean((admin || room.answerVisible) && !q.answer),
+        ...mediaFor(room, q.id, q, admin || room.answerVisible),
+      };
     }
   }
 
@@ -746,6 +504,7 @@ export function publicRoom(room, viewer = null) {
 
   return {
     code: room.code,
+    gameVersion: GAME_VERSION,
     deckId: room.deckId,
     deckTitle: deck.title,
     // Пароль команд показывают только ведущий и общий экран.
@@ -760,12 +519,7 @@ export function publicRoom(room, viewer = null) {
     answered: room.answered,
     currentId: room.currentId,
     answerVisible: room.answerVisible,
-    modifierOnly: Boolean(room.modifierOnly),
     audioNonce: room.audioNonce || 0,
-    modifier: publicModifier(room.modifier, admin, true),
-    event: publicGameEvent(room.event),
-    roundModifier: publicModifier(room.roundModifier, admin),
-    immunityTeamId: room.immunityTeamId || null,
     finalThemeIndex: selectedFinalIndex,
     board,
     question,
@@ -783,7 +537,7 @@ export function publicRoom(room, viewer = null) {
       themes: [], themeIndices: [], current: null, remaining: 0, bankSize: 0,
       turnSlot: null, turnTeamId: null,
     },
-    mediaList: admin && !room.modifierOnly ? mediaList(room, deck) : null,
+    mediaList: admin ? mediaList(room, deck) : null,
     teams: room.teams.map((t) => {
       const mine = own?.id === t.id;
       return {
@@ -805,6 +559,11 @@ export function publicRoom(room, viewer = null) {
       };
     }),
     buzzOrder: room.buzzOrder,
+    buzzBonus: insider ? {
+      questionId: buzzBonus.questionId || null,
+      teamId: buzzBonus.teamId || null,
+      amount: Number(buzzBonus.amount) || 0,
+    } : { questionId: null, teamId: null, amount: 0 },
     events: room.events,
     seq: room.seq,
   };
@@ -938,9 +697,6 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answered = [];
       room.roundIndex = 0;
       room.stage = 'lobby';
-      room.modifier = null;
-      room.event = null;
-      clearRoundModifier(room);
       resetFinalState(room);
       pushEvent(room, 'system', `Игра: ${DECKS[DEFAULT_DECK_ID].title}`);
       return ok;
@@ -968,8 +724,6 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answered = [];
       room.currentId = null;
       room.answerVisible = false;
-      room.event = null;
-      clearRoundModifier(room);
       resetFinalState(room);
       resetQuestionFlags(room);
       pushEvent(room, 'start', 'Шоу началось!');
@@ -989,79 +743,12 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answerVisible = false;
       room.stage = 'question';
       resetQuestionFlags(room);
-      // Every question is ordinary now. In particular, source modifier cards
-      // keep their imported text instead of activating an app modifier.
-      room.modifier = null;
-      room.modifierOnly = false;
       pushEvent(room, 'question', `Вопрос ${q.value}`);
-      return ok;
-    }
-    case 'host:modifier': {
-      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      return {
-        room,
-        response: { t: 'error', message: 'Модификаторы закрепляются автоматически при создании комнаты' },
-      };
-    }
-    case 'host:ask-points': {
-      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      if (room.stage !== 'question' || room.modifier?.id !== 'ask_points' || !room.modifierOnly) return ok;
-      const modifier = room.modifier;
-      if (modifier.resolution && modifier.resolution !== 'pending') return ok;
-      const requestedDecision = msg.decision;
-      const decision = requestedDecision === 'transfer' ? 'award'
-        : requestedDecision === 'decline' ? 'none' : requestedDecision;
-      if (decision !== 'award' && decision !== 'none') {
-        return { room, response: { t: 'error', message: 'Выберите «перевести» или «отклонить»' } };
-      }
-      const team = modifier.teamId ? room.teams.find((item) => item.id === modifier.teamId) : null;
-      if (!team || !modifier.revealed) {
-        return { room, response: { t: 'error', message: 'Сначала команда должна нажать кнопку' } };
-      }
-      if (msg.teamId && msg.teamId !== modifier.teamId) {
-        return { room, response: { t: 'error', message: 'Перевод принадлежит другой команде' } };
-      }
-      if (decision === 'award') {
-        // The host, not the player, chooses the transferred amount. There is
-        // intentionally no nominal or player-request cap on this amount.
-        if (msg.amount === undefined || msg.amount === null || msg.amount === '') {
-          return { room, response: { t: 'error', message: 'Введите целую сумму очков' } };
-        }
-        const amount = Math.round(Number(msg.amount));
-        if (!Number.isFinite(amount) || !Number.isSafeInteger(amount)) {
-          return { room, response: { t: 'error', message: 'Введите целую сумму очков' } };
-        }
-        modifier.amount = amount;
-        modifier.applied = true;
-        modifier.resolution = 'awarded';
-        team.score += amount;
-        pushEvent(room, 'score', `${team.name}: ${amount >= 0 ? '+' : '−'}${Math.abs(amount)} · перевод от ведущего`, team.id);
-      } else {
-        modifier.amount = 0;
-        modifier.applied = true;
-        modifier.resolution = 'none';
-        pushEvent(room, 'modifier', `${team.name}: перевод очков отклонён`, team.id);
-      }
-      return ok;
-    }
-    case 'host:event-apply': {
-      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      if (room.stage !== 'event') return ok;
-      const error = applyModifierEvent(room);
-      return error ? { room, response: error } : ok;
-    }
-    case 'host:close-event': {
-      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      if (room.stage !== 'event') return ok;
-      closeEvent(room);
       return ok;
     }
     case 'host:reveal': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question') return ok;
-      if (room.modifierOnly) {
-        return { room, response: { t: 'error', message: 'У модификатора нет обычного ответа на вопрос' } };
-      }
       room.answerVisible = true;
       pushEvent(room, 'reveal', 'Правильный ответ открыт');
       return ok;
@@ -1076,35 +763,21 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     case 'host:verdict': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question' || !room.currentId) return ok;
-      if (room.modifierOnly) {
-        return { room, response: { t: 'error', message: 'Модификатор замещает вопрос; обычный вердикт недоступен' } };
-      }
       const team = room.teams.find((t) => t.id === msg.teamId);
       if (!team) return ok;
       const q = questionById(DECKS[room.deckId], room.currentId);
       if (!q) return ok;
-      const restricted = restrictedTeamId(room);
-      if (restricted && team.id !== restricted) return ok;
-      if (activeModifier(room)?.id === 'auction' && auctionPending(room)) {
-        return { room, response: { t: 'error', message: 'Сначала первая команда должна назначить ставку аукциона' } };
-      }
       const next = msg.verdict === 'correct' ? 'correct'
         : msg.verdict === 'wrong' ? 'wrong'
           : msg.verdict === 'zero' ? 'zero' : null;
-      const previousValue = verdictValue(room, q, team, team.verdict);
-      const nextValue = verdictValue(room, q, team, next);
-      if (previousValue === null || nextValue === null) {
-        return { room, response: { t: 'error', message: 'Невозможно оценить ответ до назначения ставки' } };
-      }
-      const delta = nextValue - previousValue;
+      const delta = verdictValue(q, next) - verdictValue(q, team.verdict);
       team.verdict = next;
       team.score += delta;
-      if (next && nextValue !== 0) {
-        pushEvent(room, next, `${team.name}: ${nextValue > 0 ? '+' : '−'}${Math.abs(nextValue)}`, team.id);
+      if (next === 'correct' || next === 'wrong') {
+        const value = verdictValue(q, next);
+        pushEvent(room, next, `${team.name}: ${value > 0 ? '+' : '−'}${Math.abs(value)}`, team.id);
       } else if (next === 'zero') {
         pushEvent(room, 'score', `${team.name}: 0 · вердикт ноль`, team.id);
-      } else if (next) {
-        pushEvent(room, 'modifier', `${team.name}: модификатор не изменил счёт`, team.id);
       }
       return ok;
     }
@@ -1149,10 +822,6 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     }
     case 'host:close': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      if (room.stage === 'event') {
-        closeEvent(room);
-        return ok;
-      }
       if (room.stage !== 'question' || !room.currentId) return ok;
       if (!room.answered.includes(room.currentId)) room.answered.push(room.currentId);
       room.currentId = null;
@@ -1165,8 +834,6 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'board') return ok;
       const deck = DECKS[room.deckId];
-      room.event = null;
-      clearRoundModifier(room);
       if (room.roundIndex >= deck.rounds.length - 1) {
         const pool = shuffleItems(finalPoolIndices(deck));
         room.finalThemeOrder = pool;
@@ -1272,8 +939,6 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answered = [];
       room.currentId = null;
       room.answerVisible = false;
-      room.event = null;
-      clearRoundModifier(room);
       resetFinalState(room);
       for (const t of room.teams) {
         t.score = 0;
@@ -1325,118 +990,40 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     case 'team:buzz': {
       const team = teamOf();
       if (!team) return ok;
-
-      // Legacy gift events remain readable for saved rooms. New gift
-      // modifiers use the question flow below instead of opening an event.
-      if (room.stage === 'event') {
-        const event = room.event;
-        if (!event || event.id !== 'gift' || event.applied || room.buzzOrder.includes(team.id)) return ok;
-        const isFirstBuzz = room.buzzOrder.length === 0;
-        room.buzzOrder.push(team.id);
-        team.buzzAt = Date.now();
-        if (isFirstBuzz) {
-          const award = Number.isFinite(event.value) ? event.value : 0;
-          event.teamId = team.id;
-          event.applied = true;
-          team.score += award;
-          pushEvent(room, 'score', `${team.name}: +${award} · подарок`, team.id);
-        }
-        pushEvent(room, 'buzz', `${team.emoji} ${team.name} жмёт кнопку!`, team.id);
-        return ok;
-      }
-
       if (room.stage !== 'question' || room.answerVisible) return ok;
-      const restricted = restrictedTeamId(room);
-      if (restricted && team.id !== restricted) return ok;
       const isFirstBuzz = room.buzzOrder.length === 0;
       if (!room.buzzOrder.includes(team.id)) room.buzzOrder.push(team.id);
       team.buzzAt = Date.now();
-      if (isFirstBuzz) applyFirstBuzzModifier(room, team);
-      pushEvent(room, 'buzz', `${team.emoji} ${team.name} жмёт кнопку!`, team.id);
-      return ok;
-    }
-    case 'team:ask-points':
-    case 'team:request-points': {
-      const team = teamOf();
-      if (!team) return ok;
-      const modifier = activeModifier(room);
-      if (room.stage !== 'question' || !room.modifierOnly || modifier?.id !== 'ask_points' ||
-          !modifier.revealed || modifier.teamId !== team.id) {
-        return { room, response: { t: 'error', message: 'Сначала нажмите кнопку и станьте первой командой' } };
-      }
-      if (modifier.resolution !== 'pending') return ok;
-      // A request does not choose the transfer. The host may enter a different
-      // amount in the admin menu; an optional player amount is kept as context.
-      if (msg.amount !== undefined && msg.amount !== null && msg.amount !== '') {
-        const amount = Math.round(Number(msg.amount));
-        if (!Number.isFinite(amount) || !Number.isSafeInteger(amount) || amount === 0) {
-          return { room, response: { t: 'error', message: 'Укажите ненулевую целую сумму' } };
+      if (isFirstBuzz) {
+        const q = questionById(DECKS[room.deckId], room.currentId);
+        const bonus = Math.round(Number(q?.buzzBonus) || 0);
+        if (bonus > 0) {
+          team.score += bonus;
+          team.manuallyScored = true;
+          room.buzzBonus = { questionId: q.id, teamId: team.id, amount: bonus };
+          pushEvent(room, 'score', `${team.name}: +${bonus} · бонус за открытую ячейку`, team.id);
         }
-        modifier.requestedAmount = amount;
-      } else {
-        modifier.requestedAmount = null;
       }
-      modifier.requested = true;
-      pushEvent(room, 'modifier', modifier.requestedAmount === null
-        ? `${team.name}: просит очки у ведущего`
-        : `${team.name}: просит ${modifier.requestedAmount > 0 ? '+' : '−'}${Math.abs(modifier.requestedAmount)} очков (решение за ведущим)`, team.id);
+      pushEvent(room, 'buzz', `${team.emoji} ${team.name} жмёт кнопку!`, team.id);
       return ok;
     }
     case 'team:answer': {
       const team = teamOf();
       if (!team || (room.stage !== 'question' && room.stage !== 'final-question')) return ok;
-      if (room.stage === 'question' && room.modifierOnly) return ok;
-      const restricted = restrictedTeamId(room);
-      if (restricted && team.id !== restricted) return ok;
-      const modifier = activeModifier(room);
-      if (room.stage === 'question' && modifier?.id === 'auction' &&
-          (modifier.teamId !== team.id || !modifier.betPlaced)) return ok;
       // После показа правильного ответа переписать свой уже нельзя.
       if (room.stage === 'question' && room.answerVisible) return ok;
       team.answer = String(msg.text || '').trim().slice(0, 180);
       return ok;
     }
-    case 'team:final-eliminate':
-    case 'team:eliminate': {
+    case 'team:final-eliminate': {
       const team = teamOf();
       if (!team) return { room, response: { t: 'error', message: 'Сначала подключитесь' } };
       const error = eliminateFinalTheme(room, msg, team, false);
       return error ? { room, response: error } : ok;
     }
-    case 'team:bet':
-    case 'team:auction-bet': {
+    case 'team:bet': {
       const team = teamOf();
-      if (!team) return ok;
-      if (room.stage === 'question') {
-        const modifier = activeModifier(room);
-        if (modifier?.id !== 'auction' || modifier.teamId !== team.id || room.answerVisible) return ok;
-        if (!room.modifierOnly || !modifier.revealed) {
-          return { room, response: { t: 'error', message: 'Сначала первая команда должна нажать кнопку' } };
-        }
-        if (modifier.questionOpen || modifier.betPlaced) {
-          return { room, response: { t: 'error', message: 'Ставка аукциона уже зафиксирована' } };
-        }
-        if (room.teams.some((item) => item.verdict)) {
-          return { room, response: { t: 'error', message: 'Ставку нельзя менять после вердикта' } };
-        }
-        const amount = Math.round(Number(msg.amount));
-        if (!Number.isFinite(amount) || !Number.isSafeInteger(amount) || amount <= 0) {
-          return { room, response: { t: 'error', message: 'Ставка аукциона должна быть положительным целым числом' } };
-        }
-        if (amount > team.score) {
-          return { room, response: { t: 'error', message: `Ставка не может превышать текущий счёт команды (${team.score})` } };
-        }
-        modifier.amount = amount;
-        modifier.betPlaced = true;
-        modifier.applied = true;
-        modifier.questionOpen = true;
-        room.modifierOnly = false;
-        team.bet = amount;
-        team.betPlaced = true;
-        pushEvent(room, 'question', `${team.name}: ставка аукциона ${amount} · вопрос открыт`, team.id);
-        return ok;
-      }
-      if (room.stage !== 'final-bets') return ok;
+      if (!team || room.stage !== 'final-bets') return ok;
       team.bet = Math.min(Math.max(0, Math.round(Number(msg.amount) || 0)), Math.max(0, team.score));
       team.betPlaced = true;
       return ok;

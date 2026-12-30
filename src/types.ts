@@ -31,19 +31,10 @@ export interface Media {
   answerAudios?: string[];
 }
 
-export interface BoardModifier {
-  id: string;
-  name: string;
-  emoji: string;
-}
-
 export interface BoardQuestion {
   id: string;
-  /** Null only while the auction participant has not placed a bet. */
-  value: number | null;
-  /** Legacy field: automatic modifiers are disabled, so this is always null. */
-  modifier: BoardModifier | null;
-  /** A source instruction card marked with a neutral dot in the UI. */
+  value: number;
+  /** Исходная SIQ-карточка с модификатором: нейтральная точка, без автоматических эффектов. */
   sourceModifier?: boolean;
 }
 
@@ -59,17 +50,13 @@ export interface BoardCategory {
 
 export interface RoomQuestion extends Media {
   id: string;
+  sourceModifier?: boolean;
   category: string;
-  value: number | null;
-  valueHidden?: boolean;
+  value: number;
   question: string;
   answer: string | null;
   /** True when the source has no answer and the answer is visible to this viewer. */
   answerMissing?: boolean;
-  /** Legacy field: automatic replacement cards are disabled. */
-  modifierOnly?: boolean;
-  /** True for a source instruction card marked with a neutral dot. */
-  sourceModifier?: boolean;
 }
 
 export interface RoomFinal extends Media {
@@ -88,7 +75,6 @@ export type Stage =
   | 'lobby'
   | 'board'
   | 'question'
-  | 'event'
   | 'final-themes'
   | 'final-bets'
   | 'final-question'
@@ -133,44 +119,16 @@ export interface RoomEvent {
   at: number;
 }
 
-export interface RoomModifier {
-  id: string;
-  name: string;
-  emoji: string;
-  description: string;
-  teamId: string | null;
-  amount: number | null;
-  /** Optional player context; the host may transfer any amount instead. */
-  requestedAmount?: number | null;
-  requested?: boolean;
-  resolution?: 'pending' | 'awarded' | 'none' | null;
-  labelOnly?: boolean;
-  applied: boolean;
-  /** The first buzzer reveals the replacement modifier. */
-  revealed: boolean;
-  /** Auction only: the ordinary question opens after the bet is placed. */
-  questionOpen: boolean;
-  notice?: boolean;
-  /** Auction bet state; null amount means that no bet has been placed. */
-  betPlaced?: boolean;
-  roundLong?: boolean;
-}
-
-/** A separate host-led event, rather than a question with a modifier. */
-export interface RoomGameEvent {
-  id: string;
-  name: string;
-  emoji: string;
-  description: string;
+export interface BuzzBonusState {
   questionId: string | null;
-  value: number | null;
   teamId: string | null;
-  applied: boolean;
-  labelOnly: boolean;
+  amount: number;
 }
 
 export interface RoomState {
   code: string;
+  /** Build version of the game rules/deck; clients reload when it differs. */
+  gameVersion: string;
   deckId: string;
   joinPasswordRequired: boolean;
   adminPasswordRequired: boolean;
@@ -179,14 +137,6 @@ export interface RoomState {
   answered: string[];
   currentId: string | null;
   answerVisible: boolean;
-  /** The current modifier replaces the ordinary question until reveal/bet flow. */
-  modifierOnly: boolean;
-  modifier: RoomModifier | null;
-  /** Separate event shown instead of a question. */
-  event: RoomGameEvent | null;
-  /** Round-long immunity label, retained between questions. */
-  roundModifier: RoomModifier | null;
-  immunityTeamId: string | null;
   finalThemeIndex: number | null;
   deckTitle: string;
   joinPassword: string | null;
@@ -199,6 +149,7 @@ export interface RoomState {
   mediaList: MediaItem[] | null;
   teams: RoomTeam[];
   buzzOrder: string[];
+  buzzBonus: BuzzBonusState;
   events: RoomEvent[];
   seq: number;
 }

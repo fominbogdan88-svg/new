@@ -17,11 +17,11 @@ const sourceCategories = deck.rounds.flatMap((round) => round.categories);
 const boardQuestions = deck.rounds.flatMap((round) => round.categories.flatMap((category) => category.questions));
 const allQuestions = [...boardQuestions, ...deck.final.themes];
 assert.equal(deck.rounds.length, 3);
-assert.deepEqual(deck.rounds.map((round) => round.categories.length), [16, 16, 16]);
-assert.equal(boardQuestions.length, 241);
+assert.deepEqual(deck.rounds.map((round) => round.categories.length), [14, 16, 15]);
+assert.equal(boardQuestions.length, 226);
 assert.equal(deck.final.themes.length, 17);
-assert.equal(allQuestions.length, 258);
-assert.equal(new Set(boardQuestions.map((question) => question.id)).size, 241);
+assert.equal(allQuestions.length, 243);
+assert.equal(new Set(boardQuestions.map((question) => question.id)).size, 226);
 assert.equal(allQuestions.filter((question) => question.answer === null).length, 33);
 assert.equal(CATEGORIES_PER_ROUND, 5);
 assert.deepEqual(ARCHIVE_WEIGHTS, [0.5, 0.25, 0.25]);
@@ -42,7 +42,7 @@ for (const entry of Object.values(MEDIA)) {
     for (const url of entry[key] || []) mediaUrls.add(url);
   }
 }
-assert.ok(mediaUrls.size >= 170, 'the import retains the referenced SIQ media');
+assert.ok(mediaUrls.size >= 150, 'the import retains the referenced SIQ media');
 for (const url of mediaUrls) {
   assert.ok(url.startsWith('/media/siq/'), `unexpected media URL: ${url}`);
   assert.ok(existsSync(`public${url}`), `missing media file: ${url}`);
@@ -88,7 +88,7 @@ for (const room of [first, second]) {
 // The host media list still contains every source occurrence, including themes
 // not drawn for this particular room. Nothing is silently deleted from the bank.
 const mediaList = publicRoom(first, host(first)).mediaList;
-assert.equal(mediaList.length, 258);
+assert.equal(mediaList.length, 243);
 assert.deepEqual(new Set(mediaList.filter((item) => !item.key.startsWith('final-')).map((item) => item.key)),
   new Set(boardQuestions.map((question) => question.id)));
 
@@ -109,7 +109,7 @@ assert.ok(archiveCounts[1] / totalDraws > 0.43 && archiveCounts[1] / totalDraws 
 assert.ok(archiveCounts[2] / totalDraws > 0.18 && archiveCounts[2] / totalDraws < 0.32, 'second archive is approximately 25%');
 assert.ok(archiveCounts[3] / totalDraws > 0.18 && archiveCounts[3] / totalDraws < 0.32, 'third archive is approximately 25%');
 
-console.log('✓ complete 258-question SIQ source bank and all referenced media preserved');
+console.log('✓ complete 243-question SIQ source bank and all referenced media preserved');
 console.log('✓ each room has 3 rounds × 5 distinct themes, with intact source themes');
 console.log('✓ independent archive draw is approximately 50% / 25% / 25%');
 console.log('✓ every question opens normally with no modifier layer');

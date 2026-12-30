@@ -1,29 +1,5 @@
 /** Static SIQ media. Host-uploaded files still take priority in the engine. */
 export default {
-  "siq1r1c2q2": {
-    "image": "/media/siq/01/001.png",
-    "images": [
-      "/media/siq/01/001.png"
-    ]
-  },
-  "siq1r1c2q3": {
-    "image": "/media/siq/01/002.png",
-    "images": [
-      "/media/siq/01/002.png"
-    ]
-  },
-  "siq1r1c2q4": {
-    "image": "/media/siq/01/003.png",
-    "images": [
-      "/media/siq/01/003.png"
-    ]
-  },
-  "siq1r1c2q5": {
-    "image": "/media/siq/01/004.png",
-    "images": [
-      "/media/siq/01/004.png"
-    ]
-  },
   "siq1r1c3q1": {
     "image": "/media/siq/01/005.jpg",
     "images": [
@@ -329,36 +305,6 @@ export default {
       "/media/siq/01/061.jpg"
     ]
   },
-  "siq1r3c1q1": {
-    "image": "/media/siq/01/062.jpg",
-    "images": [
-      "/media/siq/01/062.jpg"
-    ]
-  },
-  "siq1r3c1q2": {
-    "image": "/media/siq/01/063.jpg",
-    "images": [
-      "/media/siq/01/063.jpg"
-    ]
-  },
-  "siq1r3c1q3": {
-    "image": "/media/siq/01/064.jpg",
-    "images": [
-      "/media/siq/01/064.jpg"
-    ]
-  },
-  "siq1r3c1q4": {
-    "image": "/media/siq/01/065.jpg",
-    "images": [
-      "/media/siq/01/065.jpg"
-    ]
-  },
-  "siq1r3c1q5": {
-    "image": "/media/siq/01/066.jpg",
-    "images": [
-      "/media/siq/01/066.jpg"
-    ]
-  },
   "siq1r3c2q1": {
     "audio": "/media/siq/01/067.mp3",
     "audios": [
@@ -543,36 +489,6 @@ export default {
     "answerImage": "/media/siq/02/007.png",
     "answerImages": [
       "/media/siq/02/007.png"
-    ]
-  },
-  "siq2r1c11q1": {
-    "image": "/media/siq/02/008.jpg",
-    "images": [
-      "/media/siq/02/008.jpg"
-    ]
-  },
-  "siq2r1c11q2": {
-    "image": "/media/siq/02/009.jpg",
-    "images": [
-      "/media/siq/02/009.jpg"
-    ]
-  },
-  "siq2r1c11q3": {
-    "image": "/media/siq/02/010.jpg",
-    "images": [
-      "/media/siq/02/010.jpg"
-    ]
-  },
-  "siq2r1c11q4": {
-    "image": "/media/siq/02/011.jpg",
-    "images": [
-      "/media/siq/02/011.jpg"
-    ]
-  },
-  "siq2r1c11q5": {
-    "image": "/media/siq/02/012.jpg",
-    "images": [
-      "/media/siq/02/012.jpg"
     ]
   },
   "siq2r2c8q1": {

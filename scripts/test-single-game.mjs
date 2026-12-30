@@ -8,7 +8,7 @@ import {
   publicRoom,
 } from '../src/shared/engine.mjs';
 import { fixedSlotOrder, fixedTeamOrder } from '../src/shared/team-order.mjs';
-import { GAME_VERSION } from '../src/shared/version.mjs';
+import { GAME_VERSION, ROOM_VERSION } from '../src/shared/version.mjs';
 
 const room = createRoom('SINGLE');
 assert.equal(room.deckId, 'zoomer');
@@ -65,7 +65,7 @@ assert.equal(migrated.roundIndex, 0);
   assert.equal(migrated.board.length, 5);
   assert.equal(migrated.teams[0].score, 700);
   assert.equal(migrated.teams[0].token === 'keep-token', false, 'team tokens are never exposed');
-  assert.equal(old.version, 2);
+  assert.equal(old.version, ROOM_VERSION);
   assert.equal(old.joinPassword.length, 4);
   console.log('✓ old rooms migrate to the new game version without losing teams');
 }

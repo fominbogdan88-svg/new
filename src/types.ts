@@ -143,10 +143,13 @@ export type ModifierActor = 'team' | 'host' | 'auto';
 
 export interface ModifierState {
   questionId: string;
-  kind: ModifierKind;
+  /** null, пока карточка закрыта заглушкой «❄ Модификатор». */
+  kind: ModifierKind | null;
   title: string;
   rule: string;
   actor: ModifierActor;
+  /** Карточка уже раскрыта — текст и механика видны всем. */
+  revealed?: boolean;
   resolved: boolean;
   /** Ничья лидеров: ждём выбора ведущего. */
   awaitingHost?: boolean;

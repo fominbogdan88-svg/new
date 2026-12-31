@@ -266,7 +266,7 @@ export default function AdminPanel({
                     {buzzerQueue && <div className="mt-1 text-xs text-[var(--cream)]/50">Очередь: {buzzerQueue}</div>}
                   </div>
                 )}
-                {room.modifier && room.modifier.questionId === question.id && (
+                {room.modifier && room.modifier.revealed !== false && room.modifier.questionId === question.id && (
                   <ModifierPanel
                     modifier={room.modifier}
                     teams={hostTeams}

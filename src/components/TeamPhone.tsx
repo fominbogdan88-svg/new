@@ -58,6 +58,7 @@ export default function TeamPhone({
   const [betSent, setBetSent] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
+  const [modifierBusy, setModifierBusy] = useState(false);
   const lastSeq = useRef(0);
 
   const me = room?.teams.find((t) => t.id === teamId && t.claimed) || null;
@@ -69,11 +70,17 @@ export default function TeamPhone({
   const myFinalTurn = Boolean(room && me && room.final.turnTeamId === me.id);
   // Решение по модификатору принимает команда, открывшая ячейку (первая на кнопке).
   const modifier = room?.modifier && room.modifier.questionId === (room.currentId || '') ? room.modifier : null;
+  useEffect(() => { setModifierBusy(false); }, [room?.currentId, modifier?.resolved, room?.stage]);
   const modifierDecider = room?.buzzOrder?.[0] || null;
   const canDecideModifier = Boolean(
-    me && modifier && modifier.actor === 'team' && !modifier.resolved &&
-    (!modifierDecider || modifierDecider === me.id),
+    me && modifier && modifier.revealed !== false && modifier.actor === 'team' &&
+    !modifier.resolved && !modifierBusy && (!modifierDecider || modifierDecider === me.id),
   );
+  const decideModifier = (payload: Record<string, unknown>) => {
+    if (modifierBusy) return;
+    setModifierBusy(true);
+    onModifier(payload);
+  };
   const passwordRequired = room?.joinPasswordRequired ?? true;
   const normalizedPassword = password.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -94,6 +101,8 @@ export default function TeamPhone({
   }, [me?.name]);
 
   useEffect(() => { setAnswerText(me?.answer || ''); }, [me?.answer, room?.currentId, room?.stage]);
+  // Новый вопрос — старая отметка «ответ отправлен» больше не актуальна.
+  useEffect(() => { setSentAnswer(null); }, [room?.currentId]);
   useEffect(() => { setBetValue(me?.bet || 0); }, [me?.bet, room?.stage]);
   useEffect(() => { if (room?.stage !== 'final-bets') setBetSent(false); }, [room?.stage]);
 
@@ -352,7 +361,7 @@ export default function TeamPhone({
             </>
           )}
 
-          {modifier && (
+          {modifier && modifier.revealed !== false && (
             <div
               data-modifier-info
               className="mb-4 rounded-2xl border border-[var(--gold)]/35 bg-[var(--gold)]/10 p-4 text-center"
@@ -367,14 +376,14 @@ export default function TeamPhone({
                 <div data-modifier-choice className="mt-3 space-y-2">
                   <button
                     type="button"
-                    onClick={() => onModifier({ t: 'team:modifier', kind: 'bribe', choice: 'generous' })}
+                    onClick={() => decideModifier({ t: 'team:modifier', kind: 'bribe', choice: 'generous' })}
                     className="w-full rounded-xl border border-green-500/40 bg-green-500/15 px-3 py-3 text-sm font-black text-green-200"
                   >
                     Отдать 1000 соседу справа — и получить 1000 себе
                   </button>
                   <button
                     type="button"
-                    onClick={() => onModifier({ t: 'team:modifier', kind: 'bribe', choice: 'greedy' })}
+                    onClick={() => decideModifier({ t: 'team:modifier', kind: 'bribe', choice: 'greedy' })}
                     className="w-full rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-3 text-sm font-black text-red-200"
                   >
                     Пожадничать: −1000
@@ -389,7 +398,7 @@ export default function TeamPhone({
                 <div data-modifier-choice className="mt-3">
                   <button
                     type="button"
-                    onClick={() => onModifier({ t: 'team:modifier', kind: 'gift' })}
+                    onClick={() => decideModifier({ t: 'team:modifier', kind: 'gift' })}
                     className="w-full rounded-xl border border-[var(--gold)]/40 bg-[var(--gold)]/15 px-3 py-3 text-sm font-black text-[var(--gold-soft)]"
                   >
                     Забрать подарок: +1000
@@ -404,7 +413,7 @@ export default function TeamPhone({
                     <button
                       key={team.id}
                       type="button"
-                      onClick={() => onModifier({ t: 'team:modifier', kind: 'steal', targetId: team.id })}
+                      onClick={() => decideModifier({ t: 'team:modifier', kind: 'steal', targetId: team.id })}
                       className="w-full rounded-xl border border-[var(--gold)]/35 bg-white/5 px-3 py-3 text-sm font-black text-[var(--cream)]"
                     >
                       {team.emoji} {team.name} · −1000

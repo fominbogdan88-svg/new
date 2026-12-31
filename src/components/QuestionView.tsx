@@ -102,7 +102,7 @@ export default function QuestionView({
             )}
           </div>
 
-          {modifier && !modifierHidden && (
+          {modifier && !modifierHidden && modifier.revealed !== false && (
             <div
               data-modifier-rule
               className="relative mb-4 rounded-2xl border border-[var(--gold)]/35 bg-gradient-to-r from-[var(--gold)]/15 to-transparent p-3 text-center sm:p-4"

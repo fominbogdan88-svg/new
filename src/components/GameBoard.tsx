@@ -111,11 +111,6 @@ export default function GameBoard({
                   title={cat.name}
                 >
                   <span className="line-clamp-3 break-words">{cat.name}</span>
-                  {cat.archive && (
-                    <span className="mt-0.5 hidden text-[10px] font-normal uppercase tracking-wider text-[var(--gold-soft)]/60 md:block">
-                      архив {cat.archive}
-                    </span>
-                  )}
                 </h2>
                 {Array.from({ length: columns }, (_, rowIndex) =>
                   renderCell(cell(cat, rowIndex), `${cat.id || cat.name}-${rowIndex}`),

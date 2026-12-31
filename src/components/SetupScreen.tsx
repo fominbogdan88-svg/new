@@ -53,7 +53,7 @@ export default function SetupScreen({ onStart }: Props) {
             <span>Новогодний квест</span>
             <span>🎄</span>
           </div>
-          <p className="text-[var(--cream)]/40 text-sm mt-2">2 раунда + финал</p>
+          <p className="text-[var(--cream)]/40 text-sm mt-2">3 раунда + финал</p>
         </div>
 
         {/* Team Count */}

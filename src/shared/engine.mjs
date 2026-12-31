@@ -345,6 +345,32 @@ export function normalizeRoom(room) {
   return room;
 }
 
+/**
+ * Раскрыть карточку-модификатор: показать её текст и один раз включить
+ * автоматические механики (обмен баллами, «плюс на минус», охлаждение лидера).
+ * Возвращает true, если карточка раскрылась именно сейчас.
+ */
+function revealModifierCard(room) {
+  if (room.modifierRevealed) return false;
+  room.modifierRevealed = true;
+  pushEvent(room, 'reveal', 'Модификатор раскрыт');
+  // «Плюс на минус» включается вместе с раскрытием: если ведущий уже успел
+  // поставить вердикты, пересчитываем их в противоположный знак.
+  if (room.modifier?.kind === 'sign-flip') {
+    const q = questionById(DECKS[room.deckId], room.currentId);
+    if (q) {
+      for (const team of room.teams) {
+        if (team.verdict === 'correct' || team.verdict === 'wrong') {
+          team.score += verdictValue(q, team.verdict) * -2;
+        }
+      }
+    }
+  }
+  const auto = onModifierReveal(room);
+  if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
+  return true;
+}
+
 function pushEvent(room, kind, text, teamId = null) {
   room.seq += 1;
   room.events.push({ id: room.seq, kind, text, teamId, at: Date.now() });
@@ -526,7 +552,7 @@ export function publicRoom(room, viewer = null) {
 
   const buzzBonus = room.buzzBonus || { questionId: null, teamId: null, amount: 0 };
   // Механика модификатора текущего вопроса: правило видят все, применять может ведущий.
-  const modifier = modifierView(room.modifier, admin);
+  const modifier = modifierView(room.modifier, admin, room.modifierRevealed);
 
   const boardQuestion = (q) => ({
     id: q.id,
@@ -860,12 +886,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question' || !room.modifier) return ok;
       // Текст модификатора должен быть раскрыт до применения его механики.
-      if (!room.modifierRevealed) {
-        room.modifierRevealed = true;
-        pushEvent(room, 'reveal', 'Модификатор раскрыт');
-        const auto = onModifierReveal(room);
-        if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
-      }
+      revealModifierCard(room);
       const applied = applyModifierAction(room, msg);
       if (applied.error) return { room, response: { t: 'error', message: applied.error } };
       if (applied.text) pushEvent(room, 'modifier', applied.text, applied.teamId);
@@ -881,22 +902,16 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (room.stage !== 'question') return ok;
       const q = questionById(DECKS[room.deckId], room.currentId);
       if (!q?.sourceModifier) return ok;
-      const firstReveal = !room.modifierRevealed;
-      room.modifierRevealed = true;
-      pushEvent(room, 'reveal', 'Модификатор раскрыт');
       // Раскрытие карточки включает автоматические механики: обмен баллами,
       // «плюс на минус» и охлаждение лидера.
-      if (firstReveal) {
-        const auto = onModifierReveal(room);
-        if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
-      }
+      revealModifierCard(room);
       return ok;
     }
     case 'host:reveal': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question') return ok;
       const q = questionById(DECKS[room.deckId], room.currentId);
-      if (q?.sourceModifier) room.modifierRevealed = true;
+      if (q?.sourceModifier) revealModifierCard(room);
       room.answerVisible = true;
       pushEvent(room, 'reveal', 'Правильный ответ открыт');
       return ok;
@@ -1196,11 +1211,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
         const q = questionById(DECKS[room.deckId], room.currentId);
         // Первое нажатие кнопки раскрывает карточку-модификатор и включает
         // автоматические механики (обмен баллами, «плюс на минус», лидер).
-        if (q?.sourceModifier && !room.modifierRevealed) {
-          room.modifierRevealed = true;
-          const auto = onModifierReveal(room);
-          if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
-        }
+        if (q?.sourceModifier) revealModifierCard(room);
         const bonus = Math.round(Number(q?.buzzBonus) || 0);
         if (bonus > 0) {
           team.score += bonus;
@@ -1226,11 +1237,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (room.stage !== 'question') return ok;
       const q = questionById(DECKS[room.deckId], room.currentId);
       if (!q?.sourceModifier) return ok;
-      if (!room.modifierRevealed) {
-        room.modifierRevealed = true;
-        const auto = onModifierReveal(room);
-        if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
-      }
+      revealModifierCard(room);
       return ok;
     }
     case 'team:modifier': {

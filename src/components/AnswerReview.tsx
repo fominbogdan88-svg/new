@@ -25,9 +25,13 @@ export default function AnswerReview({ teams, questionValue, onVerdict }: Props)
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
         {teams.map((team) => {
           const status = team.verdict;
+          // При «плюс на минус» верный ответ снимает очки, а неверный — добавляет,
+          // поэтому кнопки показывают реальные знаки, а не «+−400».
           const correctValue = questionValue;
-          const wrongValue = questionValue;
-          const wrongLabel = `−${wrongValue}`;
+          const wrongValue = -questionValue;
+          const sign = (value: number) => `${value > 0 ? '+' : '−'}${Math.abs(value)}`;
+          const correctLabel = sign(correctValue);
+          const wrongLabel = sign(wrongValue);
           const statusLabel = status === 'correct'
             ? '✓ Верно'
             : status === 'wrong'
@@ -83,16 +87,16 @@ export default function AnswerReview({ teams, questionValue, onVerdict }: Props)
               <div className="grid grid-cols-3 gap-1.5 mt-2">
                 <button
                   onClick={() => onVerdict(team.id, status === 'correct' ? null : 'correct')}
-                  title={`Верно: прибавить ${correctValue}`}
+                  title={`Верно: ${correctLabel}`}
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition ${
                     status === 'correct'
                       ? 'bg-green-600/50 border-green-400 text-white'
                       : 'bg-green-500/10 border-green-500/25 text-green-300 hover:bg-green-500/20'
                   }`}
-                ><Check className="w-3.5 h-3.5" />+{correctValue}</button>
+                ><Check className="w-3.5 h-3.5" />{correctLabel}</button>
                 <button
                   onClick={() => onVerdict(team.id, status === 'wrong' ? null : 'wrong')}
-                  title={`Неверно: снять ${wrongValue}`}
+                  title={`Неверно: ${wrongLabel}`}
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition ${
                     status === 'wrong'
                       ? 'bg-red-600/50 border-red-400 text-white'

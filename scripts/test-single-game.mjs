@@ -15,7 +15,7 @@ assert.equal(room.deckId, 'zoomer');
 assert.deepEqual(Object.keys(DECKS), ['zoomer'], 'only one deck is active');
 assert.equal(publicRoom(room).deckTitle, 'Своя игра');
 assert.equal(DECKS.zoomer.final.themes.length, 17, 'the complete SIQ final bank is implemented');
-assert.equal(finalPoolIndices(DECKS.zoomer).length, 17, 'the elimination pool contains every SIQ final theme');
+assert.equal(finalPoolIndices(DECKS.zoomer).length, 10, 'the elimination pool contains ten SIQ final themes');
 
 const host = { role: 'host', token: room.hostToken };
 handleAction(room, { t: 'host:set-deck', deckId: 'unknown-deck' }, host);

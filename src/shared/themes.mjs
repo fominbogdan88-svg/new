@@ -13,7 +13,7 @@ export const THEMES = Object.freeze([
   { id: 'night', label: 'Ночь', hint: 'Синий зимний вечер' },
 ]);
 
-export const DEFAULT_THEME = 'tree';
+export const DEFAULT_THEME = 'night';
 
 export function normalizeTheme(value) {
   return THEMES.some((theme) => theme.id === value) ? value : DEFAULT_THEME;

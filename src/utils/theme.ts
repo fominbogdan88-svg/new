@@ -1,6 +1,6 @@
 import { DEFAULT_THEME, normalizeTheme } from '../shared/themes.mjs';
 
-const STORAGE_KEY = 'svoyak_theme';
+const STORAGE_KEY = 'svoyak_theme_v2';
 
 /** Тема хранится только в браузере: она не влияет на комнату, очки и вопросы. */
 export function loadTheme(): string {

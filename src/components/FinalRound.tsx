@@ -44,7 +44,8 @@ export function FinalThemeSelection({
           </span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        {/* Поле тем: аккуратные плитки, как в исходном шоу. Числовых номеров нет. */}
+        <div data-final-tiles className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
           {themes.map((theme, poolIndex) => {
             const index = themeIndices[poolIndex] ?? poolIndex;
             const enabled = Boolean(onEliminate);
@@ -54,13 +55,14 @@ export function FinalThemeSelection({
                 type="button"
                 disabled={!enabled}
                 onClick={() => onEliminate?.(index)}
-                className="flex items-center gap-3 bg-[var(--surface)]/70 border border-[var(--gold)]/25 rounded-2xl p-4 text-left transition-all enabled:hover:bg-[var(--gold)]/15 enabled:hover:border-[var(--gold)] disabled:cursor-default"
+                className="theme-tile relative flex aspect-[4/3] items-center justify-center rounded-2xl px-3 py-4 text-center text-base leading-tight sm:text-lg md:text-xl disabled:cursor-default"
               >
-                <span className="w-9 h-9 rounded-xl bg-[var(--gold)]/15 text-[var(--gold)] flex items-center justify-center font-black text-lg flex-shrink-0">
-                  {poolIndex + 1}
-                </span>
-                <span className="text-[var(--cream)] font-bold flex-1">{theme}</span>
-                {enabled && <span className="text-[var(--gold)]/70 text-xs uppercase tracking-wider">Убрать →</span>}
+                <span className="break-words font-bold">{theme}</span>
+                {enabled && (
+                  <span className="absolute inset-x-3 bottom-2 text-[10px] font-bold uppercase tracking-wider text-[var(--gold)]/80">
+                    убрать
+                  </span>
+                )}
               </button>
             );
           })}

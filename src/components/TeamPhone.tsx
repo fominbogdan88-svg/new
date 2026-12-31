@@ -283,8 +283,9 @@ export default function TeamPhone({
         </div>
       </div>
 
-      {/* Между вопросами — табло раунда. Во время вопроса оно уступает место самому вопросу. */}
-      {room.stage !== 'question' && (
+      {/* Между вопросами — табло раунда. Во время вопроса оно уступает место самому вопросу,
+          а в финале табло раунда уже не нужно: там своё поле тем. */}
+      {(room.stage === 'board' || room.stage === 'lobby') && (
         <MiniBoard
           categories={room.board}
           answered={room.answered}
@@ -374,22 +375,25 @@ export default function TeamPhone({
 
               {canDecideModifier && modifier.kind === 'bribe' && (
                 <div data-modifier-choice className="mt-3 space-y-2">
+                  <p className="text-[11px] uppercase tracking-widest text-[var(--cream)]/55">
+                    Дать 1000 баллов соседу справа?
+                  </p>
                   <button
                     type="button"
                     onClick={() => decideModifier({ t: 'team:modifier', kind: 'bribe', choice: 'generous' })}
                     className="w-full rounded-xl border border-green-500/40 bg-green-500/15 px-3 py-3 text-sm font-black text-green-200"
                   >
-                    Отдать 1000 соседу справа — и получить 1000 себе
+                    Да, дать 1000
                   </button>
                   <button
                     type="button"
                     onClick={() => decideModifier({ t: 'team:modifier', kind: 'bribe', choice: 'greedy' })}
                     className="w-full rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-3 text-sm font-black text-red-200"
                   >
-                    Пожадничать: −1000
+                    Нет, не давать
                   </button>
                   <p className="text-[11px] text-[var(--cream)]/55">
-                    Сосед справа — {rightNeighborLabel(room, me)}.
+                    Сосед справа — {rightNeighborLabel(room, me)}. Баллы изменим после выбора.
                   </p>
                 </div>
               )}
@@ -488,19 +492,18 @@ export default function TeamPhone({
       )}
 
       {room.stage === 'final-themes' && (
-        <div className="ny-card mb-4 animate-slide-up p-5">
+        <div className="ny-card mb-4 animate-slide-up p-4">
           <div className="text-center mb-3">
-            <div className="text-[var(--gold)] text-2xl font-black">🎄 ФИНАЛ · ОТСЕВ ТЕМ</div>
-            <div className="text-[var(--cream)]/60 text-xs mt-1">Осталось тем: {room.final.remaining}</div>
+            <div className="text-[var(--gold)] text-xl font-black uppercase tracking-wider">Финал · отсев тем</div>
+            <p className="text-[var(--cream)]/65 text-xs mt-1">
+              {myFinalTurn
+                ? 'Твой ход — нажми на тему, которую нужно убрать.'
+                : finalTurnTeam
+                  ? `Сейчас ход команды ${finalTurnTeam.emoji} ${finalTurnTeam.name}.`
+                  : 'Ожидаем подключение команды.'}
+            </p>
           </div>
-          <p className="text-center text-sm text-[var(--cream)]/70 mb-4">
-            {myFinalTurn
-              ? 'Твой ход — нажми на тему, которую нужно убрать.'
-              : finalTurnTeam
-                ? `Сейчас ход команды ${finalTurnTeam.emoji} ${finalTurnTeam.name}.`
-                : 'Ожидаем подключение команды.'}
-          </p>
-          <div className="grid gap-2">
+          <div data-final-tiles className="grid grid-cols-2 gap-2">
             {room.final.themes.map((theme, poolIndex) => {
               const index = room.final.themeIndices[poolIndex] ?? poolIndex;
               return (
@@ -509,20 +512,18 @@ export default function TeamPhone({
                   key={`${index}-${theme}`}
                   disabled={!myFinalTurn}
                   onClick={() => onEliminate(index)}
-                  className="flex items-center gap-3 rounded-xl border border-[var(--gold)]/25 bg-[var(--surface)]/60 p-3 text-left text-[var(--cream)] enabled:hover:border-[var(--gold)] enabled:hover:bg-[var(--gold)]/10 disabled:cursor-default"
+                  className="theme-tile relative flex min-h-[5.5rem] items-center justify-center rounded-2xl px-2 py-3 text-center text-sm leading-tight sm:text-base disabled:cursor-default"
                 >
-                  <span className="w-8 h-8 shrink-0 rounded-lg bg-[var(--gold)]/15 text-[var(--gold)] flex items-center justify-center font-black">
-                    {poolIndex + 1}
-                  </span>
-                  <span className="flex-1 font-bold">{theme}</span>
-                  {myFinalTurn && <span className="text-xs text-[var(--gold)]">Убрать →</span>}
+                  <span className="break-words font-bold">{theme}</span>
+                  {myFinalTurn && (
+                    <span className="absolute inset-x-2 bottom-1 text-[10px] font-bold uppercase tracking-wider text-[var(--gold)]/80">
+                      убрать
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
-          <p className="text-center text-[var(--cream)]/40 text-xs mt-3">
-            Ходы по очереди: команда 1 → команда 2 → команда 3. Когда останется одна тема, начнутся ставки.
-          </p>
         </div>
       )}
 

@@ -132,7 +132,7 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     assert.deepEqual(view.board.map((category) => category.id), beforeBoard, 'the board is unchanged');
   }
   assert.equal(act({ t: 'host:set-theme', theme: 'unknown' }).response, null);
-  assert.equal(publicRoom(room, host(room)).theme, 'tree', 'unknown theme falls back to the default');
+  assert.equal(publicRoom(room, host(room)).theme, 'night', 'unknown theme falls back to the default');
   const teamAuth = { role: 'team', teamId: 't1', token: room.teams[0].token || 'nope' };
   assert.equal(act({ t: 'host:set-theme', theme: 'night' }, teamAuth).response.t, 'error',
     'only the host may change the theme');
@@ -160,8 +160,13 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   assert.equal(hidden.modifierHidden, true);
   assert.match(hidden.question, /модификатор/i);
   assert.equal(publicRoom(room, host(room)).modifierRevealed, false);
-  // Первое нажатие кнопки раскрывает модификатор (и даёт бонус +1000).
+  // Нажатие кнопки не раскрывает карточку: сначала только заглушка и +1000 ещё нет.
   act({ t: 'team:buzz' }, second);
+  assert.equal(publicRoom(room, host(room)).question.modifierHidden, true,
+    'нажатие кнопки не раскрывает карточку-модификатор');
+  assert.equal(room.teams[1].score, 0, 'до раскрытия карточки бонус не начисляется');
+  // Карточку раскрывает кнопка — тогда же начисляется бонус первому нажавшему.
+  act({ t: 'host:reveal-modifier' });
   assert.equal(publicRoom(room, host(room)).question.question, '+1000 баллов команде, которая открыла вопрос');
   assert.equal(publicRoom(room, host(room)).question.modifierHidden, false);
   assert.equal(room.teams[1].score, 1000, 'first buzzer receives the automatic +1000');
@@ -285,6 +290,23 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     reveal(noBuzz);
     assert.equal(teamAct(noBuzz, 2, { t: 'team:modifier', kind: 'bribe', choice: 'greedy' }).response, null);
     assert.deepEqual(score(noBuzz), [0, 0, -1000]);
+
+    // Двухшаговый выбор: пока команда не выбрала, счёт не меняется вовсе.
+    const twoStep = openModifier('MOD-BRIBE-4', 'siq1r1c3q3');
+    twoStep.buzzOrder = ['t1'];
+    reveal(twoStep);
+    assert.deepEqual(score(twoStep), [0, 0, 0], 'раскрытие карточки не меняет счёт');
+    assert.equal(publicRoom(twoStep, host(twoStep)).modifier.resolved, false);
+    // Только после выбора «дать» баллы начисляются обоим.
+    assert.equal(teamAct(twoStep, 0, { t: 'team:modifier', kind: 'bribe', choice: 'generous' }).response, null);
+    assert.deepEqual(score(twoStep), [1000, 1000, 0], 'баллы меняются только после выбора');
+    // И до этого момента выбор можно передумать: счёт всё ещё нулевой.
+    const rethink = openModifier('MOD-BRIBE-5', 'siq1r1c3q3');
+    rethink.buzzOrder = ['t1'];
+    reveal(rethink);
+    assert.deepEqual(score(rethink), [0, 0, 0]);
+    assert.equal(teamAct(rethink, 0, { t: 'team:modifier', kind: 'bribe', choice: 'greedy' }).response, null);
+    assert.deepEqual(score(rethink), [-1000, 0, 0]);
   }
 
   // 2. «Поменяйтесь баллами слева на право» (siq3r1c16q3): автоматически по кругу вправо.

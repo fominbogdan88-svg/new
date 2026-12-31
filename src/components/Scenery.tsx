@@ -34,7 +34,7 @@ function Snowdrift() {
 }
 
 /** Общий новогодний фон всех экранов: лес, гирлянда и снег. */
-export default function Scenery({ theme = 'tree' }: Props) {
+export default function Scenery({ theme = 'night' }: Props) {
   const backdrop = theme === 'night' ? night : winter;
   return (
     <>

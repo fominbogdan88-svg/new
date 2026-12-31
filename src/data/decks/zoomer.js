@@ -1757,6 +1757,7 @@ export default {
     }
   ],
   "final": {
+    "eliminationThemeIndices": [0, 1, 2, 4, 6, 7, 10, 13, 15, 16],
     "themes": [
       {
         "theme": "Суд Осириса",

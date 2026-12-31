@@ -12,7 +12,6 @@ import {
   normalizeSeats,
   onModifierReveal,
   seatOrder,
-  MODIFIER_KINDS,
 } from './modifiers.mjs';
 
 // В игре всегда один набор вопросов. Старые id колод остаются только для
@@ -20,8 +19,9 @@ import {
 export const DEFAULT_DECK_ID = 'zoomer';
 export const DECKS = { zoomer };
 export const DECK_LIST = [zoomer];
-// All seventeen SIQ final questions participate in the elimination pool.
-export const FINAL_POOL_SIZE = 17;
+// В отсев финала идут десять тем из банка в 17 вопросов: так поле выбора
+// тем выглядит аккуратно (два ряда по пять плиток) и отсев не затягивается.
+export const FINAL_POOL_SIZE = 10;
 export const TEAM_SLOTS = [
   { color: '#e74c3c', emoji: '🦊' },
   { color: '#3498db', emoji: '⚡' },
@@ -199,7 +199,8 @@ function isActiveQuestion(room, deck, questionId, roundIndex = room.roundIndex) 
 /**
  * Original indices of the themes taking part in the elimination round.
  * Indices stay stable after a theme is removed, so media attachments and
- * reconnects never point at another question. The active SIQ bank has 17 themes.
+ * reconnects never point at another question. The SIQ bank has 17 themes;
+ * `eliminationThemeIndices` выбирает из них десять для отсева.
  */
 export function finalPoolIndices(deck) {
   const themes = deck?.final?.themes || [];
@@ -643,7 +644,6 @@ export function publicRoom(room, viewer = null) {
     answerVisible: room.answerVisible,
     modifierRevealed: Boolean(room.modifierRevealed),
     modifier: insider ? modifier : null,
-    modifierKinds: MODIFIER_KINDS,
     // Разсадка команд за столом (слева направо) — её видит и экран, и телефон.
     seats: insider ? seatOrder(room) : [],
     audioNonce: room.audioNonce || 0,
@@ -885,8 +885,10 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     case 'host:modifier': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question' || !room.modifier) return ok;
-      // Текст модификатора должен быть раскрыт до применения его механики.
-      revealModifierCard(room);
+      // Карточка-модификатор раскрывается только кнопкой: механика до этого закрыта.
+      if (!room.modifierRevealed) {
+        return { room, response: { t: 'error', message: 'Сначала раскройте карточку-модификатор' } };
+      }
       const applied = applyModifierAction(room, msg);
       if (applied.error) return { room, response: { t: 'error', message: applied.error } };
       if (applied.text) pushEvent(room, 'modifier', applied.text, applied.teamId);
@@ -910,8 +912,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     case 'host:reveal': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question') return ok;
-      const q = questionById(DECKS[room.deckId], room.currentId);
-      if (q?.sourceModifier) revealModifierCard(room);
+      // Показ ответа не раскрывает карточку-модификатор: для неё есть кнопка.
       room.answerVisible = true;
       pushEvent(room, 'reveal', 'Правильный ответ открыт');
       return ok;
@@ -1209,11 +1210,11 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       team.buzzAt = Date.now();
       if (isFirstBuzz) {
         const q = questionById(DECKS[room.deckId], room.currentId);
-        // Первое нажатие кнопки раскрывает карточку-модификатор и включает
-        // автоматические механики (обмен баллами, «плюс на минус», лидер).
-        if (q?.sourceModifier) revealModifierCard(room);
+        // Карточка-модификатор раскрывается только кнопкой, не нажатием «ЖМУ КНОПКУ»:
+        // до раскрытия ничего не начисляем.
+        const modifierOpen = !q?.sourceModifier || room.modifierRevealed;
         const bonus = Math.round(Number(q?.buzzBonus) || 0);
-        if (bonus > 0) {
+        if (modifierOpen && bonus > 0) {
           team.score += bonus;
           team.manuallyScored = true;
           room.buzzBonus = { questionId: q.id, teamId: team.id, amount: bonus };

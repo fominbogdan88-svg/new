@@ -150,7 +150,7 @@ for (let round = 0; round < 3; round++) {
 let finalState = await waitFor(host, (m) => m.t === 'state' && m.room.stage === 'final-themes', 'final themes');
 assert(finalState.room.finalThemeIndex === null, 'elimination starts without a selected theme');
 const finalPoolSize = finalState.room.final.themes.length;
-assert(finalPoolSize === 17, 'all 17 SIQ final themes enter the elimination pool');
+assert(finalPoolSize === 10, 'ten SIQ final themes enter the elimination pool');
 for (let remaining = finalPoolSize; remaining > 1; remaining -= 1) {
   const turnSlot = finalState.room.final.turnSlot;
   const index = finalState.room.final.themeIndices[0];

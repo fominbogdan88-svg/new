@@ -44,7 +44,9 @@ export const MODIFIER_QUESTION_IDS = Object.freeze(Object.keys(MODIFIERS));
 export const MODIFIER_KINDS = Object.freeze({
   bribe: {
     title: 'Подкуп соседа',
-    rule: 'Открывшая ячейку команда решает: отдать 1000 соседу справа (тогда +1000 получают оба) или пожадничать (−1000 ей).',
+    // Первый вопрос — только «дать баллы соседу или нет»: что именно станет
+    // со счётом, команда узнаёт уже после своего выбора.
+    rule: 'Открывшая ячейку команда решает, дать ли 1000 баллов игроку справа. Баллы начисляются или списываются после её выбора.',
     actor: 'team',
   },
   swap: {
@@ -368,6 +370,15 @@ export function onModifierReveal(room) {
     }
     addScore(leaders[0], -MODIFIER_AMOUNT);
     return finish(state, `Лидер ${teamLabel(leaders[0])}: −${MODIFIER_AMOUNT}`, [leaders[0].id]);
+  }
+  if (state.kind === 'buzz-bonus') {
+    // Бонус за первое нажатие кнопки. До раскрытия карточки он не начислялся,
+    // поэтому при раскрытии отдаём его той команде, что уже успела нажать.
+    const first = teamById(room, room.buzzOrder?.[0]);
+    if (!first) return null;
+    addScore(first, MODIFIER_AMOUNT);
+    room.buzzBonus = { questionId: state.questionId, teamId: first.id, amount: MODIFIER_AMOUNT };
+    return finish(state, `${teamLabel(first)}: +${MODIFIER_AMOUNT} · первый на кнопке`, [first.id]);
   }
   if (state.kind === 'sign-flip') {
     const info = finish(state, 'Плюс на минус: верный ответ — минус, неверный — плюс', []);

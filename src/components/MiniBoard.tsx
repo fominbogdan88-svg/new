@@ -13,8 +13,8 @@ interface Props {
 
 /**
  * Мини-версия классического табло на телефоне команды.
- * Одна общая сетка: сверху шапка с лестницей номиналов, слева тема, справа
- * клетки с ценами — поэтому столбцы стоят строго друг под другом.
+ * Одна общая сетка: слева тема, справа клетки с ценами — столбцы стоят
+ * строго друг под другом. Верхней полосы с номиналами нет: она лишняя.
  * Никаких служебных подписей: только темы, цены и, если бонус уже разыгран,
  * строка «+1000 Команда». Ячейки не нажимаются: вопрос выбирает ведущий.
  */
@@ -44,22 +44,7 @@ export default function MiniBoard({
   return (
     <div className="ny-card mb-3 rounded-2xl p-1.5" aria-label="Табло текущего раунда">
       <div className="grid gap-1" style={gridStyle}>
-        {/* шапка: лестница номиналов по столбцам */}
-        <div className="flex h-6 items-center justify-center rounded-md border border-[var(--gold)]/40 bg-gradient-to-br from-[var(--plate-to)] to-[var(--plate-deep)] text-[9px] font-black text-[var(--gold-soft)]"
-          style={{ fontFamily: 'var(--font-heading)' }}>
-          🎄
-        </div>
-        {Array.from({ length: columns }, (_, index) => (
-          <div
-            key={`head-${index}`}
-            className="flex h-6 items-center justify-center rounded-md border border-[var(--gold)]/45 bg-[var(--surface)]/85 text-[10px] font-black tabular-nums text-[var(--gold-soft)]"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            {categories.find((c) => c.questions[index])?.questions[index]?.value ?? ''}
-          </div>
-        ))}
-
-        {/* строки: тема + клетки строго в тех же колонках */}
+        {/* строки: тема + клетки строго в тех же колонках; шапки с номиналами нет */}
         {categories.map((category) => (
           <div key={category.id || category.name} className="contents">
             <div className="flex h-6 min-w-0 items-center justify-center rounded-md border border-[var(--gold)]/35 bg-gradient-to-b from-[var(--plate-from)]/90 to-[var(--plate-to)]/90 px-1 text-center text-[9px] font-bold leading-none text-[var(--plate-text)]"

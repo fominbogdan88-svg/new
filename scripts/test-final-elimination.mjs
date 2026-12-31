@@ -13,7 +13,8 @@ const deck = DECKS.zoomer;
 const poolSize = FINAL_POOL_SIZE;
 const removals = poolSize - 1;
 assert.equal(deck.final.themes.length, 17, 'the complete SIQ final bank is present');
-assert.equal(finalPoolIndices(deck).length, poolSize, 'every SIQ final theme enters the pool');
+assert.equal(poolSize, 10, 'ten themes enter the elimination pool');
+assert.equal(finalPoolIndices(deck).length, poolSize, 'the elimination pool holds ten themes');
 assert.ok(deck.final.themes.some((theme) => theme.theme === 'Суд Осириса'));
 assert.ok(deck.final.themes.some((theme) => theme.theme === 'Хавчик'));
 for (const theme of deck.final.themes) {

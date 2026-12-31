@@ -322,6 +322,12 @@ export function normalizeRoom(room) {
     }
     resetFinalState(room);
   }
+  // Комнаты, сохранённые до смены темы по умолчанию, один раз переводим
+  // на «Ночь»: иначе в старой комнате сайт выглядел бы по-прежнему зелёным.
+  if (room.themeV2 !== true) {
+    room.theme = DEFAULT_THEME;
+    room.themeV2 = true;
+  }
   if (!room.buzzBonus || typeof room.buzzBonus !== 'object') {
     room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
   }

@@ -11,6 +11,9 @@ interface Props {
   locked?: boolean;
   lockedHint?: string;
   onSelect: (mode: ArchiveMode) => void;
+  /** Если задано, панель выбора открывается извне (кнопкой в шапке админки). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -18,8 +21,13 @@ interface Props {
  * собирать темы раунда. Кнопка одна — вместо стрелок ↑ ↓ у каждой темы.
  * Видна только ведущему (передаётся из App/AdminPanel).
  */
-export default function ArchiveCornerButton({ mode, options, locked = false, lockedHint, onSelect }: Props) {
-  const [open, setOpen] = useState(false);
+export default function ArchiveCornerButton({ mode, options, locked = false, lockedHint, onSelect, open: controlledOpen, onOpenChange }: Props) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const setOpen = (value: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof value === 'function' ? value(open) : value;
+    if (onOpenChange) onOpenChange(next); else setLocalOpen(next);
+  };
   const list = options.length ? options : [{ id: 'mix' as ArchiveMode, label: 'Микс', hint: 'Темы из всех архивов' }];
   const current = list.find((item) => item.id === mode) || list[0];
 

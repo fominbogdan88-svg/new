@@ -84,6 +84,9 @@ export default function App() {
   // а любой зритель может поставить своё локальное оформление — оно главнее.
   const [localTheme, setLocalTheme] = useState<string>(() => loadTheme());
   const [personalTheme, setPersonalTheme] = useState(false);
+  // Панели «Оформление» и «Темы раунда» можно открыть кнопками в шапке админ-пульта.
+  const [themePanelOpen, setThemePanelOpen] = useState(false);
+  const [archivePanelOpen, setArchivePanelOpen] = useState(false);
   const theme = personalTheme ? localTheme : (room?.theme || localTheme);
 
   // Оформление — только визуальный слой: ставим data-theme на <html> и
@@ -222,6 +225,8 @@ export default function App() {
     <ArchiveCornerButton
       mode={archiveMode}
       options={archiveOptions}
+      open={archivePanelOpen}
+      onOpenChange={setArchivePanelOpen}
       locked={archiveLocked}
       lockedHint={room.stage !== 'board' && room.stage !== 'lobby'
         ? 'Сменить архив можно на табло'
@@ -385,10 +390,17 @@ export default function App() {
             }}
             onAction={send}
             onScoreChange={(teamSlot, delta) => send({ t: 'host:score', teamId: `t${teamSlot + 1}`, delta })}
+            onOpenTheme={() => setThemePanelOpen(true)}
+            onOpenArchive={() => setArchivePanelOpen(true)}
           />
         </div>
         {archiveButton}
-        <ThemeCornerButton theme={theme} onSelect={selectTheme} />
+        <ThemeCornerButton
+          theme={theme}
+          onSelect={selectTheme}
+          open={themePanelOpen}
+          onOpenChange={setThemePanelOpen}
+        />
         {errorToast}
       </div>
     );

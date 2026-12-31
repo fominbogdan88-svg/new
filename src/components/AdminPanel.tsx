@@ -24,6 +24,10 @@ interface Props {
   onSaveAccess: (joinPassword: string, adminPassword: string) => void;
   onAction: (message: object) => void;
   onScoreChange: (teamSlot: number, delta: number) => void;
+  /** Открыть выбор оформления (та же панель, что у кнопки в углу). */
+  onOpenTheme?: () => void;
+  /** Открыть выбор архива тем раунда. */
+  onOpenArchive?: () => void;
 }
 
 const cleanPassword = (value: string) => value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
@@ -49,6 +53,8 @@ export default function AdminPanel({
   onSaveAccess,
   onAction,
   onScoreChange,
+  onOpenTheme,
+  onOpenArchive,
 }: Props) {
   const [joinPassword, setJoinPassword] = useState(access?.joinPassword || '');
   const [adminPassword, setAdminPassword] = useState(access?.adminPassword || '');
@@ -73,6 +79,10 @@ export default function AdminPanel({
     : 'Перейти к финалу';
   const hostTeams = fixedSlotOrder(room.teams);
   const finalTurnTeam = hostTeams.find((team) => team.id === room.final.turnTeamId) || null;
+  const themeLabel = (room.themes || []).find((item) => item.id === room.theme)?.label || 'Ночь';
+  const archiveCurrent = (room.archives || []).find((item) => String(item.id) === String(room.archiveMode));
+  const archiveLabel = archiveCurrent?.label || 'Микс';
+  const archiveLocked = room.stage !== 'board' && room.stage !== 'lobby';
   const save = () => {
     if (!valid) return;
     onSaveAccess(cleanPassword(joinPassword), cleanPassword(adminPassword));
@@ -89,8 +99,29 @@ export default function AdminPanel({
             <p className="mt-1 text-sm text-[var(--cream)]/55">
               Комната {room.code} · {stageName[room.stage]} · раунд {room.roundIndex + 1}
             </p>
-            <div className="mt-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <UpdateButton compact serverVersion={room.gameVersion} />
+              <button
+                type="button"
+                onClick={onOpenTheme}
+                data-admin-theme-button
+                className="rounded-full border border-[var(--gold)]/35 bg-[var(--surface)]/80 px-3 py-1 text-[11px] font-bold text-[var(--gold)] hover:bg-[var(--surface-2)]"
+                title="Оформление сайта: Ёлка, Лес или Ночь"
+              >
+                Оформление: {themeLabel}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenArchive}
+                data-admin-archive-button
+                disabled={archiveLocked}
+                className="rounded-full border border-[var(--gold)]/35 bg-[var(--surface)]/80 px-3 py-1 text-[11px] font-bold text-[var(--gold)] hover:bg-[var(--surface-2)] disabled:opacity-40"
+                title={archiveLocked
+                  ? 'Сменить архив можно на табло до первого вопроса раунда'
+                  : 'Из какого архива брать темы раунда'}
+              >
+                Темы: {archiveLabel}
+              </button>
             </div>
           </div>
           <button

@@ -1,9 +1,11 @@
 import { Eye, EyeOff, X, Zap } from 'lucide-react';
-import type { RoomQuestion, RoomTeam } from '../types';
+import type { ModifierState, RoomQuestion, RoomTeam } from '../types';
 import MediaBlock from './MediaBlock';
 
 interface Props {
   question: RoomQuestion;
+  /** Механика модификатора: на общем экране показываем её правило. */
+  modifier?: ModifierState | null;
   teams: RoomTeam[];
   buzzOrder: string[];
   showAnswer: boolean;
@@ -41,7 +43,7 @@ function BuzzerPriority({ teams, buzzOrder }: { teams: RoomTeam[]; buzzOrder: st
  * Оформление — то же новогоднее: зелёно-золотая карточка, золотой заголовок.
  */
 export default function QuestionView({
-  question, teams, buzzOrder, showAnswer, audioNonce, roundLabel, onReveal, onRevealModifier, onClose,
+  question, modifier, teams, buzzOrder, showAnswer, audioNonce, roundLabel, onReveal, onRevealModifier, onClose,
 }: Props) {
   const modifierHidden = Boolean(question.sourceModifier && question.modifierHidden);
   return (
@@ -99,6 +101,21 @@ export default function QuestionView({
               <MediaBlock image={question.image} audio={question.audio} images={question.images} audios={question.audios} autoPlay replayKey={audioNonce} />
             )}
           </div>
+
+          {modifier && !modifierHidden && (
+            <div
+              data-modifier-rule
+              className="relative mb-4 rounded-2xl border border-[var(--gold)]/35 bg-gradient-to-r from-[var(--gold)]/15 to-transparent p-3 text-center sm:p-4"
+            >
+              <div className="text-[10px] font-black uppercase tracking-[0.25em] text-[var(--gold)]/70">
+                Модификатор · {modifier.title}
+              </div>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--cream)]/80 sm:text-base">{modifier.rule}</p>
+              {modifier.resolved && modifier.result && (
+                <p className="mt-2 text-sm font-bold text-[var(--gold-soft)]">✓ {modifier.result.text}</p>
+              )}
+            </div>
+          )}
 
           {modifierHidden && onRevealModifier && (
             <div className="relative mb-4 text-center">

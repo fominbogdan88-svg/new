@@ -327,6 +327,24 @@ export default function TeamPhone({
             </>
           )}
 
+          {room.modifier && room.modifier.questionId === question.id && (
+            <div
+              data-modifier-info
+              className="mb-4 rounded-2xl border border-[var(--gold)]/35 bg-[var(--gold)]/10 p-4 text-center"
+            >
+              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--gold)]/70">
+                Механика модификатора
+              </div>
+              <div className="mt-1 text-base font-black text-[var(--gold-soft)]">{room.modifier.title}</div>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--cream)]/70">{room.modifier.rule}</p>
+              {room.modifier.resolved && room.modifier.result && (
+                <div className="mt-2 rounded-lg border border-green-500/35 bg-green-900/20 px-3 py-2 text-xs font-bold text-green-200">
+                  ✓ {room.modifier.result.text}
+                </div>
+              )}
+            </div>
+          )}
+
           {room.answerVisible && (
             <div className="rounded-2xl bg-[var(--gold)]/15 border border-[var(--gold)]/40 p-4 text-center animate-slide-up">
               <div className="text-[var(--gold)]/60 text-xs uppercase tracking-widest mb-1">Правильный ответ</div>

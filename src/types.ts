@@ -127,6 +127,27 @@ export interface BuzzBonusState {
   amount: number;
 }
 
+/** Отдельная механика модификатора текущего вопроса. */
+export type ModifierKind =
+  | 'bribe'
+  | 'swap'
+  | 'buzz-bonus'
+  | 'far-penalty'
+  | 'sign-flip'
+  | 'exchange'
+  | 'steal'
+  | 'leader-penalty';
+
+export interface ModifierState {
+  questionId: string;
+  kind: ModifierKind;
+  title: string;
+  rule: string;
+  resolved: boolean;
+  result: { text: string; teamIds: string[] } | null;
+  canApply: boolean;
+}
+
 /** Источник тем для табло: «микс» всех архивов или один из .siq-архивов. */
 export type ArchiveMode = 'mix' | number;
 
@@ -168,6 +189,8 @@ export interface RoomState {
   teams: RoomTeam[];
   buzzOrder: string[];
   buzzBonus: BuzzBonusState;
+  /** Правило и применение модификатора текущего вопроса. */
+  modifier?: ModifierState | null;
   events: RoomEvent[];
   seq: number;
 }

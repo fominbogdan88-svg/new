@@ -5,6 +5,9 @@ import { THEMES } from '../shared/themes.mjs';
 interface Props {
   theme: string;
   onSelect: (theme: string) => void;
+  /** Если задано, панель выбора открывается извне (кнопкой в шапке админки). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -12,8 +15,13 @@ interface Props {
  * («Ёлка» / «Лес» / «Ночь») у всех, кто смотрит этот экран. Это только
  * визуальный слой — очки, отыгранные вопросы, табло и финал не меняются.
  */
-export default function ThemeCornerButton({ theme, onSelect }: Props) {
-  const [open, setOpen] = useState(false);
+export default function ThemeCornerButton({ theme, onSelect, open: controlledOpen, onOpenChange }: Props) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const setOpen = (value: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof value === 'function' ? value(open) : value;
+    if (onOpenChange) onOpenChange(next); else setLocalOpen(next);
+  };
   const current = THEMES.find((item) => item.id === theme) || THEMES[0];
 
   useEffect(() => {

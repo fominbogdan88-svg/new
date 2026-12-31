@@ -249,12 +249,7 @@ export default function AdminPanel({
                   {question.sourceModifier && question.modifierHidden ? (
                     <>
                       <p className="mt-2 text-lg font-black uppercase tracking-[0.2em] text-[var(--gold-soft)]">❄ Модификатор</p>
-                      <p className="mt-1 text-sm text-[var(--cream)]/60">Текст модификатора откроется после нажатия кнопки командой.</p>
-                      <button
-                        type="button"
-                        onClick={() => onAction({ t: 'host:reveal-modifier' })}
-                        className="mt-3 rounded-lg border border-[var(--gold)]/35 bg-[var(--gold)]/15 px-4 py-2 text-sm font-bold text-[var(--gold)] hover:bg-[var(--gold)]/25"
-                      >Раскрыть модификатор</button>
+                      <p className="mt-1 text-sm text-[var(--cream)]/60">Текст модификатора откроется сам, как только команда нажмёт «ЖМУ КНОПКУ!».</p>
                     </>
                   ) : (
                     <>

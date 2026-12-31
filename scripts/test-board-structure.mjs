@@ -160,16 +160,14 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   assert.equal(hidden.modifierHidden, true);
   assert.match(hidden.question, /модификатор/i);
   assert.equal(publicRoom(room, host(room)).modifierRevealed, false);
-  // Нажатие кнопки не раскрывает карточку: сначала только заглушка и +1000 ещё нет.
+  // Первое нажатие главной кнопки «ЖМУ КНОПКУ!» раскрывает карточку-модификатор:
+  // отдельной кнопки «раскрыть» в интерфейсе нет.
   act({ t: 'team:buzz' }, second);
-  assert.equal(publicRoom(room, host(room)).question.modifierHidden, true,
-    'нажатие кнопки не раскрывает карточку-модификатор');
-  assert.equal(room.teams[1].score, 0, 'до раскрытия карточки бонус не начисляется');
-  // Карточку раскрывает кнопка — тогда же начисляется бонус первому нажавшему.
-  act({ t: 'host:reveal-modifier' });
-  assert.equal(publicRoom(room, host(room)).question.question, '+1000 баллов команде, которая открыла вопрос');
-  assert.equal(publicRoom(room, host(room)).question.modifierHidden, false);
-  assert.equal(room.teams[1].score, 1000, 'first buzzer receives the automatic +1000');
+  assert.equal(publicRoom(room, host(room)).question.modifierHidden, false,
+    'первое нажатие главной кнопки раскрывает карточку-модификатор');
+  assert.equal(publicRoom(room, host(room)).question.question,
+    '+1000 баллов команде, которая открыла вопрос');
+  assert.equal(room.teams[1].score, 1000, 'first buzzer receives the automatic +1000 once');
   assert.equal(room.teams[0].score, 0);
   const view = publicRoom(room, first);
   assert.equal(view.buzzBonus.teamId, second.teamId);

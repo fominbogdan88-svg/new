@@ -891,9 +891,10 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
     case 'host:modifier': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question' || !room.modifier) return ok;
-      // Карточка-модификатор раскрывается только кнопкой: механика до этого закрыта.
+      // Карточка раскрывается сама от нажатия «ЖМУ КНОПКУ!» или показа ответа;
+      // пока она закрыта, механика не применяется (иначе она утекла бы раньше).
       if (!room.modifierRevealed) {
-        return { room, response: { t: 'error', message: 'Сначала раскройте карточку-модификатор' } };
+        return { room, response: { t: 'error', message: 'Карточка-модификатор ещё закрыта' } };
       }
       const applied = applyModifierAction(room, msg);
       if (applied.error) return { room, response: { t: 'error', message: applied.error } };
@@ -906,19 +907,22 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       return ok;
     }
     case 'host:reveal-modifier': {
+      // Запасной путь для старых клиентов: кнопки «раскрыть» в интерфейсе нет,
+      // карточка открывается сама от нажатия «ЖМУ КНОПКУ!» или показа ответа.
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question') return ok;
       const q = questionById(DECKS[room.deckId], room.currentId);
       if (!q?.sourceModifier) return ok;
-      // Раскрытие карточки включает автоматические механики: обмен баллами,
-      // «плюс на минус» и охлаждение лидера.
       revealModifierCard(room);
       return ok;
     }
     case 'host:reveal': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       if (room.stage !== 'question') return ok;
-      // Показ ответа не раскрывает карточку-модификатор: для неё есть кнопка.
+      // Отдельной кнопки «раскрыть модификатор» нет: карточка открывается сама —
+      // от первого нажатия «ЖМУ КНОПКУ!» или когда ведущий показывает ответ.
+      const shown = questionById(DECKS[room.deckId], room.currentId);
+      if (shown?.sourceModifier && !room.modifierRevealed) revealModifierCard(room);
       room.answerVisible = true;
       pushEvent(room, 'reveal', 'Правильный ответ открыт');
       return ok;
@@ -1216,11 +1220,16 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       team.buzzAt = Date.now();
       if (isFirstBuzz) {
         const q = questionById(DECKS[room.deckId], room.currentId);
-        // Карточка-модификатор раскрывается только кнопкой, не нажатием «ЖМУ КНОПКУ»:
-        // до раскрытия ничего не начисляем.
+        // Первое нажатие главной кнопки команды раскрывает карточку-модификатор:
+        // отдельной кнопки «раскрыть» нет. Автоматические механики включаются
+        // вместе с раскрытием.
+        if (q?.sourceModifier && !room.modifierRevealed) revealModifierCard(room);
         const modifierOpen = !q?.sourceModifier || room.modifierRevealed;
         const bonus = Math.round(Number(q?.buzzBonus) || 0);
-        if (modifierOpen && bonus > 0) {
+        // «+1000 первому на кнопке» уже мог начислить само раскрытие карточки —
+        // второй раз тот же бонус не платим.
+        const bonusPaid = room.buzzBonus?.questionId === q?.id && room.buzzBonus?.teamId === team.id;
+        if (modifierOpen && bonus > 0 && !bonusPaid) {
           team.score += bonus;
           team.manuallyScored = true;
           room.buzzBonus = { questionId: q.id, teamId: team.id, amount: bonus };
@@ -1251,7 +1260,8 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       const team = teamOf();
       if (!team) return { room, response: { t: 'error', message: 'Сначала подключитесь' } };
       if (room.stage !== 'question') return ok;
-      if (!room.modifierRevealed) return { room, response: { t: 'error', message: 'Сначала раскройте модификатор' } };
+      // Пока карточка закрыта, решение команды не принимается.
+      if (!room.modifierRevealed) return { room, response: { t: 'error', message: 'Карточка-модификатор ещё закрыта' } };
       // Решение команды: подкуп соседа, подарок или грабёж.
       const applied = applyTeamModifier(room, team, msg);
       if (applied.error) return { room, response: { t: 'error', message: applied.error } };

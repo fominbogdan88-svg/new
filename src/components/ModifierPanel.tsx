@@ -57,7 +57,7 @@ export default function ModifierPanel({ modifier, teams, seats, firstBuzzerId, o
 
       {!done && modifier.kind === 'swap' && (
         <p className="mt-3 rounded-lg border border-[var(--gold)]/25 bg-[var(--gold)]/10 px-3 py-2 text-xs text-[var(--cream)]/70">
-          Как только карточка раскрыта, баллы по кругу переезжают вправо — само, без кнопок.
+          Как только команда нажмёт «ЖМУ КНОПКУ!», баллы по кругу переезжают вправо — само, без кнопок.
         </p>
       )}
 

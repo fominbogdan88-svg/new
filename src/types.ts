@@ -42,8 +42,6 @@ export interface BoardCategory {
   /** Stable original category index; useful when names repeat across archives. */
   id: string;
   name: string;
-  /** В теме уже открывали вопрос — её нельзя менять местами с другой. */
-  locked?: boolean;
   /** Source archive metadata makes the weighted random draw auditable. */
   source?: string | null;
   archive?: number;
@@ -129,6 +127,15 @@ export interface BuzzBonusState {
   amount: number;
 }
 
+/** Источник тем для табло: «микс» всех архивов или один из .siq-архивов. */
+export type ArchiveMode = 'mix' | number;
+
+export interface ArchiveOption {
+  id: ArchiveMode;
+  label: string;
+  hint: string;
+}
+
 export interface RoomState {
   code: string;
   /** Build version of the game rules/deck; clients reload when it differs. */
@@ -147,6 +154,9 @@ export interface RoomState {
   joinPassword: string | null;
   roundCount: number;
   categoriesPerRound: number;
+  /** Выбранный источник тем и список вариантов для кнопки в углу. */
+  archiveMode?: ArchiveMode;
+  archives?: ArchiveOption[];
   audioNonce: number;
   board: BoardCategory[];
   question: RoomQuestion | null;

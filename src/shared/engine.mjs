@@ -1,6 +1,7 @@
 import zoomer from '../data/decks/zoomer.js';
 import MEDIA from '../data/media.js';
 import { GAME_VERSION, ROOM_VERSION } from './version.mjs';
+import { normalizeArchiveMode, archiveLabel } from './archives.mjs';
 
 // В игре всегда один набор вопросов. Старые id колод остаются только для
 // совместимости с сохранёнными комнатами, но выбор колоды больше не существует.
@@ -21,6 +22,10 @@ export const CATEGORIES_PER_ROUND = 5;
 // Archive 1 is the package containing «Дора». The other two packages have
 // equal probability. A draw is made independently for every board slot.
 export const ARCHIVE_WEIGHTS = Object.freeze([0.5, 0.25, 0.25]);
+// «Микс» — прежняя случайная раздача по весам 50/25/25; номер архива —
+// приоритет тем из присланного .siq-архива. Список живёт в archives.mjs.
+import { ARCHIVES as ARCHIVE_LIST } from './archives.mjs';
+export { ARCHIVES } from './archives.mjs';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rand = (n) => {
   const bytes = new Uint8Array(n);
@@ -79,8 +84,25 @@ function drawOnce(round) {
  * choice are independent; the draw order is also the display order, so themes
  * from different packages are interleaved instead of being grouped by archive.
  */
-function drawCategories(round) {
-  return drawOnce(round);
+function drawCategories(round, archiveMode = 'mix') {
+  if (archiveMode === 'mix') return drawOnce(round);
+  // Сначала берём темы выбранного архива; если их меньше пяти на раунд,
+  // недостающие слоты добираем из остальных архивов.
+  const remaining = round.categories.map((category, index) => ({ category, index }));
+  const selected = [];
+  const take = (predicate) => {
+    const candidates = remaining.filter(predicate);
+    if (!candidates.length) return false;
+    const picked = candidates[rand(1)[0] % candidates.length];
+    selected.push(picked.index);
+    remaining.splice(remaining.findIndex((entry) => entry.index === picked.index), 1);
+    return true;
+  };
+  while (selected.length < CATEGORIES_PER_ROUND) {
+    if (take((entry) => archiveNumber(entry.category) === archiveMode)) continue;
+    if (!take(() => true)) break;
+  }
+  return selected;
 }
 
 /**
@@ -89,9 +111,9 @@ function drawCategories(round) {
  * Порядок карточек внутри темы не перемешивается: на табло цены идут
  * лесенкой по возрастанию номинала, как в классической «Своей игре».
  */
-function createShuffleState(deck) {
+function createShuffleState(deck, archiveMode = 'mix') {
   return {
-    categories: deck.rounds.map((round) => drawCategories(round)),
+    categories: deck.rounds.map((round) => drawCategories(round, archiveMode)),
     // Внутри темы вопросы всегда идут лесенкой по номиналу: на табло цены
     // растут сверху вниз (100–500 / 200–1000 / 300–1500), как в «Своей игре».
     questions: deck.rounds.map((round) => round.categories.map((category) =>
@@ -227,7 +249,9 @@ export function createRoom(code = randomToken(5)) {
     events: [],
     media: {},
     audioNonce: 0,
-    shuffle: createShuffleState(DECKS[DEFAULT_DECK_ID]),
+    // Источник тем для табло: 'mix' — случайный микс, 1..3 — один из .siq-архивов.
+    archiveMode: 'mix',
+    shuffle: createShuffleState(DECKS[DEFAULT_DECK_ID], 'mix'),
   };
   return room;
 }
@@ -263,7 +287,8 @@ export function normalizeRoom(room) {
     room.currentId = null;
     room.answerVisible = false;
     room.buzzOrder = [];
-    room.shuffle = createShuffleState(DECKS[DEFAULT_DECK_ID]);
+    room.archiveMode = normalizeArchiveMode(room.archiveMode);
+    room.shuffle = createShuffleState(DECKS[DEFAULT_DECK_ID], room.archiveMode);
     if (room.stage !== 'lobby' && room.stage !== 'results') room.stage = 'board';
     for (const t of room.teams || []) {
       t.buzzAt = null;
@@ -279,6 +304,7 @@ export function normalizeRoom(room) {
     room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
   }
   if (typeof room.modifierRevealed !== 'boolean') room.modifierRevealed = false;
+  room.archiveMode = normalizeArchiveMode(room.archiveMode);
   ensureShuffleState(room, DECKS[room.deckId]);
   // Rooms saved under the old 16-theme layout can point at a question that is
   // no longer on the active five-theme board. Do not expose that reserve card.
@@ -527,8 +553,6 @@ export function publicRoom(room, viewer = null) {
       return {
         id: `r${room.roundIndex}c${categoryIndex}`,
         name: category.name,
-        // Тема, в которой уже открывали вопрос, зафиксирована и не участвует в перестановке.
-        locked: category.questions.some((q) => room.answered.includes(q.id)),
         source: category.source || null,
         archive: archiveNumber(category),
         questions: order.map((questionIndex) => category.questions[questionIndex]).filter(Boolean).map(boardQuestion),
@@ -546,6 +570,9 @@ export function publicRoom(room, viewer = null) {
     joinPassword: isHost || viewer?.role === 'screen' ? room.joinPassword : null,
     roundCount: deck.rounds.length,
     categoriesPerRound: CATEGORIES_PER_ROUND,
+    // Источник тем: 'mix' или номер .siq-архива; список — для кнопки в углу.
+    archiveMode: normalizeArchiveMode(room.archiveMode),
+    archives: ARCHIVE_LIST,
     // Password entry is mandatory even for rooms saved before this feature.
     joinPasswordRequired: true,
     adminPasswordRequired: true,
@@ -878,27 +905,28 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       resetQuestionFlags(room);
       return ok;
     }
-    case 'host:swap-categories': {
+    case 'host:set-archive': {
       if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
-      
-      if (room.stage === 'question') return ok;
+      // Пока открыт вопрос или идёт финал, менять набор тем нельзя.
+      if (room.stage !== 'lobby' && room.stage !== 'board') return ok;
       const deck = DECKS[room.deckId];
       const round = deck.rounds[room.roundIndex];
-      const order = room.shuffle?.categories?.[room.roundIndex];
-      if (!round || !Array.isArray(order) || order.length !== CATEGORIES_PER_ROUND) return ok;
-      const first = Number(msg.first);
-      const second = Number(msg.second);
-      if (!Number.isInteger(first) || !Number.isInteger(second)) return ok;
-      if (first === second || first < 0 || second < 0 || first >= order.length || second >= order.length) return ok;
-      const firstCategory = round.categories[order[first]];
-      const secondCategory = round.categories[order[second]];
-      // Уже сыгранные вопросы менять нельзя: тема фиксируется, как только её открыли.
-      const started = (category) => category.questions.some((q) => room.answered.includes(q.id));
-      if (!firstCategory || !secondCategory) return ok;
-      if (started(firstCategory) || started(secondCategory)) return ok;
-      [order[first], order[second]] = [order[second], order[first]];
-      pushEvent(room, 'system', `Темы поменялись местами: «${firstCategory.name}» ↔ «${secondCategory.name}»`);
-
+      if (!round) return ok;
+      const mode = normalizeArchiveMode(msg.archive ?? msg.archiveMode ?? msg.mode);
+      // В текущем раунде уже сыграны вопросы — набор тем зафиксирован.
+      const started = activeCategoryIndices(room, deck).some((categoryIndex) =>
+        (round.categories[categoryIndex]?.questions || []).some((q) => room.answered.includes(q.id)));
+      if (started) {
+        return { room, response: { t: 'error', message: 'В раунде уже сыграны вопросы — сменить архив можно перед началом раунда' } };
+      }
+      room.archiveMode = mode;
+      // Пересобираем табло текущего и всех будущих раундов из выбранного архива;
+      // сыгранные раунды и порядок карточек (лесенка номиналов) не трогаем.
+      deck.rounds.forEach((target, r) => {
+        if (r < room.roundIndex) return;
+        room.shuffle.categories[r] = drawCategories(target, mode);
+      });
+      pushEvent(room, 'system', `Темы: ${archiveLabel(mode)}`);
       return ok;
     }
     case 'host:next-round': {

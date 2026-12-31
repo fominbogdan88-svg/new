@@ -79,7 +79,7 @@ export default function AdminPanel({
   };
 
   return (
-    <div className="min-h-screen px-3 pb-6 pt-12 sm:px-6">
+    <div className="min-h-screen px-3 pb-24 pt-12 sm:px-6">
       <div className="ny-card mx-auto w-full max-w-6xl p-4 sm:p-6">
         <div className="relative mb-5 flex items-start justify-between gap-3 pr-2">
           <div>
@@ -151,35 +151,17 @@ export default function AdminPanel({
                       </div>
                     ))}
                   </div>
-                  {room.board.map((category, boardIndex) => (
+                  {room.board.map((category) => (
                     <div
                       key={category.id || category.name}
                       className="grid items-stretch gap-2 rounded-xl border border-[#c9a84c]/20 bg-[#0d2818]/60 p-2"
                       style={{ gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 3fr)' }}
                     >
-                      <div className="flex min-w-0 items-stretch gap-1">
-                        <div
-                          className="flex min-h-9 min-w-0 flex-1 items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-xs font-black leading-tight text-[#fff1d6] sm:text-sm"
-                          style={{ fontFamily: 'var(--font-heading)' }}
-                        >
-                          <span className="line-clamp-2 break-words" title={category.name}>{category.name}</span>
-                        </div>
-                        <div className="flex shrink-0 flex-col justify-center gap-1">
-                          {([['up', '↑', 'Поднять тему выше', boardIndex - 1], ['down', '↓', 'Опустить тему ниже', boardIndex + 1]] as const).map(([key, glyph, title, otherIndex]) => {
-                            const canSwap = !category.locked && otherIndex >= 0 && otherIndex < room.board.length && !room.board[otherIndex]?.locked;
-                            return (
-                              <button
-                                key={key}
-                                type="button"
-                                disabled={!canSwap}
-                                onClick={() => onAction({ t: 'host:swap-categories', first: boardIndex, second: otherIndex })}
-                                title={category.locked ? 'Тема уже начата — менять нельзя' : title}
-                                aria-label={category.locked ? 'Тема уже начата' : title}
-                                className="flex h-4 w-6 items-center justify-center rounded border border-[#c9a84c]/35 bg-[#c9a84c]/10 text-[10px] font-black text-[#c9a84c] transition enabled:hover:bg-[#c9a84c]/25 disabled:cursor-default disabled:opacity-25"
-                              >{glyph}</button>
-                            );
-                          })}
-                        </div>
+                      <div
+                        className="flex min-h-9 min-w-0 items-center justify-center rounded-lg border border-[#c9a84c]/35 bg-gradient-to-b from-[#6e1f24]/90 to-[#3d1216]/90 p-2 text-center text-xs font-black leading-tight text-[#fff1d6] sm:text-sm"
+                        style={{ fontFamily: 'var(--font-heading)' }}
+                      >
+                        <span className="line-clamp-2 break-words" title={category.name}>{category.name}</span>
                       </div>
                       <div
                         className="grid gap-1.5"
@@ -219,9 +201,6 @@ export default function AdminPanel({
                     </div>
                   ))}
                 </div>
-                <p className="px-2 text-[11px] leading-relaxed text-[#e8dcc8]/35">
-                  Кнопки ↑ ↓ у темы меняют её местами с соседней. Начатую тему (где уже открыли вопрос) менять нельзя.
-                </p>
                 <button
                   type="button"
                   onClick={() => onAction({ t: 'host:next-round' })}

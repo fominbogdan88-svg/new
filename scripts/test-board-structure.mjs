@@ -67,33 +67,44 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   console.log('✓ source cards open normally with their original text');
 }
 
-// Host can swap two untouched themes on the board; started themes stay put.
+// Corner button: the host switches which .siq archive the round's themes come from.
 {
-  const room = createRoom('SWAP-1');
+  const room = createRoom('ARCHIVE-1');
   const act = (msg, auth = host(room)) => handleAction(room, msg, auth);
   act({ t: 'host:start' });
-  room.stage = 'board';
-  const before = publicRoom(room, host(room)).board.map((category) => category.id);
-  const firstCard = publicRoom(room, host(room)).board[0].questions[0].id;
-  act({ t: 'host:swap-categories', first: 0, second: 1 });
-  const after = publicRoom(room, host(room)).board.map((category) => category.id);
-  assert.deepEqual(after, [before[1], before[0], ...before.slice(2)], 'two themes swap places');
-  // Уже открытый вопрос фиксирует тему: её нельзя менять местами.
-  act({ t: 'host:select', qId: publicRoom(room, host(room)).board[2].questions[0].id });
+  assert.equal(publicRoom(room, host(room)).archiveMode, 'mix');
+  assert.equal(publicRoom(room, host(room)).archives.length, 4, 'mix + three SIQ archives');
+  // Выбираем архив 2: почти все темы раунда — из него.
+  act({ t: 'host:set-archive', archive: 2 });
+  const archiveBoard = publicRoom(room, host(room)).board;
+  assert.equal(publicRoom(room, host(room)).archiveMode, 2);
+  assert.ok(archiveBoard.filter((category) => category.archive === 2).length >= 4,
+    'the chosen archive supplies the round themes');
+  // Каждая тема по-прежнему лесенка номиналов, тем ровно пять.
+  assert.equal(archiveBoard.length, CATEGORIES_PER_ROUND);
+  assert.equal(new Set(archiveBoard.map((category) => category.id)).size, CATEGORIES_PER_ROUND);
+  // Возврат к миксу снова даёт темы из разных архивов.
+  act({ t: 'host:set-archive', archive: 'mix' });
+  assert.equal(publicRoom(room, host(room)).archiveMode, 'mix');
+  // Как только в раунде сыгран вопрос, архив зафиксирован до следующего раунда.
+  act({ t: 'host:select', qId: publicRoom(room, host(room)).board[0].questions[0].id });
   act({ t: 'host:close' });
-  const board = publicRoom(room, host(room)).board;
-  assert.equal(board[2].locked, true, 'started theme is locked');
-  const current = board.map((category) => category.id);
-  act({ t: 'host:swap-categories', first: 2, second: 0 });
-  assert.deepEqual(publicRoom(room, host(room)).board.map((category) => category.id), current,
-    'a started theme cannot be swapped');
-  // Во время открытого вопроса перестановка запрещена целиком.
-  act({ t: 'host:select', qId: board[3].questions[0].id });
-  act({ t: 'host:swap-categories', first: 0, second: 1 });
+  const refused = act({ t: 'host:set-archive', archive: 1 });
+  assert.equal(refused.response?.t, 'error', 'archive is locked once the round has started');
+  assert.equal(publicRoom(room, host(room)).archiveMode, 'mix');
+  // Следующий раунд снова можно собрать из выбранного архива.
+  act({ t: 'host:next-round' });
+  act({ t: 'host:set-archive', archive: 3 });
+  const round2 = publicRoom(room, host(room));
+  assert.equal(round2.roundIndex, 1);
+  assert.ok(round2.board.filter((category) => category.archive === 3).length >= 4,
+    'the next round takes themes from the chosen archive');
+  // Во время вопроса смена архива не проходит.
+  act({ t: 'host:select', qId: round2.board[0].questions[0].id });
+  act({ t: 'host:set-archive', archive: 1 });
+  assert.equal(publicRoom(room, host(room)).archiveMode, 3, 'no archive change while a question is open');
   act({ t: 'host:close' });
-  assert.deepEqual(publicRoom(room, host(room)).board.map((category) => category.id), current,
-    'no swaps while a question is open');
-  console.log('✓ untouched themes can be swapped, started ones stay locked');
+  console.log('✓ corner button switches the theme archive and locks after the round starts');
 }
 
 // The «ЛОПАЕМ ШАРЫ» card is now +1000 to the first team that buzzes.

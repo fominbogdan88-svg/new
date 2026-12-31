@@ -3,6 +3,14 @@ import MEDIA from '../data/media.js';
 import { GAME_VERSION, ROOM_VERSION } from './version.mjs';
 import { normalizeArchiveMode, archiveLabel } from './archives.mjs';
 import { normalizeTheme, THEMES, DEFAULT_THEME } from './themes.mjs';
+import {
+  applyModifierAction,
+  createModifierState,
+  isSignFlipped,
+  modifierKindFor,
+  modifierView,
+  MODIFIER_KINDS,
+} from './modifiers.mjs';
 
 // В игре всегда один набор вопросов. Старые id колод остаются только для
 // совместимости с сохранёнными комнатами, но выбор колоды больше не существует.
@@ -28,6 +36,7 @@ export const ARCHIVE_WEIGHTS = Object.freeze([0.5, 0.25, 0.25]);
 import { ARCHIVES as ARCHIVE_LIST } from './archives.mjs';
 export { ARCHIVES } from './archives.mjs';
 export { THEMES } from './themes.mjs';
+export { MODIFIERS, MODIFIER_KINDS, MODIFIER_QUESTION_IDS } from './modifiers.mjs';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rand = (n) => {
   const bytes = new Uint8Array(n);
@@ -223,6 +232,8 @@ export function createRoom(code = randomToken(5)) {
     currentId: null,
     answerVisible: false,
     modifierRevealed: false,
+    // Отдельная механика модификатора текущего вопроса (см. shared/modifiers.mjs).
+    modifier: null,
     buzzBonus: { questionId: null, teamId: null, amount: 0 },
     finalThemeIndex: null,
     // Original deck indices still in the elimination pool and the audit trail.
@@ -308,6 +319,9 @@ export function normalizeRoom(room) {
     room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
   }
   if (typeof room.modifierRevealed !== 'boolean') room.modifierRevealed = false;
+  if (room.modifier && (typeof room.modifier !== 'object' || room.modifier.questionId !== room.currentId)) {
+    room.modifier = null;
+  }
   room.archiveMode = normalizeArchiveMode(room.archiveMode);
   room.theme = normalizeTheme(room.theme);
   ensureShuffleState(room, DECKS[room.deckId]);
@@ -332,6 +346,7 @@ function resetQuestionFlags(room) {
   room.buzzOrder = [];
   room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
   room.modifierRevealed = false;
+  room.modifier = null;
   for (const t of room.teams) {
     t.buzzAt = null;
     t.answer = '';
@@ -501,6 +516,8 @@ export function publicRoom(room, viewer = null) {
   const finalTurnTeam = room.stage === 'final-themes' ? currentFinalTeam(room) : null;
 
   const buzzBonus = room.buzzBonus || { questionId: null, teamId: null, amount: 0 };
+  // Механика модификатора текущего вопроса: правило видят все, применять может ведущий.
+  const modifier = modifierView(room.modifier, admin);
 
   const boardQuestion = (q) => ({
     id: q.id,
@@ -590,6 +607,8 @@ export function publicRoom(room, viewer = null) {
     currentId: room.currentId,
     answerVisible: room.answerVisible,
     modifierRevealed: Boolean(room.modifierRevealed),
+    modifier: insider ? modifier : null,
+    modifierKinds: MODIFIER_KINDS,
     audioNonce: room.audioNonce || 0,
     finalThemeIndex: selectedFinalIndex,
     board,
@@ -710,6 +729,11 @@ function eliminateFinalTheme(room, msg, actorTeam, hostFallback = false) {
 export function handleAction(room, msg, auth = null, connectedSlots = null) {
   if (!room) return { room: null, response: { t: 'error', message: 'Комната не найдена' } };
   normalizeRoom(room);
+  // Признак начала вопроса: normalizeRoom может закрыть вопрос, если его
+  // карточки нет на активном табло. Такие «зависшие» команды не выполняем.
+  if (msg?.t === 'host:modifier' && room.stage !== 'question') {
+    return { room, response: { t: 'error', message: 'Сейчас нет открытого вопроса' } };
+  }
   const ok = { room, response: null };
   const isHost = () => auth?.role === 'host' && auth.token === room.hostToken;
   const teamOf = () => {
@@ -812,10 +836,31 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (!isActiveQuestion(room, deck, q.id)) return ok;
       room.currentId = q.id;
       room.answerVisible = false;
-      room.modifierRevealed = false;
       room.stage = 'question';
       resetQuestionFlags(room);
+      room.modifierRevealed = false;
+      // У карточки-модификатора своя механика: состояние создаётся сразу,
+      // но текст и действие открываются только после раскрытия карточки.
+      room.modifier = createModifierState(q.id);
       pushEvent(room, 'question', `Вопрос ${q.value}`);
+      return ok;
+    }
+    case 'host:modifier': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      if (room.stage !== 'question' || !room.modifier) return ok;
+      // Текст модификатора должен быть раскрыт до применения его механики.
+      if (!room.modifierRevealed) {
+        room.modifierRevealed = true;
+        pushEvent(room, 'reveal', 'Модификатор раскрыт');
+      }
+      const applied = applyModifierAction(room, msg);
+      if (applied.error) return { room, response: { t: 'error', message: applied.error } };
+      if (applied.text) pushEvent(room, 'modifier', applied.text, applied.teamId);
+      return ok;
+    }
+    case 'host:modifier-info': {
+      // Пульт может запросить правило модификатора без его применения.
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
       return ok;
     }
     case 'host:reveal-modifier': {
@@ -853,11 +898,13 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       const next = msg.verdict === 'correct' ? 'correct'
         : msg.verdict === 'wrong' ? 'wrong'
           : msg.verdict === 'zero' ? 'zero' : null;
-      const delta = verdictValue(q, next) - verdictValue(q, team.verdict);
+      // «Плюс на минус»: на этом вопросе верный ответ снимает очки, неверный — добавляет.
+      const flip = isSignFlipped(room) ? -1 : 1;
+      const delta = (verdictValue(q, next) - verdictValue(q, team.verdict)) * flip;
       team.verdict = next;
       team.score += delta;
       if (next === 'correct' || next === 'wrong') {
-        const value = verdictValue(q, next);
+        const value = verdictValue(q, next) * flip;
         pushEvent(room, next, `${team.name}: ${value > 0 ? '+' : '−'}${Math.abs(value)}`, team.id);
       } else if (next === 'zero') {
         pushEvent(room, 'score', `${team.name}: 0 · вердикт ноль`, team.id);
@@ -1120,6 +1167,14 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
           team.score += bonus;
           team.manuallyScored = true;
           room.buzzBonus = { questionId: q.id, teamId: team.id, amount: bonus };
+          // Механика «+1000 первому на кнопке» отработана — фиксируем результат.
+          if (room.modifier?.kind === 'buzz-bonus' && room.modifier.questionId === q.id) {
+            room.modifier.resolved = true;
+            room.modifier.result = {
+              text: `${team.emoji || ''} ${team.name}: +${bonus} · первый на кнопке`.trim(),
+              teamIds: [team.id],
+            };
+          }
           pushEvent(room, 'score', `${team.name}: +${bonus} · бонус за открытую ячейку`, team.id);
         }
       }

@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import {
   CATEGORIES_PER_ROUND,
   DECKS,
+  MODIFIERS,
+  MODIFIER_KINDS,
   activeQuestions,
   createRoom,
   handleAction,
@@ -178,11 +180,9 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   console.log('✓ «ЛОПАЕМ ШАРЫ» awards +1000 to the first buzzer');
 }
 
-// Source modifier cards are passive dots only: no automatic modifier state exists.
+// Every one of the eight source modifier cards has its own dedicated mechanic.
 {
-  const engine = readFileSync(new URL('../src/shared/engine.mjs', import.meta.url), 'utf8');
   const board = readFileSync(new URL('../src/components/GameBoard.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(engine, /immunity|auction|MODIFIER_MAP|modifierOnly|roundModifier/i);
   assert.match(board, /data-source-modifier/);
   const marked = deck.rounds.flatMap((round) => round.categories.flatMap((category) =>
     category.questions.filter((question) => question.sourceModifier).map((question) => question.id)));
@@ -200,11 +200,170 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   const bonusCard = deck.rounds[1].categories[3].questions.find((question) => question.id === 'siq1r2c4q4');
   assert.equal(bonusCard.question, '+1000 баллов команде, которая открыла вопрос');
   assert.equal(bonusCard.buzzBonus, 1000);
-  const view = publicRoom(createRoom('CLEAN'), host(createRoom('CLEAN')));
-  for (const key of ['modifier', 'modifierOnly', 'roundModifier', 'immunityTeamId', 'event']) {
-    assert.equal(key in view, false, `${key} must not be exposed`);
+
+  // Every modifier id maps to its own kind — no two cards share a mechanic.
+  const kinds = marked.map((id) => MODIFIERS[id]);
+  assert.ok(kinds.every(Boolean), 'every modifier card has a mechanic');
+  assert.equal(new Set(kinds).size, marked.length, 'each modifier has its own logic');
+  assert.equal(Object.keys(MODIFIER_KINDS).length, marked.length, 'all eight kinds are described');
+
+  const openModifier = (code, id) => {
+    const card = deck.rounds.flatMap((round, roundIndex) => round.categories
+      .flatMap((category, categoryIndex) => category.questions
+        .map((question, questionIndex) => ({ id: question.id, roundIndex, categoryIndex, questionIndex }))))
+      .find((item) => item.id === id);
+    const room = createRoom(code);
+    room.stage = 'board';
+    room.roundIndex = card.roundIndex;
+    room.teams.forEach((team) => { team.claimed = true; });
+    room.shuffle.categories[card.roundIndex] = [
+      card.categoryIndex,
+      ...room.shuffle.categories[card.roundIndex].filter((index) => index !== card.categoryIndex).slice(0, 4),
+    ];
+    room.shuffle.questions[card.roundIndex][card.categoryIndex] = [
+      card.questionIndex,
+      ...[0, 1, 2, 3, 4].filter((index) => index !== card.questionIndex),
+    ];
+    handleAction(room, { t: 'host:select', qId: id }, host(room));
+    return room;
+  };
+  const apply = (room, payload) => handleAction(room, { t: 'host:modifier', ...payload }, host(room));
+  const score = (room) => room.teams.map((team) => team.score);
+
+  // 1. «Подкуп соседа» (siq1r1c3q3): поделился — +1000 обоим, пожадничал — −1000.
+  {
+    const room = openModifier('MOD-BRIBE', 'siq1r1c3q3');
+    room.buzzOrder = ['t1'];
+    const opened = publicRoom(room, host(room));
+    assert.equal(opened.modifier.kind, 'bribe');
+    assert.equal(opened.modifier.resolved, false);
+    assert.equal(opened.modifier.canApply, true);
+    assert.equal(apply(room, { kind: 'bribe', teamId: 't1', choice: 'generous' }).response, null);
+    assert.deepEqual(score(room), [1000, 1000, 0]);
+    assert.equal(publicRoom(room, host(room)).modifier.resolved, true);
+    assert.equal(publicRoom(room, host(room)).modifier.result.teamIds.length, 2);
+    assert.equal(apply(room, { kind: 'bribe', teamId: 't1', choice: 'greedy' }).response.t, 'error',
+      'a modifier can only be applied once');
+    const greedy = openModifier('MOD-BRIBE-2', 'siq1r1c3q3');
+    greedy.buzzOrder = ['t1'];
+    apply(greedy, { kind: 'bribe', teamId: 't1', choice: 'greedy' });
+    assert.deepEqual(score(greedy), [-1000, 0, 0]);
   }
-  console.log('✓ exactly eight source cards carry a passive dot; no automatic modifier state exists');
+
+  // 2. «Поменяйтесь баллами» (siq3r1c16q3): два соседа меняются счётом.
+  {
+    const room = openModifier('MOD-SWAP', 'siq3r1c16q3');
+    room.teams[0].score = 500;
+    room.teams[1].score = 1200;
+    assert.equal(publicRoom(room, host(room)).modifier.kind, 'swap');
+    assert.equal(apply(room, { kind: 'swap', teamId: 't1', targetId: 't2' }).response, null);
+    assert.deepEqual(score(room), [1200, 500, 0]);
+    assert.equal(apply(room, { kind: 'swap', teamId: 't1', targetId: 't2' }).response.t, 'error',
+      'an already applied modifier is not applied twice');
+  }
+
+  // 3. «+1000 первому на кнопке» (siq1r2c4q4): автоматически, вручную не применяется.
+  {
+    const room = openModifier('MOD-BUZZ', 'siq1r2c4q4');
+    assert.equal(publicRoom(room, host(room)).modifier.kind, 'buzz-bonus');
+    assert.equal(apply(room, { kind: 'buzz-bonus' }).response.t, 'error',
+      'the buzz bonus is automatic');
+    // В комнате уже три команды — берём готовую сессию второй команды.
+    const team = { role: 'team', teamId: 't2', token: 'test-token-t2' };
+    room.teams[1].token = team.token;
+    handleAction(room, { t: 'team:buzz' }, team);
+    assert.equal(room.teams[1].score, 1000);
+    assert.equal(publicRoom(room, host(room)).modifier.resolved, true);
+    assert.deepEqual(publicRoom(room, host(room)).modifier.result.teamIds, ['t2']);
+  }
+
+  // 4. «Дальний от ведущего» (siq1r2c5q1): −1000 третьей команде по умолчанию.
+  {
+    const room = openModifier('MOD-FAR', 'siq1r2c5q1');
+    room.teams[0].score = 200;
+    room.teams[1].score = 300;
+    room.teams[2].score = 400;
+    assert.equal(publicRoom(room, host(room)).modifier.kind, 'far-penalty');
+    apply(room, { kind: 'far-penalty' });
+    assert.deepEqual(score(room), [200, 300, -600]);
+    const chosen = openModifier('MOD-FAR-2', 'siq1r2c5q1');
+    apply(chosen, { kind: 'far-penalty', teamId: 't1' });
+    assert.deepEqual(score(chosen), [-1000, 0, 0]);
+  }
+
+  // 5. «Плюс на минус» (siq3r2c12q2): верный ответ снимает очки, неверный — добавляет.
+  {
+    const room = openModifier('MOD-SIGN', 'siq3r2c12q2');
+    const value = deck.rounds.flatMap((round) => round.categories.flatMap((category) => category.questions))
+      .find((question) => question.id === 'siq3r2c12q2').value;
+    assert.equal(publicRoom(room, host(room)).modifier.kind, 'sign-flip');
+    apply(room, { kind: 'sign-flip' });
+    handleAction(room, { t: 'host:verdict', teamId: 't1', verdict: 'correct' }, host(room));
+    handleAction(room, { t: 'host:verdict', teamId: 't2', verdict: 'wrong' }, host(room));
+    assert.deepEqual(score(room), [-value, value, 0]);
+  }
+
+  // 6. «Обмен очками» (siq1r3c3q4): получатель вопроса и передавший меняются счётом.
+  {
+    const room = openModifier('MOD-EXCH', 'siq1r3c3q4');
+    room.teams[0].score = 300;
+    room.teams[1].score = 1000;
+    assert.equal(publicRoom(room, host(room)).modifier.kind, 'exchange');
+    apply(room, { kind: 'exchange', teamId: 't1', targetId: 't2' });
+    assert.deepEqual(score(room), [1000, 300, 0]);
+  }
+
+  // 7. «Забери 1000» (siq3r3c13q1): +1000 одному, −1000 другому.
+  {
+    const room = openModifier('MOD-STEAL', 'siq3r3c13q1');
+    room.teams[0].score = 1200;
+    room.teams[1].score = 400;
+    assert.equal(publicRoom(room, host(room)).modifier.kind, 'steal');
+    apply(room, { kind: 'steal', teamId: 't2', targetId: 't1' });
+    assert.deepEqual(score(room), [200, 1400, 0]);
+    assert.equal(apply(room, { kind: 'steal', teamId: 't2', targetId: 't2' }).response.t, 'error');
+  }
+
+  // 8. «Охладить лидера» (siq3r3c14q4): −1000 лидеру; при ничьей ведущий выбирает.
+  {
+    const room = openModifier('MOD-LEADER', 'siq3r3c14q4');
+    room.teams[0].score = 1500;
+    room.teams[1].score = 900;
+    assert.equal(publicRoom(room, host(room)).modifier.kind, 'leader-penalty');
+    apply(room, { kind: 'leader-penalty' });
+    assert.deepEqual(score(room), [500, 900, 0]);
+    const tie = openModifier('MOD-LEADER-2', 'siq3r3c14q4');
+    tie.teams[0].score = 1500;
+    tie.teams[1].score = 1500;
+    assert.equal(apply(tie, { kind: 'leader-penalty' }).response.t, 'error', 'a tie requires an explicit pick');
+    apply(tie, { kind: 'leader-penalty', teamId: 't2' });
+    assert.deepEqual(score(tie), [1500, 500, 0]);
+  }
+
+  // Only the host may apply a modifier; a team cannot change anyone's score.
+  {
+    const room = openModifier('MOD-AUTH', 'siq3r3c13q1');
+    const team = { role: 'team', teamId: 't1', token: 'team-token' };
+    room.teams[0].token = team.token;
+    assert.equal(handleAction(room, { t: 'host:modifier', kind: 'steal', teamId: 't1', targetId: 't2' }, team).response.t, 'error');
+    assert.deepEqual(score(room), [0, 0, 0]);
+    assert.equal(room.modifier.resolved, false);
+  }
+
+  // Modifier state belongs to the open question only: closing it clears the mechanic,
+  // and the rule is never exposed in a fresh lobby.
+  {
+    const room = openModifier('MOD-CLOSE', 'siq3r3c13q1');
+    assert.ok(publicRoom(room, host(room)).modifier);
+    handleAction(room, { t: 'host:close' }, host(room));
+    assert.equal(room.modifier, null);
+    assert.equal(publicRoom(room, host(room)).modifier, null);
+    const lobby = publicRoom(createRoom('MOD-LOBBY'), host(createRoom('MOD-LOBBY')));
+    for (const key of ['modifierOnly', 'roundModifier', 'immunityTeamId', 'event']) {
+      assert.equal(key in lobby, false, `${key} must not be exposed`);
+    }
+  }
+  console.log('✓ every one of the eight modifiers has its own mechanic and score effect');
 }
 
 console.log('\nALL BOARD STRUCTURE CHECKS PASSED ✅');

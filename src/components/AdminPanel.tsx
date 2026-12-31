@@ -8,6 +8,7 @@ import MediaManager from './MediaManager';
 import QRCode from './QRCode';
 import { toUiTeams, type RoomAccess, type RoomState } from '../types';
 import AnswerReview from './AnswerReview';
+import ModifierPanel from './ModifierPanel';
 import ScoreBoard from './ScoreBoard';
 import UpdateButton from './UpdateButton';
 import TeamManagement from './TeamManagement';
@@ -264,9 +265,18 @@ export default function AdminPanel({
                     {buzzerQueue && <div className="mt-1 text-xs text-[var(--cream)]/50">Очередь: {buzzerQueue}</div>}
                   </div>
                 )}
+                {room.modifier && room.modifier.questionId === question.id && (
+                  <ModifierPanel
+                    modifier={room.modifier}
+                    question={question}
+                    teams={hostTeams}
+                    firstBuzzerId={room.buzzOrder[0] || null}
+                    onApply={(payload) => onAction(payload)}
+                  />
+                )}
                 <AnswerReview
                   teams={hostTeams}
-                  questionValue={question.value}
+                  questionValue={room.modifier?.kind === 'sign-flip' ? -question.value : question.value}
                   onVerdict={(teamId, verdict) => onAction({ t: 'host:verdict', teamId, verdict })}
                 />
                 <button

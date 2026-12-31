@@ -455,6 +455,7 @@ export default function App() {
         {screen?.stage === 'question' && screen.question && (
           <QuestionView
             question={screen.question}
+            modifier={screen.modifier}
             teams={screen.teams}
             buzzOrder={screen.buzzOrder}
             showAnswer={screen.answerVisible}

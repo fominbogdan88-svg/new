@@ -6,7 +6,7 @@ import ScoreBoard from './ScoreBoard';
 import { toUiTeams } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedSlotOrder, fixedTeamOrder } from '../shared/team-order.mjs';
-import { isTeamWithResult, resultSummary, totalScore } from '../shared/results.mjs';
+import { isTeamWithResult, resultSummary, standingsOrder, totalScore } from '../shared/results.mjs';
 
 export function FinalThemeSelection({
   themes,
@@ -170,6 +170,8 @@ export function FinalQuestionView({
 export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onRestart?: () => void }) {
   const ordered = fixedTeamOrder(toUiTeams(room));
   const { ranked, topScore, winners } = resultSummary(ordered);
+  // Итоговое табло идёт по местам: победитель сверху.
+  const standings = standingsOrder(ordered);
   const hasWinners = winners.length > 0;
   const medal = (score: number) => ['🥇', '🥈', '🥉'][rankForScore(ranked, score) - 1];
   const subtitle = winners.length > 1
@@ -206,7 +208,7 @@ export function GameOver({ room, onRestart }: { room: { teams: RoomTeam[] }; onR
           </div>
 
           <div className="relative space-y-2 mb-8">
-            {ordered.map((team) => {
+            {standings.map((team) => {
               const isWinner = winners.some((winner) => winner.id === team.id);
               return (
                 <div

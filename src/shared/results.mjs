@@ -37,6 +37,24 @@ export function rankForScore(teams, score) {
 }
 
 /**
+ * Порядок команд для итогового табло: по местам (больше очков — выше).
+ * При равных очках порядок остаётся тем, что передан в teams (фиксированная
+ * посадка 3 → 2 → 1). Команды без результата (никто не подключался и очков
+ * нет) идут в конце, чтобы не занимать верхние строки.
+ * Исходный массив не меняется.
+ * @template {{ claimed?: boolean, manuallyScored?: boolean, score: number | string }} T
+ * @param {T[]} teams
+ * @returns {T[]}
+ */
+export function standingsOrder(teams) {
+  const indexed = teams.map((team, index) => ({ team, index }));
+  const players = indexed.filter((entry) => isTeamWithResult(entry.team));
+  const rest = indexed.filter((entry) => !isTeamWithResult(entry.team));
+  players.sort((a, b) => totalScore(b.team) - totalScore(a.team) || a.index - b.index);
+  return [...players, ...rest].map((entry) => entry.team);
+}
+
+/**
  * Calculate standings from the teams' total scores without changing the fixed
  * slot order supplied by the caller. Answer verdicts and connection status do
  * not participate in this calculation.

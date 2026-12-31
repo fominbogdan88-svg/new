@@ -39,9 +39,19 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Wrangler вызываем из зависимостей проекта (закреплён 3.114.17),
+      # чтобы не тянуть случайную версию и было видно понятную ошибку.
       - name: Deploy worker
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Не задан секрет CLOUDFLARE_API_TOKEN — добавь его в Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Не задан секрет CLOUDFLARE_ACCOUNT_ID — добавь его в Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          npx wrangler deploy

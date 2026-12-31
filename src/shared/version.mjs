@@ -1,3 +1,3 @@
 /** Бампится при обновлении игры: заставляет старые комнаты и клиенты обновиться. */
-export const GAME_VERSION = '2026-12-31-siq-clean-27';
+export const GAME_VERSION = '2026-12-31-siq-clean-28';
 export const ROOM_VERSION = 6;

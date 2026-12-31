@@ -7,7 +7,7 @@ import { playTone } from '../lib/sound';
 import type { RoomEvent, RoomState } from '../types';
 import { rankForScore } from '../utils/ranking';
 import { fixedSlotOrder } from '../shared/team-order.mjs';
-import { isTeamWithResult, totalScore } from '../shared/results.mjs';
+import { isTeamWithResult, standingsOrder, totalScore } from '../shared/results.mjs';
 
 const EMOJIS = ['🦊', '⚡', '🐼', '🚀', '🔥', '🐸', '👾', '🎧', '💎', '🍕', '🦈', '🐉'];
 
@@ -108,6 +108,8 @@ export default function TeamPhone({
   const buzzRank = useMemo(() => (me && room ? room.buzzOrder.indexOf(me.id) : -1), [me, room]);
   const displayTeams = useMemo(() => (room ? fixedSlotOrder(room.teams) : []), [room]);
   const ranked = useMemo(() => displayTeams.filter(isTeamWithResult), [displayTeams]);
+  // Итоговое табло — по местам: победитель сверху, а не в порядке посадки.
+  const standings = useMemo(() => standingsOrder(displayTeams), [displayTeams]);
   const recentEvents: RoomEvent[] = room ? room.events.slice(-5).reverse() : [];
 
   if (!me || !room) {
@@ -598,7 +600,7 @@ export default function TeamPhone({
         <div className="ny-card mb-4 animate-slide-up p-5 text-center">
           <Trophy className="w-12 h-12 text-[var(--gold)] mx-auto mb-2" />
           <h2 className="text-2xl font-black text-[var(--gold)] mb-3">Игра окончена!</h2>
-          {displayTeams.map((t) => (
+          {standings.map((t) => (
             <div key={t.id} className={`flex items-center gap-2 rounded-xl p-2.5 mb-1.5 ${t.id === me.id ? 'bg-[var(--gold)]/15 border border-[var(--gold)]/30' : 'bg-[var(--surface)]/50'}`}>
               <span className="text-xl">{isTeamWithResult(t) ? ['🥇', '🥈', '🥉'][rankForScore(ranked, totalScore(t)) - 1] : '—'}</span>
               <span>{t.emoji}</span>

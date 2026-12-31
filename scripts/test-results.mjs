@@ -10,6 +10,7 @@ import {
   isTeamWithResult,
   rankForScore,
   resultSummary,
+  standingsOrder,
   totalScore,
 } from '../src/shared/results.mjs';
 
@@ -33,6 +34,27 @@ assert.equal(rankForScore(summary.ranked, 600), 1);
 assert.equal(rankForScore(summary.ranked, 500), 2);
 assert.ok(summary.ranked.every(isTeamWithResult));
 console.log('✓ manually awarded scores are ranked without phone connections');
+
+// Итоговое табло идёт по местам: победитель сверху, а не в порядке посадки 3 → 2 → 1.
+{
+  const board = createRoom('STANDINGS');
+  const boardHost = { role: 'host', token: board.hostToken };
+  handleAction(board, { t: 'host:score', teamId: 't1', delta: 1600 }, boardHost);
+  handleAction(board, { t: 'host:score', teamId: 't2', delta: 1000 }, boardHost);
+  handleAction(board, { t: 'host:score', teamId: 't3', delta: -1000 }, boardHost);
+  const fixedOrder = fixedSlotOrder(publicRoom(board, screen).teams);
+  assert.deepEqual(fixedOrder.map((team) => team.id), ['t3', 't2', 't1'],
+    'fixed seating order is unchanged');
+  assert.deepEqual(standingsOrder(fixedOrder).map((team) => team.id), ['t1', 't2', 't3'],
+    'final standings show the winner on top');
+  assert.deepEqual(standingsOrder(fixedOrder).map((team) => team.score), [1600, 1000, -1000]);
+  // Никто не нажимал кнопку — команды без результата уходят вниз, порядок среди них сохраняется.
+  const idle = createRoom('STANDINGS-IDLE');
+  handleAction(idle, { t: 'host:score', teamId: 't2', delta: 300 }, { role: 'host', token: idle.hostToken });
+  const idleOrder = fixedSlotOrder(publicRoom(idle, screen).teams);
+  assert.deepEqual(standingsOrder(idleOrder).map((team) => team.id), ['t2', 't3', 't1']);
+  console.log('✓ final standings are ordered by place, not by seating');
+}
 
 // Equal top scores share first place; the next team has competition rank 3.
 room.teams[1].score = 600;

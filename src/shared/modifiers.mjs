@@ -95,11 +95,32 @@ export function createModifierState(questionId) {
   return { questionId, kind, resolved: false, result: null };
 }
 
-/** Состояние модификатора для клиентов (пульт, экран, телефон). */
-export function modifierView(state, admin = false) {
+/**
+ * Состояние модификатора для клиентов (пульт, экран, телефон).
+ * Пока карточка закрыта заглушкой «❄ Модификатор», её механика не раскрывается:
+ * клиенты получают только факт «карточка ещё закрыта».
+ */
+export function modifierView(state, admin = false, revealed = true) {
   if (!state) return null;
   const info = MODIFIER_KINDS[state.kind] || { title: state.kind, rule: '', actor: 'auto' };
+  if (!revealed) {
+    // Карточка ещё закрыта заглушкой: клиенты не узнают ни вид механики,
+    // ни его текст — только что карточка «ещё закрыта».
+    return {
+      questionId: state.questionId,
+      kind: null,
+      title: 'Модификатор',
+      rule: 'Текст откроется после нажатия кнопки.',
+      actor: 'auto',
+      revealed: false,
+      resolved: false,
+      awaitingHost: false,
+      result: null,
+      canApply: false,
+    };
+  }
   return {
+    revealed: true,
     questionId: state.questionId,
     kind: state.kind,
     title: info.title,
@@ -127,6 +148,12 @@ export function seatOrder(room) {
   const ids = (room.teams || []).map((team) => team.id);
   const saved = Array.isArray(room.seats) ? room.seats.filter((id) => ids.includes(id)) : [];
   const order = [...saved];
+  // Пока ведущий не задал разсадку, порядок «слева направо» — тот же, что
+  // всегда показывал экран: команда 3 слева, команда 2 в центре, команда 1 справа.
+  const fallback = [...(room.teams || [])]
+    .sort((a, b) => (b.slot ?? 0) - (a.slot ?? 0))
+    .map((team) => team.id);
+  for (const id of fallback) if (!order.includes(id) && ids.includes(id)) order.push(id);
   for (const id of ids) if (!order.includes(id)) order.push(id);
   return order;
 }
@@ -236,6 +263,8 @@ export function applyTeamModifier(room, team, msg = {}) {
   if (buzzer && buzzer.id !== actor.id) {
     return { error: 'Решает команда, которая открыла ячейку' };
   }
+  // Кнопку ещё не нажимали — открывшей считается команда, которая решает.
+  if (!buzzer) room.buzzOrder = [actor.id, ...(room.buzzOrder || []).filter((id) => id !== actor.id)];
   if (state.resolved) return { error: 'Модификатор уже применён' };
 
   if (state.kind === 'gift') {
@@ -355,6 +384,8 @@ export function isSignFlipped(room) {
   return Boolean(
     room?.modifier &&
     room.modifier.kind === 'sign-flip' &&
-    room.modifier.questionId === room.currentId,
+    room.modifier.questionId === room.currentId &&
+    // Пока карточка закрыта заглушкой, знак ещё не перевернулся.
+    (room.modifierRevealed ?? true),
   );
 }

@@ -256,9 +256,16 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   {
     const room = openModifier('MOD-BRIBE', 'siq1r1c3q3');
     room.buzzOrder = ['t1'];
+    // Пока карточка закрыта заглушкой, механика не утекает к клиентам.
+    const hidden = publicRoom(room, host(room)).modifier;
+    assert.equal(hidden.revealed, false);
+    assert.equal(hidden.kind, null, 'the mechanic is not leaked before the card is revealed');
+    assert.equal(hidden.result, null);
+    // И решение команды до раскрытия не принимается.
+    assert.equal(teamAct(room, 0, { t: 'team:modifier', kind: 'bribe', choice: 'generous' }).response.t, 'error');
+    reveal(room);
     assert.equal(publicRoom(room, host(room)).modifier.kind, 'bribe');
     assert.equal(publicRoom(room, host(room)).modifier.actor, 'team');
-    reveal(room);
     // Решение принимает только команда, открывшая ячейку.
     assert.equal(teamAct(room, 1, { t: 'team:modifier', kind: 'bribe', choice: 'generous' }).response.t,
       'error', 'another team cannot decide for the opener');
@@ -273,6 +280,11 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     reveal(greedy);
     teamAct(greedy, 0, { t: 'team:modifier', kind: 'bribe', choice: 'greedy' });
     assert.deepEqual(score(greedy), [-1000, 0, 0]);
+    // Кнопку ещё никто не нажимал — решает та команда, которая нажала «раскрыть».
+    const noBuzz = openModifier('MOD-BRIBE-3', 'siq1r1c3q3');
+    reveal(noBuzz);
+    assert.equal(teamAct(noBuzz, 2, { t: 'team:modifier', kind: 'bribe', choice: 'greedy' }).response, null);
+    assert.deepEqual(score(noBuzz), [0, 0, -1000]);
   }
 
   // 2. «Поменяйтесь баллами слева на право» (siq3r1c16q3): автоматически по кругу вправо.
@@ -281,8 +293,8 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     room.teams[0].score = 100;
     room.teams[1].score = 300;
     room.teams[2].score = 500;
-    assert.equal(publicRoom(room, host(room)).modifier.actor, 'auto');
     reveal(room);
+    assert.equal(publicRoom(room, host(room)).modifier.actor, 'auto');
     // Каждый получает баллы соседа слева: 1←2, 2←3, 3←1.
     assert.deepEqual(score(room), [500, 100, 300]);
     assert.equal(publicRoom(room, host(room)).modifier.resolved, true);
@@ -294,6 +306,7 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   // 3. «+1000 первому на кнопке» (siq1r2c4q4): автоматически, вручную не применяется.
   {
     const room = openModifier('MOD-BUZZ', 'siq1r2c4q4');
+    reveal(room);
     assert.equal(publicRoom(room, host(room)).modifier.kind, 'buzz-bonus');
     assert.equal(apply(room, { kind: 'buzz-bonus' }).response.t, 'error', 'the buzz bonus is automatic');
     handleAction(room, { t: 'team:buzz' }, teamAuth(room, 1));
@@ -308,8 +321,8 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     room.teams[0].score = 200;
     room.teams[1].score = 300;
     room.teams[2].score = 400;
-    assert.equal(publicRoom(room, host(room)).modifier.actor, 'host');
     reveal(room);
+    assert.equal(publicRoom(room, host(room)).modifier.actor, 'host');
     // Без явного выбора берётся тот, кто дальше всех от ведущего (последний в разсадке).
     assert.equal(apply(room, { kind: 'far-penalty' }).response, null);
     assert.deepEqual(score(room), [200, 300, -600]);
@@ -324,21 +337,29 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     const room = openModifier('MOD-SIGN', 'siq3r2c12q2');
     const value = deck.rounds.flatMap((round) => round.categories.flatMap((category) => category.questions))
       .find((question) => question.id === 'siq3r2c12q2').value;
-    assert.equal(publicRoom(room, host(room)).modifier.actor, 'auto');
     reveal(room);
+    assert.equal(publicRoom(room, host(room)).modifier.actor, 'auto');
     handleAction(room, { t: 'host:verdict', teamId: 't1', verdict: 'correct' }, host(room));
     handleAction(room, { t: 'host:verdict', teamId: 't2', verdict: 'wrong' }, host(room));
     assert.deepEqual(score(room), [-value, value, 0]);
     assert.equal(publicRoom(room, host(room)).modifier.resolved, true);
+    // Вердикт, поставленный до раскрытия, переворачивается вместе с карточкой.
+    const early = openModifier('MOD-SIGN-EARLY', 'siq3r2c12q2');
+    handleAction(early, { t: 'host:verdict', teamId: 't1', verdict: 'correct' }, host(early));
+    assert.deepEqual(score(early), [value, 0, 0], 'before the card is revealed the sign is normal');
+    reveal(early);
+    assert.deepEqual(score(early), [-value, 0, 0], 'revealing the card flips earlier verdicts too');
+    handleAction(early, { t: 'host:verdict', teamId: 't1', verdict: null }, host(early));
+    assert.deepEqual(score(early), [0, 0, 0], 'the flipped verdict can still be removed');
   }
 
   // 6. «Подарок» (siq1r3c3q4): открывшая команда просто получает +1000.
   {
     const room = openModifier('MOD-GIFT', 'siq1r3c3q4');
     room.buzzOrder = ['t2'];
+    reveal(room);
     assert.equal(publicRoom(room, host(room)).modifier.kind, 'gift');
     assert.equal(publicRoom(room, host(room)).modifier.actor, 'team');
-    reveal(room);
     assert.equal(publicRoom(room, host(room)).modifier.title, 'Подарок');
     assert.equal(teamAct(room, 1, { t: 'team:modifier', kind: 'gift' }).response, null);
     assert.deepEqual(score(room), [0, 1000, 0]);
@@ -351,8 +372,8 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     room.teams[0].score = 1200;
     room.teams[1].score = 400;
     room.buzzOrder = ['t1'];
-    assert.equal(publicRoom(room, host(room)).modifier.actor, 'team');
     reveal(room);
+    assert.equal(publicRoom(room, host(room)).modifier.actor, 'team');
     // Забрать у себя нельзя.
     assert.equal(teamAct(room, 0, { t: 'team:modifier', kind: 'steal', targetId: 't1' }).response.t, 'error');
     assert.equal(teamAct(room, 0, { t: 'team:modifier', kind: 'steal', targetId: 't2' }).response, null);
@@ -365,8 +386,8 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     const room = openModifier('MOD-LEADER', 'siq3r3c14q4');
     room.teams[0].score = 1500;
     room.teams[1].score = 900;
-    assert.equal(publicRoom(room, host(room)).modifier.actor, 'auto');
     reveal(room);
+    assert.equal(publicRoom(room, host(room)).modifier.actor, 'auto');
     assert.deepEqual(score(room), [500, 900, 0]);
     assert.equal(publicRoom(room, host(room)).modifier.resolved, true);
     const tie = openModifier('MOD-LEADER-2', 'siq3r3c14q4');
@@ -392,7 +413,9 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
     const room = createRoom('SEATS-1');
     room.stage = 'board';
     const defaults = publicRoom(room, host(room)).seats;
-    assert.deepEqual(defaults, ['t1', 't2', 't3'], 'default seating order follows team slots');
+    // Пока ведущий не задал разсадку, порядок слева направо совпадает с табло:
+    // команда 3 слева, команда 2 в центре, команда 1 справа.
+    assert.deepEqual(defaults, ['t3', 't2', 't1'], 'default seating order matches the board layout');
     assert.equal(handleAction(room, { t: 'host:set-seats', seats: ['t3', 't1'] }, host(room)).response.t, 'error',
       'all three teams are required');
     assert.equal(handleAction(room, { t: 'host:set-seats', seats: ['t3', 't3', 't1'] }, host(room)).response.t, 'error',

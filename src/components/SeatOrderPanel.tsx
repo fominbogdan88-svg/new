@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { RoomTeam } from '../types';
 
 interface Props {
@@ -18,11 +18,14 @@ export default function SeatOrderPanel({ teams, seats, editable, onAction }: Pro
   const ordered = [...teams].sort((a, b) => a.slot - b.slot);
   const current = seats.length === teams.length ? seats : ordered.map((team) => team.id);
   const [draft, setDraft] = useState<string[]>(current);
-  // Разсадка могла измениться на сервере — подхватываем актуальную.
-  const same = draft.length === current.length && draft.every((id, index) => id === current[index]);
-  const order = same ? draft : current;
+  // Разсадка на сервере изменилась (сохранили или пришла из комнаты) — берём её.
+  const serverSeats = current.join(',');
+  useEffect(() => { setDraft(current); }, [serverSeats]);
+  const order = draft.length === teams.length ? draft : current;
+  const same = order.length === current.length && order.every((id, index) => id === current[index]);
 
   const move = (index: number, delta: number) => {
+    if (!editable) return;
     const next = [...order];
     const target = index + delta;
     if (target < 0 || target >= next.length) return;
@@ -35,7 +38,7 @@ export default function SeatOrderPanel({ teams, seats, editable, onAction }: Pro
     onAction({ t: 'host:set-seats', seats: order });
   };
 
-  const dirty = !same && draft.length === current.length;
+  const dirty = !same;
   const label = (id: string) => {
     const team = teams.find((item) => item.id === id);
     return team ? `${team.emoji} ${team.name}` : id;

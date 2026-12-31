@@ -40,14 +40,14 @@ export default function ArchiveCornerButton({ mode, options, locked = false, loc
         >
           <div className="mb-2 flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-xs font-black uppercase tracking-wider text-[#f1d67f]">Темы раунда</div>
-              <div className="mt-0.5 text-[11px] text-[#e8dcc8]/55">Откуда брать пять тем на табло</div>
+              <div className="text-xs font-black uppercase tracking-wider text-[var(--gold-soft)]">Темы раунда</div>
+              <div className="mt-0.5 text-[11px] text-[var(--cream)]/55">Откуда брать пять тем на табло</div>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Закрыть выбор архива"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/5 text-[#e8dcc8]/60 hover:bg-white/10"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/5 text-[var(--cream)]/60 hover:bg-white/10"
             >
               <X className="h-4 w-4" />
             </button>
@@ -69,13 +69,13 @@ export default function ArchiveCornerButton({ mode, options, locked = false, loc
                   data-archive-option={String(item.id)}
                   className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition ${
                     active
-                      ? 'border-[#f1d67f]/70 bg-[#c9a84c]/25 font-bold text-[#f1d67f]'
-                      : 'border-[#c9a84c]/25 bg-[#0d2818]/60 text-[#e8dcc8] enabled:hover:border-[#c9a84c]/60 enabled:hover:bg-[#0d2818]/90 disabled:opacity-40'
+                      ? 'border-[var(--gold-soft)]/70 bg-[var(--gold)]/25 font-bold text-[var(--gold-soft)]'
+                      : 'border-[var(--gold)]/25 bg-[var(--surface)]/60 text-[var(--cream)] enabled:hover:border-[var(--gold)]/60 enabled:hover:bg-[var(--surface)]/90 disabled:opacity-40'
                   }`}
                 >
                   <span className="min-w-0">
                     <span className="block truncate">{item.label}</span>
-                    <span className="block truncate text-[11px] font-normal text-[#e8dcc8]/50">{item.hint}</span>
+                    <span className="block truncate text-[11px] font-normal text-[var(--cream)]/50">{item.hint}</span>
                   </span>
                   {active && <span className="shrink-0 text-[10px] font-black uppercase tracking-wider">выбрано</span>}
                 </button>

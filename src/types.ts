@@ -157,6 +157,9 @@ export interface RoomState {
   /** Выбранный источник тем и список вариантов для кнопки в углу. */
   archiveMode?: ArchiveMode;
   archives?: ArchiveOption[];
+  /** Оформление сайта: общее для всех экранов комнаты, на игру не влияет. */
+  theme?: string;
+  themes?: { id: string; label: string; hint: string }[];
   audioNonce: number;
   board: BoardCategory[];
   question: RoomQuestion | null;

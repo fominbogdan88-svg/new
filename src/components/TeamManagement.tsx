@@ -31,13 +31,13 @@ export default function TeamManagement({ teams, onAction }: Props) {
   };
 
   return (
-    <details className="rounded-2xl border border-[#c9a84c]/20 bg-[#0d2818]/45 p-4">
-      <summary className="cursor-pointer text-sm font-bold uppercase tracking-wider text-[#e8dcc8]/60">
+    <details className="rounded-2xl border border-[var(--gold)]/20 bg-[var(--surface)]/45 p-4">
+      <summary className="cursor-pointer text-sm font-bold uppercase tracking-wider text-[var(--cream)]/60">
         Команды
       </summary>
       <div className="mt-3 space-y-2">
         {teams.map((team) => (
-          <div key={team.id} className="rounded-xl bg-[#0d2818]/70 p-3">
+          <div key={team.id} className="rounded-xl bg-[var(--surface)]/70 p-3">
             {editingId === team.id ? (
               <div className="flex items-center gap-2">
                 <input
@@ -50,7 +50,7 @@ export default function TeamManagement({ teams, onAction }: Props) {
                   maxLength={24}
                   autoFocus
                   aria-label={`Новое название: ${team.name}`}
-                  className="min-w-0 flex-1 rounded-lg border border-[#c9a84c]/40 bg-[#0d2818] px-3 py-2 text-[#e8dcc8]"
+                  className="min-w-0 flex-1 rounded-lg border border-[var(--gold)]/40 bg-[var(--surface)] px-3 py-2 text-[var(--cream)]"
                 />
                 <button
                   type="button"
@@ -62,17 +62,17 @@ export default function TeamManagement({ teams, onAction }: Props) {
                 <button
                   type="button"
                   onClick={() => setEditingId(null)}
-                  className="rounded-lg bg-white/10 p-2 text-[#e8dcc8]/60"
+                  className="rounded-lg bg-white/10 p-2 text-[var(--cream)]/60"
                   aria-label="Отменить переименование"
                 ><X className="h-4 w-4" /></button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold text-[#e8dcc8]">
+                  <div className="truncate text-sm font-semibold text-[var(--cream)]">
                     {team.emoji} {team.name}
                   </div>
-                  <div className="text-xs text-[#e8dcc8]/40">
+                  <div className="text-xs text-[var(--cream)]/40">
                     {!team.claimed
                       ? team.manuallyScored ? 'без телефона · очки ведущего' : 'без телефона'
                       : team.connected ? 'онлайн' : 'не в сети'}
@@ -81,7 +81,7 @@ export default function TeamManagement({ teams, onAction }: Props) {
                 <button
                   type="button"
                   onClick={() => startRename(team)}
-                  className="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-[#e8dcc8]/70 hover:bg-white/15"
+                  className="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-[var(--cream)]/70 hover:bg-white/15"
                 ><Edit3 className="mr-1 inline h-3.5 w-3.5" />Имя</button>
                 <button
                   type="button"

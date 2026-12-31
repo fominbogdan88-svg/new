@@ -12,6 +12,8 @@ import TeamPhone from './components/TeamPhone';
 import AdminLogin from './components/AdminLogin';
 import AdminPanel from './components/AdminPanel';
 import ArchiveCornerButton from './components/ArchiveCornerButton';
+import ThemeCornerButton from './components/ThemeCornerButton';
+import { applyTheme, loadTheme } from './utils/theme';
 import UpdateButton from './components/UpdateButton';
 import { toUiTeams, type RoomAccess, type RoomState } from './types';
 import { GAME_TITLE } from './data/meta';
@@ -78,9 +80,33 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Оформление: ведущий задаёт его для всей комнаты (видят все экраны сразу),
+  // а любой зритель может поставить своё локальное оформление — оно главнее.
+  const [localTheme, setLocalTheme] = useState<string>(() => loadTheme());
+  const [personalTheme, setPersonalTheme] = useState(false);
+  const theme = personalTheme ? localTheme : (room?.theme || localTheme);
+
+  // Оформление — только визуальный слой: ставим data-theme на <html> и
+  // запоминаем выбор в localStorage. Комната, очки и вопросы не меняются.
+  useEffect(() => { applyTheme(theme); }, [theme]);
+
+  /** Кнопка в углу: локально — сразу всем, ведущий ещё и на всю комнату. */
+  const selectTheme = useCallback((next: string) => {
+    setLocalTheme(next);
+    if (room && canControlRef.current) {
+      // Ведущий меняет оформление для всей комнаты: личный выбор не нужен.
+      setPersonalTheme(false);
+      sendRef.current({ t: 'host:set-theme', theme: next });
+      return;
+    }
+    // Зритель/команда: личное оформление только на этом устройстве.
+    setPersonalTheme(true);
+  }, [room]);
 
   const connRef = useRef<ShowConnection | null>(null);
   const lastSeq = useRef(0);
+  const canControlRef = useRef(false);
+  const sendRef = useRef<(msg: object) => void>(() => {});
 
   const connectTo = useCallback((url: string, token: string | null, handlers: Partial<Handlers>, view?: 'screen') => {
     connRef.current?.close();
@@ -100,6 +126,7 @@ export default function App() {
   }, []);
 
   const send = useCallback((msg: object) => connRef.current?.send(msg), []);
+  sendRef.current = send;
 
   /** Вход ведущего или общего экрана по коду комнаты. */
   const connectStaff = useCallback((target: 'admin' | 'screen', code: string, token: string) => {
@@ -182,6 +209,7 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0); }, [scrollStage, room?.roundIndex]);
 
   const canControl = authed && Boolean(controlToken);
+  canControlRef.current = canControl;
 
   // Кнопка в углу: сменить архив тем раунда. Доступна только ведущему и только
   // пока в текущем раунде не сыграно ни одного вопроса (и не открыт вопрос).
@@ -190,7 +218,7 @@ export default function App() {
   const roundStarted = Boolean(room?.board?.some((category) =>
     category.questions.some((item) => room.answered.includes(item.id))));
   const archiveLocked = Boolean(room && ((room.stage !== 'board' && room.stage !== 'lobby') || roundStarted));
-  const archiveButton = canControl && room ? (
+  const archiveButton = canControl && room && (mode === 'admin' || mode === 'screen') ? (
     <ArchiveCornerButton
       mode={archiveMode}
       options={archiveOptions}
@@ -296,7 +324,7 @@ export default function App() {
   if (mode === 'team') {
     return (
       <div className="relative min-h-screen overflow-x-hidden">
-        <Scenery />
+        <Scenery theme={theme} />
         <div className="relative z-10">
           <TeamPhone
             roomCodeFromUrl={urlCode}
@@ -313,6 +341,7 @@ export default function App() {
             onEliminate={(index) => send({ t: 'team:final-eliminate', index })}
           />
         </div>
+        <ThemeCornerButton theme={theme} onSelect={selectTheme} />
       </div>
     );
   }
@@ -340,7 +369,7 @@ export default function App() {
   if (mode === 'admin' && room && controlToken) {
     return (
       <div className="relative min-h-screen">
-        <Scenery />
+        <Scenery theme={theme} />
         <div className="relative z-10">
           <AdminPanel
             room={room}
@@ -358,6 +387,7 @@ export default function App() {
           />
         </div>
         {archiveButton}
+        <ThemeCornerButton theme={theme} onSelect={selectTheme} />
         {errorToast}
       </div>
     );
@@ -369,7 +399,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden" style={{ '--bar': screen ? '5.5rem' : '0px' } as React.CSSProperties}>
-      <Scenery />
+      <Scenery theme={theme} />
 
       <div className="relative z-10">
         {screen && (
@@ -377,19 +407,19 @@ export default function App() {
             <div className="title-gold hidden text-2xl md:block">🎄 {GAME_TITLE.toUpperCase()}</div>
             <div className="ml-auto flex items-center gap-2">
               <div className={`${barButton} ${
-                status === 'online' ? 'border-green-500/30 bg-[#0d2818]/85 text-green-400' : 'border-red-500/40 bg-[#0d2818]/85 text-red-300'
+                status === 'online' ? 'border-green-500/30 bg-[var(--surface)]/85 text-green-400' : 'border-red-500/40 bg-[var(--surface)]/85 text-red-300'
               }`}>
                 <Radio className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{status === 'online' ? 'ОНЛАЙН' : 'ПЕРЕПОДКЛЮЧЕНИЕ'}</span>
               </div>
               <UpdateButton compact serverVersion={screen.gameVersion} />
               <button onClick={() => setQrOpen(true)} title="Подключить команды"
-                className={`${barButton} border-[#c9a84c]/60 bg-[#0d2818]/85 text-[#f1d67f] hover:bg-[#1a3a2a]`}>
+                className={`${barButton} border-[var(--gold)]/60 bg-[var(--surface)]/85 text-[var(--gold-soft)] hover:bg-[var(--surface-2)]`}>
                 <QrCode className="h-4 w-4" />
                 <span className="tracking-widest">{screen.code}</span>
               </button>
               <button onClick={exit} title="Выйти в меню" aria-label="Выйти в меню"
-                className={`${barButton} border-white/10 bg-[#0d2818]/85 text-[#e8dcc8]/55 hover:border-red-400/50 hover:text-red-300`}>
+                className={`${barButton} border-white/10 bg-[var(--surface)]/85 text-[var(--cream)]/55 hover:border-red-400/50 hover:text-red-300`}>
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
@@ -456,6 +486,7 @@ export default function App() {
       </div>
 
       {archiveButton}
+      <ThemeCornerButton theme={theme} onSelect={selectTheme} />
       {errorToast}
 
       {/* QR modal during game */}
@@ -465,18 +496,18 @@ export default function App() {
             <button
               onClick={() => setQrOpen(false)}
               aria-label="Закрыть"
-              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-[#e8dcc8]/60 hover:bg-white/10"
+              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-[var(--cream)]/60 hover:bg-white/10"
             ><X className="h-4 w-4" /></button>
             <h2 className="title-gold mb-1 px-8 text-2xl">Подключение команд</h2>
-            <p className="mb-5 text-xs text-[#e8dcc8]/60">Сканируйте камерой или введите код на телефоне</p>
-            <div className="mb-4 inline-block rounded-2xl border-4 border-[#c9a84c]/70"><QRCode text={roomShareUrl(screen.code)} size={150} /></div>
-            <div className="mb-4 text-4xl font-black tracking-[0.25em] text-[#f1d67f]">{screen.code}</div>
+            <p className="mb-5 text-xs text-[var(--cream)]/60">Сканируйте камерой или введите код на телефоне</p>
+            <div className="mb-4 inline-block rounded-2xl border-4 border-[var(--gold)]/70"><QRCode text={roomShareUrl(screen.code)} size={150} /></div>
+            <div className="mb-4 text-4xl font-black tracking-[0.25em] text-[var(--gold-soft)]">{screen.code}</div>
             {screen.joinPassword && (
-              <div className="mb-4 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/60 px-3 py-2 text-sm text-[#e8dcc8]/70">
-                Пароль для команд: <b className="ml-1 tracking-widest text-[#f1d67f]">{screen.joinPassword}</b>
+              <div className="mb-4 rounded-xl border border-[var(--gold)]/25 bg-[var(--surface)]/60 px-3 py-2 text-sm text-[var(--cream)]/70">
+                Пароль для команд: <b className="ml-1 tracking-widest text-[var(--gold-soft)]">{screen.joinPassword}</b>
               </div>
             )}
-            <div className="mb-5 flex items-center justify-center gap-2 text-xs text-[#e8dcc8]/60">
+            <div className="mb-5 flex items-center justify-center gap-2 text-xs text-[var(--cream)]/60">
               <Users className="h-4 w-4" />
               Подключено команд: {screen.teams.filter((t) => t.claimed).length} из 3
             </div>

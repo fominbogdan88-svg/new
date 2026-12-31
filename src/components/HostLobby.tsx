@@ -37,21 +37,21 @@ export default function HostLobby({ room, onCreate, onOpen }: Props) {
             <div className="divider mt-3 text-sm font-semibold uppercase tracking-[0.25em]">Новогоднее шоу</div>
           </div>
 
-          <div className="relative mb-8 rounded-2xl border border-[#c9a84c]/25 bg-[#0d2818]/60 px-5 py-6 text-center">
-            <p className="text-lg font-bold text-[#e8dcc8]">{GAME_TITLE}</p>
-            <p className="mt-2 text-sm text-[#e8dcc8]/55">Все вопросы уже выбраны — выбор не нужен</p>
+          <div className="relative mb-8 rounded-2xl border border-[var(--gold)]/25 bg-[var(--surface)]/60 px-5 py-6 text-center">
+            <p className="text-lg font-bold text-[var(--cream)]">{GAME_TITLE}</p>
+            <p className="mt-2 text-sm text-[var(--cream)]/55">Все вопросы уже выбраны — выбор не нужен</p>
           </div>
 
           <button onClick={onCreate} className="btn-gold relative flex w-full items-center justify-center gap-3 rounded-2xl py-4 text-xl font-black">
             <Radio className="h-6 w-6" /> Создать комнату
           </button>
-          <button onClick={() => onOpen('admin')} className="relative mx-auto mt-4 flex items-center gap-2 text-sm font-semibold text-[#e8dcc8]/65 hover:text-[#f1d67f]">
+          <button onClick={() => onOpen('admin')} className="relative mx-auto mt-4 flex items-center gap-2 text-sm font-semibold text-[var(--cream)]/65 hover:text-[var(--gold-soft)]">
             <ShieldCheck className="h-4 w-4" /> Я ведущий — войти по коду
           </button>
-          <button onClick={() => onOpen('screen')} className="relative mx-auto mt-4 flex items-center gap-2 text-sm font-semibold text-[#e8dcc8]/65 hover:text-[#f1d67f]">
+          <button onClick={() => onOpen('screen')} className="relative mx-auto mt-4 flex items-center gap-2 text-sm font-semibold text-[var(--cream)]/65 hover:text-[var(--gold-soft)]">
             <Monitor className="h-4 w-4" /> Общий экран — показать по коду
           </button>
-          <button onClick={() => onOpen('play')} className="relative mx-auto mt-4 flex items-center gap-2 text-sm font-semibold text-[#e8dcc8]/65 hover:text-[#f1d67f]">
+          <button onClick={() => onOpen('play')} className="relative mx-auto mt-4 flex items-center gap-2 text-sm font-semibold text-[var(--cream)]/65 hover:text-[var(--gold-soft)]">
             <Smartphone className="h-4 w-4" /> Я игрок — войти по коду
           </button>
         </div>
@@ -71,31 +71,31 @@ export default function HostLobby({ room, onCreate, onOpen }: Props) {
         </div>
 
         <div className="relative flex flex-col sm:flex-row gap-6 items-center justify-center mb-8">
-          <div className="shrink-0 rounded-2xl border-4 border-[#c9a84c]/70 shadow-2xl">
+          <div className="shrink-0 rounded-2xl border-4 border-[var(--gold)]/70 shadow-2xl">
             <QRCode text={link} size={130} />
           </div>
           <div className="flex-1 w-full text-center sm:text-left">
-            <p className="text-[#e8dcc8]/50 text-xs uppercase tracking-widest mb-2">Код комнаты</p>
+            <p className="text-[var(--cream)]/50 text-xs uppercase tracking-widest mb-2">Код комнаты</p>
             <div className="flex justify-center sm:justify-start gap-1.5 mb-4">
               {room.code.split('').map((ch, i) => (
-                <span key={i} className="w-11 h-14 sm:w-12 flex items-center justify-center rounded-xl bg-[#0d2818] border-2 border-[#c9a84c]/50 text-[#c9a84c] text-3xl font-black">
+                <span key={i} className="w-11 h-14 sm:w-12 flex items-center justify-center rounded-xl bg-[var(--surface)] border-2 border-[var(--gold)]/50 text-[var(--gold)] text-3xl font-black">
                   {ch}
                 </span>
               ))}
             </div>
             {room.joinPassword && (
-              <div className="mb-3 rounded-xl border border-[#c9a84c]/25 bg-[#0d2818]/60 px-3 py-2 text-sm text-[#e8dcc8]/70">
-                Пароль для команд: <span className="ml-1 text-lg font-black tracking-widest text-[#c9a84c]">{room.joinPassword}</span>
+              <div className="mb-3 rounded-xl border border-[var(--gold)]/25 bg-[var(--surface)]/60 px-3 py-2 text-sm text-[var(--cream)]/70">
+                Пароль для команд: <span className="ml-1 text-lg font-black tracking-widest text-[var(--gold)]">{room.joinPassword}</span>
               </div>
             )}
-            <p className="text-[#e8dcc8]/70 text-sm mb-3">
+            <p className="text-[var(--cream)]/70 text-sm mb-3">
               Наведите камеру телефона на QR-код <br className="hidden sm:block" />
               или откройте ссылку и введите код
             </p>
             <div className="flex gap-2 justify-center sm:justify-start">
               <button
                 onClick={copy}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#c9a84c]/15 border border-[#c9a84c]/30 text-[#c9a84c] text-sm font-semibold hover:bg-[#c9a84c]/25 transition"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--gold)]/15 border border-[var(--gold)]/30 text-[var(--gold)] text-sm font-semibold hover:bg-[var(--gold)]/25 transition"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
@@ -105,7 +105,7 @@ export default function HostLobby({ room, onCreate, onOpen }: Props) {
         </div>
 
         <div className="relative mb-6">
-          <p className="text-[#e8dcc8]/50 text-xs uppercase tracking-widest mb-2 flex items-center gap-2">
+          <p className="text-[var(--cream)]/50 text-xs uppercase tracking-widest mb-2 flex items-center gap-2">
             <Users className="w-4 h-4" /> Команды ({room.teams.filter((t) => t.claimed).length}/3)
           </p>
           <div className="grid grid-cols-3 gap-2.5">
@@ -114,27 +114,27 @@ export default function HostLobby({ room, onCreate, onOpen }: Props) {
                 key={t.id}
                 className={`rounded-xl p-3 border text-center transition-all ${
                   t.claimed
-                    ? 'bg-[#0d2818]/90 border-[#c9a84c]/35'
-                    : 'bg-[#0d2818]/35 border-dashed border-[#c9a84c]/15'
+                    ? 'bg-[var(--surface)]/90 border-[var(--gold)]/35'
+                    : 'bg-[var(--surface)]/35 border-dashed border-[var(--gold)]/15'
                 }`}
               >
                 <div className="text-2xl mb-1">{t.claimed ? t.emoji : '📱'}</div>
-                <div className={`text-sm font-bold truncate ${t.claimed ? 'text-[#e8dcc8]' : 'text-[#e8dcc8]/30'}`}>
+                <div className={`text-sm font-bold truncate ${t.claimed ? 'text-[var(--cream)]' : 'text-[var(--cream)]/30'}`}>
                   {t.claimed ? t.name : `Место ${t.slot + 1}`}
                 </div>
                 <div className="text-[11px] mt-1">
                   {t.claimed
                     ? t.connected
                       ? <span className="text-green-400">● на связи</span>
-                      : <span className="text-[#c9a84c]/50">○ отключена</span>
-                    : <span className="text-[#e8dcc8]/25">ждём...</span>}
+                      : <span className="text-[var(--gold)]/50">○ отключена</span>
+                    : <span className="text-[var(--cream)]/25">ждём...</span>}
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        <p className="relative text-center text-sm font-semibold text-[#e8dcc8]/65">Ведущий скоро начнёт шоу…</p>
+        <p className="relative text-center text-sm font-semibold text-[var(--cream)]/65">Ведущий скоро начнёт шоу…</p>
       </div>
     </div>
   );

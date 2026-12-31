@@ -18,7 +18,13 @@ export default function Confetti() {
     resize();
     window.addEventListener('resize', resize);
 
-    const colors = ['#c9a84c', '#daa520', '#e74c3c', '#2ecc71', '#3498db', '#f39c12', '#e91e63', '#fff'];
+    // Цвета конфетти берём из активной темы оформления (CSS-переменные).
+    const readVar = (name: string, fallback: string) =>
+      getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    const colors = [
+      readVar('--gold', '#c9a84c'), readVar('--gold-deep', '#daa520'),
+      '#e74c3c', '#2ecc71', '#3498db', '#f39c12', '#e91e63', '#fff',
+    ];
 
     interface Particle {
       x: number;

@@ -9,9 +9,156 @@
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
+/*
+ * Палитра активного оформления. Классы вида text-[var(--gold)]/40
+ * читают эти переменные, поэтому смена темы (data-theme на <html>)
+ * перекрашивает весь сайт, не трогая состояние комнаты, очки и табло.
+ */
+:root,
+[data-theme='tree'] {
+  --gold: #c9a84c;
+  --gold-soft: #f1d67f;
+  --gold-deep: #daa520;
+  --cream: #e8dcc8;
+  --surface: #0d2818;
+  --surface-2: #1a3a2a;
+  --surface-3: #3b4a27;
+  --plate-from: #6e1f24;
+  --plate-to: #3d1216;
+  --plate-deep: #1a0a0c;
+  --plate-text: #fff1d6;
+  --cell-done: #08200f;
+  --garland-wire: #0b1f14;
+  --question-text: #fff6e3;
+  --page-bg: #0d2818;
+  --page-glow: rgba(29, 74, 51, 0);
+  --page-bottom: #07170e;
+  --scenery-shade: radial-gradient(ellipse at 50% 40%, rgba(13, 40, 24, 0.35), rgba(5, 18, 11, 0.6) 100%);
+  --card-bg: linear-gradient(165deg, rgba(30, 68, 49, 0.93), rgba(10, 32, 20, 0.95));
+  --card-border: rgba(201, 168, 76, 0.55);
+  --card-glow: rgba(201, 168, 76, 0.3);
+  --card-inset: rgba(201, 168, 76, 0.18);
+  --title-a: #c9a84c;
+  --title-b: #fff0bd;
+  --title-c: #c9a84c;
+  --btn-from: #f4dc92;
+  --btn-mid: #d4ac45;
+  --btn-to: #b98f2e;
+  --btn-text: #173324;
+  --btn-shadow: rgba(201, 168, 76, 0.65);
+  --btn-inset: rgba(255, 255, 255, 0.6);
+  --cell-from: rgba(44, 88, 62, 0.95);
+  --cell-to: rgba(17, 49, 32, 0.95);
+  --cell-border: rgba(201, 168, 76, 0.5);
+  --cell-ink: #f1d67f;
+  --cell-hover: #f4dc92;
+  --cell-hover-glow: rgba(201, 168, 76, 0.45);
+  --cell-inset: rgba(255, 240, 189, 0.18);
+  --cell-inset-hover: rgba(255, 240, 189, 0.3);
+  --cell-done-bg: rgba(8, 28, 17, 0.5);
+  --cell-done-ink: rgba(201, 168, 76, 0.25);
+  --frame-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.7), 0 0 45px -12px rgba(201, 168, 76, 0.3);
+}
+
+/* «Лес»: присланное зелёное оформление v2 — сияние, сугроб, лента на темах. */
+[data-theme='forest'] {
+  --gold: #c9a84c;
+  --gold-soft: #f1d67f;
+  --gold-deep: #daa520;
+  --cream: #e8dcc8;
+  --surface: #0d2818;
+  --surface-2: #1a3a2a;
+  --surface-3: #24422f;
+  --plate-from: #8a2830;
+  --plate-to: #4a1219;
+  --plate-deep: #170809;
+  --plate-text: #fff1d6;
+  --cell-done: #06180f;
+  --garland-wire: #0b1f14;
+  --question-text: #fff6e3;
+  --page-bg: #0d2818;
+  --page-glow: rgba(29, 74, 51, 0.9);
+  --page-bottom: #07170e;
+  --scenery-shade: radial-gradient(ellipse at 50% 40%, rgba(13, 40, 24, 0.28), rgba(5, 18, 11, 0.62) 100%);
+  --card-bg: linear-gradient(165deg, rgba(34, 78, 56, 0.94), rgba(8, 28, 18, 0.96));
+  --card-border: rgba(244, 220, 146, 0.55);
+  --card-glow: rgba(244, 220, 146, 0.34);
+  --card-inset: rgba(244, 220, 146, 0.16);
+  --title-a: #c9a84c;
+  --title-b: #fff0bd;
+  --title-c: #c9a84c;
+  --btn-from: #f8e5a6;
+  --btn-mid: #d9b451;
+  --btn-to: #bb9130;
+  --btn-text: #173324;
+  --btn-shadow: rgba(244, 220, 146, 0.7);
+  --btn-inset: rgba(255, 255, 255, 0.65);
+  --cell-from: rgba(48, 96, 68, 0.96);
+  --cell-to: rgba(15, 46, 30, 0.96);
+  --cell-border: rgba(244, 220, 146, 0.55);
+  --cell-ink: #f7e2a3;
+  --cell-hover: #fff0bd;
+  --cell-hover-glow: rgba(244, 220, 146, 0.55);
+  --cell-inset: rgba(255, 246, 220, 0.2);
+  --cell-inset-hover: rgba(255, 246, 220, 0.34);
+  --cell-done-bg: rgba(6, 22, 13, 0.55);
+  --cell-done-ink: rgba(201, 168, 76, 0.22);
+  --frame-shadow: 0 34px 80px -22px rgba(0, 0, 0, 0.78), 0 0 60px -14px rgba(244, 220, 146, 0.34);
+}
+
+/* «Ночь»: присланное синее оформление — фон night.jpg, золото #e8c36a, Manrope. */
+[data-theme='night'] {
+  --gold: #e8c36a;
+  --gold-soft: #ffe29a;
+  --gold-deep: #c8922c;
+  --cream: #eef1fb;
+  --surface: #081230;
+  --surface-2: #132452;
+  --surface-3: #1d3577;
+  --plate-from: #a3213c;
+  --plate-to: #5a0d22;
+  --plate-deep: #2b0512;
+  --plate-text: #fff4dc;
+  --cell-done: #040a1f;
+  --garland-wire: #1a2748;
+  --question-text: #fff6e3;
+  --page-bg: #081230;
+  --page-glow: rgba(78, 112, 205, 0.35);
+  --page-bottom: #040a1f;
+  --scenery-shade: linear-gradient(180deg, rgba(4, 10, 31, 0.15), rgba(4, 10, 31, 0.35) 60%, rgba(4, 10, 31, 0.55)), radial-gradient(ellipse at 50% 45%, rgba(8, 18, 48, 0.35), transparent 75%);
+  --card-bg: radial-gradient(120% 70% at 50% 0%, rgba(78, 112, 205, 0.28), transparent 70%), linear-gradient(170deg, rgba(19, 36, 82, 0.9), rgba(6, 13, 38, 0.93));
+  --card-border: rgba(232, 195, 106, 0.45);
+  --card-glow: rgba(232, 195, 106, 0.45);
+  --card-inset: rgba(232, 195, 106, 0.14);
+  --title-a: #e2b752;
+  --title-b: #fff6d2;
+  --title-c: #e2b752;
+  --btn-from: #fff0b8;
+  --btn-mid: #ecc258;
+  --btn-to: #c8922c;
+  --btn-text: #2b1a02;
+  --btn-shadow: rgba(236, 194, 88, 0.8);
+  --btn-inset: rgba(255, 255, 255, 0.7);
+  --cell-from: #1d3577;
+  --cell-to: #0c1a48;
+  --cell-border: rgba(232, 195, 106, 0.55);
+  --cell-ink: #ffe29a;
+  --cell-hover: #fff0b8;
+  --cell-hover-glow: rgba(232, 195, 106, 0.6);
+  --cell-inset: rgba(255, 255, 255, 0.18);
+  --cell-inset-hover: rgba(255, 255, 255, 0.3);
+  --cell-done-bg: rgba(4, 10, 31, 0.45);
+  --cell-done-ink: rgba(232, 195, 106, 0.22);
+  --frame-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.85), 0 0 60px -18px rgba(232, 195, 106, 0.45);
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c9a84c40 transparent;
+  scrollbar-color: var(--gold) transparent;
+}
+
+html {
+  background: var(--page-bottom);
 }
 
 body {
@@ -19,8 +166,17 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  background: #0d2818;
-  color: #e8dcc8;
+  background:
+    radial-gradient(ellipse at 50% -10%, var(--page-glow) 0%, transparent 60%),
+    linear-gradient(180deg, var(--page-bg), var(--page-bottom));
+  color: var(--cream);
+  min-height: 100dvh;
+}
+
+/* Шрифт темы «Ночь» — Manrope (подключён в index.html). */
+[data-theme='night'] body,
+[data-theme='night'] .btn-gold {
+  font-family: 'Manrope', var(--font-body);
 }
 
 h1, h2, h3 {
@@ -110,34 +266,34 @@ input[type="number"] {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c9a84c40;
+  background: var(--gold);
+  opacity: 0.4;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #c9a84c60;
+  background: var(--gold);
 }
 
 /* ---------- Новогодняя дизайн-система ---------- */
 @layer base {
   button:not(:disabled), summary, select { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  select option { background: #0d2818; color: #e8dcc8; }
-  :focus-visible { outline: 2px solid #f4dc92; outline-offset: 2px; }
+  select option { background: var(--surface); color: var(--cream); }
+  :focus-visible { outline: 2px solid var(--gold-soft); outline-offset: 2px; }
 }
 
 @layer components {
   .scenery-shade {
-    background:
-      radial-gradient(ellipse at 50% 40%, rgba(13, 40, 24, 0.35), rgba(5, 18, 11, 0.6) 100%);
+    background: var(--scenery-shade);
   }
 
   .ny-card {
     position: relative;
     border-radius: 1.75rem;
-    border: 1px solid rgba(201, 168, 76, 0.55);
-    background: linear-gradient(165deg, rgba(30, 68, 49, 0.93), rgba(10, 32, 20, 0.95));
-    box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.7), 0 0 45px -12px rgba(201, 168, 76, 0.3);
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    box-shadow: var(--frame-shadow);
     backdrop-filter: blur(14px);
   }
   /* внутренняя золотая рамка */
@@ -146,7 +302,7 @@ input[type="number"] {
     position: absolute;
     inset: 6px;
     border-radius: 1.4rem;
-    border: 1px solid rgba(201, 168, 76, 0.18);
+    border: 1px solid var(--card-inset);
     pointer-events: none;
   }
 
@@ -154,7 +310,7 @@ input[type="number"] {
     font-family: var(--font-heading);
     font-weight: 900;
     line-height: 1.15;
-    background: linear-gradient(110deg, #c9a84c 20%, #fff0bd 45%, #c9a84c 70%);
+    background: linear-gradient(110deg, var(--title-a) 20%, var(--title-b) 45%, var(--title-c) 70%);
     background-size: 220% 100%;
     -webkit-background-clip: text;
     background-clip: text;
@@ -164,9 +320,9 @@ input[type="number"] {
   }
 
   .btn-gold {
-    background: linear-gradient(180deg, #f4dc92, #d4ac45 55%, #b98f2e);
-    color: #173324;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 8px 24px -8px rgba(201, 168, 76, 0.65);
+    background: linear-gradient(180deg, var(--btn-from), var(--btn-mid) 55%, var(--btn-to));
+    color: var(--btn-text);
+    box-shadow: inset 0 1px 0 var(--btn-inset), 0 8px 24px -8px var(--btn-shadow);
     transition: filter 0.2s, transform 0.2s, box-shadow 0.2s;
   }
   .btn-gold:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
@@ -178,13 +334,13 @@ input[type="number"] {
     align-items: center;
     justify-content: center;
     gap: 0.75rem;
-    color: #c9a84c;
+    color: var(--gold);
   }
   .divider::before, .divider::after {
     content: '';
     height: 1px;
     width: min(7rem, 22%);
-    background: linear-gradient(90deg, transparent, rgba(201, 168, 76, 0.7));
+    background: linear-gradient(90deg, transparent, var(--gold));
   }
   .divider::after { transform: scaleX(-1); }
 
@@ -206,24 +362,81 @@ input[type="number"] {
   /* ячейка табло */
   .cell {
     font-family: var(--font-heading);
-    border: 1px solid rgba(201, 168, 76, 0.5);
-    background: linear-gradient(180deg, rgba(44, 88, 62, 0.95), rgba(17, 49, 32, 0.95));
-    color: #f1d67f;
+    border: 1px solid var(--cell-border);
+    background: linear-gradient(180deg, var(--cell-from), var(--cell-to));
+    color: var(--cell-ink);
     text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-    box-shadow: inset 0 1px 0 rgba(255, 240, 189, 0.18), 0 4px 10px -4px rgba(0, 0, 0, 0.6);
-    transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
+    box-shadow: inset 0 1px 0 var(--cell-inset), 0 4px 10px -4px rgba(0, 0, 0, 0.6);
+    transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s, background 0.18s;
   }
   .cell:hover:not(:disabled) {
     transform: translateY(-3px);
-    border-color: #f4dc92;
-    box-shadow: inset 0 1px 0 rgba(255, 240, 189, 0.3), 0 0 22px rgba(201, 168, 76, 0.45);
+    border-color: var(--cell-hover);
+    box-shadow: inset 0 1px 0 var(--cell-inset-hover), 0 0 22px var(--cell-hover-glow);
   }
   .cell:disabled {
-    background: rgba(8, 28, 17, 0.5);
+    background: var(--cell-done-bg);
     border-color: rgba(201, 168, 76, 0.1);
-    color: rgba(201, 168, 76, 0.25);
+    color: var(--cell-done-ink);
     box-shadow: none;
     cursor: default;
+  }
+
+  /* ===== Темы оформления: «Лес» и «Ночь» ===== */
+
+  /* «Лес»: блик на золотых кнопках, лента на плашках тем, снежинка на карточке. */
+  [data-theme='forest'] .btn-gold { position: relative; overflow: hidden; }
+  [data-theme='forest'] .btn-gold::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    animation: sheen 4.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  [data-theme='forest'] .ny-card::after {
+    content: '';
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    top: -1px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #fff0bd, transparent);
+    opacity: 0.8;
+    pointer-events: none;
+  }
+  [data-theme='forest'] .cell { position: relative; overflow: hidden; }
+  [data-theme='forest'] .cell::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255, 240, 189, 0.28), transparent);
+    transform: translateX(-130%) skewX(-20deg);
+    pointer-events: none;
+  }
+  [data-theme='forest'] .cell:hover:not(:disabled)::after { animation: sheen 0.9s ease; }
+
+  /* «Ночь»: снежная шапка на карточке, бордовая плашка темы с лентой. */
+  [data-theme='night'] .ny-card::after {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: 1.5rem;
+    right: 1.5rem;
+    height: 22px;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='22' viewBox='0 0 240 22'%3E%3Cpath fill='%23f4f8ff' d='M0 8C12 2 30 1 48 5S86 9 108 4s52-5 72 1 40 5 60 2v3c-8 1-14 0-19 2-4 2-3 9-7 9s-3-7-8-8c-12-2-24 2-37 0-6-1-7 5-11 5s-3-6-10-6c-15-1-27 3-43 1-6-1-5 8-10 8s-3-8-10-9c-13-2-24 1-37 0-5 0-6 4-9 4s-2-5-9-5c-10-1-18 1-27-1z'/%3E%3C/svg%3E") repeat-x;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.3));
+  }
+  [data-theme='night'] .cell:hover:not(:disabled) {
+    background:
+      radial-gradient(90% 60% at 50% 0%, rgba(255, 190, 190, 0.45), transparent 70%),
+      linear-gradient(180deg, #c22545, #6d0d28);
   }
 }
 
@@ -231,6 +444,25 @@ input[type="number"] {
 @keyframes twinkle {
   0%, 100% { opacity: 1; filter: drop-shadow(0 0 7px currentColor); }
   50% { opacity: 0.45; filter: none; }
+}
+/* Северное сияние — фон оформления «Лес». */
+.aurora {
+  position: absolute;
+  inset: -10% -10% auto -10%;
+  height: 70%;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(80, 220, 160, 0.22), transparent 55%),
+    radial-gradient(ellipse at 80% 5%, rgba(255, 190, 90, 0.15), transparent 50%);
+  filter: blur(30px);
+  animation: aurora 14s ease-in-out infinite;
+}
+@keyframes aurora {
+  0%, 100% { opacity: 0.55; transform: translate3d(0, 0, 0) scale(1); }
+  50% { opacity: 0.9; transform: translate3d(3%, 2%, 0) scale(1.08); }
+}
+@keyframes sheen {
+  0% { transform: translateX(-130%) skewX(-20deg); }
+  60%, 100% { transform: translateX(260%) skewX(-20deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

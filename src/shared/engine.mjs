@@ -2,6 +2,7 @@ import zoomer from '../data/decks/zoomer.js';
 import MEDIA from '../data/media.js';
 import { GAME_VERSION, ROOM_VERSION } from './version.mjs';
 import { normalizeArchiveMode, archiveLabel } from './archives.mjs';
+import { normalizeTheme, THEMES, DEFAULT_THEME } from './themes.mjs';
 
 // В игре всегда один набор вопросов. Старые id колод остаются только для
 // совместимости с сохранёнными комнатами, но выбор колоды больше не существует.
@@ -26,6 +27,7 @@ export const ARCHIVE_WEIGHTS = Object.freeze([0.5, 0.25, 0.25]);
 // приоритет тем из присланного .siq-архива. Список живёт в archives.mjs.
 import { ARCHIVES as ARCHIVE_LIST } from './archives.mjs';
 export { ARCHIVES } from './archives.mjs';
+export { THEMES } from './themes.mjs';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rand = (n) => {
   const bytes = new Uint8Array(n);
@@ -251,6 +253,8 @@ export function createRoom(code = randomToken(5)) {
     audioNonce: 0,
     // Источник тем для табло: 'mix' — случайный микс, 1..3 — один из .siq-архивов.
     archiveMode: 'mix',
+    // Оформление сайта: только визуальный слой, состояние комнаты не трогает.
+    theme: DEFAULT_THEME,
     shuffle: createShuffleState(DECKS[DEFAULT_DECK_ID], 'mix'),
   };
   return room;
@@ -305,6 +309,7 @@ export function normalizeRoom(room) {
   }
   if (typeof room.modifierRevealed !== 'boolean') room.modifierRevealed = false;
   room.archiveMode = normalizeArchiveMode(room.archiveMode);
+  room.theme = normalizeTheme(room.theme);
   ensureShuffleState(room, DECKS[room.deckId]);
   // Rooms saved under the old 16-theme layout can point at a question that is
   // no longer on the active five-theme board. Do not expose that reserve card.
@@ -573,6 +578,9 @@ export function publicRoom(room, viewer = null) {
     // Источник тем: 'mix' или номер .siq-архива; список — для кнопки в углу.
     archiveMode: normalizeArchiveMode(room.archiveMode),
     archives: ARCHIVE_LIST,
+    // Оформление сайта (общее для всех экранов комнаты) и список вариантов.
+    theme: normalizeTheme(room.theme),
+    themes: THEMES,
     // Password entry is mandatory even for rooms saved before this feature.
     joinPasswordRequired: true,
     adminPasswordRequired: true,
@@ -903,6 +911,16 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answerVisible = false;
       room.stage = 'board';
       resetQuestionFlags(room);
+      return ok;
+    }
+    case 'host:set-theme': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      const next = normalizeTheme(msg.theme);
+      if (room.theme === next) return ok;
+      // Меняется только оформление: очки, отыгранные вопросы, табло, ставки
+      // и финал остаются точно такими же.
+      room.theme = next;
+      pushEvent(room, 'system', `Оформление: ${THEMES.find((item) => item.id === next)?.label || next}`);
       return ok;
     }
     case 'host:set-archive': {

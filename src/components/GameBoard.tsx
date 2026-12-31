@@ -42,9 +42,9 @@ export default function GameBoard({
         <div
           key={key}
           aria-hidden="true"
-          className="flex h-12 items-center justify-center rounded-lg border border-[#c9a84c]/10 bg-[#08200f]/50 md:h-16 md:rounded-xl"
+          className="flex h-12 items-center justify-center rounded-lg border border-[var(--gold)]/10 bg-[var(--cell-done)]/50 md:h-16 md:rounded-xl"
         >
-          <span className="text-base text-[#c9a84c]/25 md:text-2xl">—</span>
+          <span className="text-base text-[var(--gold)]/25 md:text-2xl">—</span>
         </div>
       );
     }
@@ -63,7 +63,7 @@ export default function GameBoard({
             data-source-modifier="true"
             aria-hidden="true"
             title="Вопрос с модификатором из исходника"
-            className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border border-[#f1d67f]/80 bg-transparent"
+            className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border border-[var(--gold-soft)]/80 bg-transparent"
           />
         )}
       </button>
@@ -85,7 +85,7 @@ export default function GameBoard({
           {/* Шапка табло: угловая плашка и столбцы с номиналами */}
           <div className="grid gap-1.5 md:gap-2" style={gridStyle}>
             <div
-              className="flex h-12 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-[#0d2818]/85 text-center md:h-16 md:rounded-xl"
+              className="flex h-12 items-center justify-center rounded-lg border border-[var(--gold)]/40 bg-[var(--surface)]/85 text-center md:h-16 md:rounded-xl"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
               <span className="title-gold text-sm font-black uppercase tracking-wider md:text-xl">Раунд {roundIndex + 1}</span>
@@ -93,7 +93,7 @@ export default function GameBoard({
             {values.map((value, index) => (
               <div
                 key={`head-${index}`}
-                className="flex h-12 items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-[#0d2818]/80 text-base font-black tabular-nums text-[#f1d67f] md:h-16 md:rounded-xl md:text-2xl"
+                className="flex h-12 items-center justify-center rounded-lg border border-[var(--gold)]/40 bg-[var(--surface)]/80 text-base font-black tabular-nums text-[var(--gold-soft)] md:h-16 md:rounded-xl md:text-2xl"
                 style={{ fontFamily: 'var(--font-heading)' }}
               >
                 {value ?? ''}
@@ -106,13 +106,13 @@ export default function GameBoard({
             {categories.map((cat) => (
               <section key={cat.id || cat.name} className="grid gap-1.5 md:gap-2" style={gridStyle}>
                 <h2
-                  className="flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border border-[#c9a84c]/40 bg-gradient-to-b from-[#6e1f24]/95 to-[#3d1216]/95 p-1 text-center text-xs font-black leading-tight text-[#fff1d6] md:h-16 md:rounded-xl md:p-2 md:text-lg xl:text-xl"
+                  className="flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border border-[var(--gold)]/40 bg-gradient-to-b from-[var(--plate-from)]/95 to-[var(--plate-to)]/95 p-1 text-center text-xs font-black leading-tight text-[var(--plate-text)] md:h-16 md:rounded-xl md:p-2 md:text-lg xl:text-xl"
                   style={{ fontFamily: 'var(--font-heading)' }}
                   title={cat.name}
                 >
                   <span className="line-clamp-3 break-words">{cat.name}</span>
                   {cat.archive && (
-                    <span className="mt-0.5 hidden text-[10px] font-normal uppercase tracking-wider text-[#f1d67f]/60 md:block">
+                    <span className="mt-0.5 hidden text-[10px] font-normal uppercase tracking-wider text-[var(--gold-soft)]/60 md:block">
                       архив {cat.archive}
                     </span>
                   )}
@@ -127,7 +127,7 @@ export default function GameBoard({
       </div>
 
       {!categories.length && (
-        <p className="mt-6 text-center text-sm text-[#e8dcc8]/60">Темы ещё не разыграны — выберите раунд.</p>
+        <p className="mt-6 text-center text-sm text-[var(--cream)]/60">Темы ещё не разыграны — выберите раунд.</p>
       )}
     </div>
   );

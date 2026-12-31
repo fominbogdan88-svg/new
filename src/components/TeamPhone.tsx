@@ -20,7 +20,6 @@ interface Props {
   onJoin: (data: { code: string; name: string; emoji: string; slot?: number; password: string }) => void;
   onBuzz: () => void;
   onAnswer: (text: string) => void;
-  onRevealModifier: () => void;
   /** Решение команды по модификатору: подкуп (choice), подарок, грабёж (targetId). */
   onModifier: (payload: Record<string, unknown>) => void;
   onBet: (amount: number) => void;
@@ -45,7 +44,7 @@ function modifierTargets(room: RoomState, team: RoomState['teams'][number]): Roo
 }
 
 export default function TeamPhone({
-  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onRevealModifier, onModifier, onBet, onProfile, onEliminate,
+  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onModifier, onBet, onProfile, onEliminate,
 }: Props) {
   const [code, setCode] = useState(roomCodeFromUrl || '');
   const [name, setName] = useState('');
@@ -344,14 +343,9 @@ export default function TeamPhone({
               <p className="text-[var(--gold-soft)] text-xl sm:text-2xl text-center font-black uppercase tracking-[0.2em] mb-2">
                 ❄ Модификатор
               </p>
-              <p className="text-[var(--cream)]/60 text-xs text-center mb-4">
-                Нажми кнопку — и текст модификатора откроется.
+              <p className="text-[var(--cream)]/60 text-xs text-center">
+                Нажми «ЖМУ КНОПКУ!» — и текст модификатора откроется.
               </p>
-              <button
-                type="button"
-                onClick={onRevealModifier}
-                className="btn-gold w-full rounded-xl py-3.5 text-base font-black"
-              >Раскрыть модификатор</button>
             </div>
           ) : (
             <>

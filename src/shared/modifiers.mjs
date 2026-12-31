@@ -112,7 +112,7 @@ export function modifierView(state, admin = false, revealed = true) {
       questionId: state.questionId,
       kind: null,
       title: 'Модификатор',
-      rule: 'Текст откроется после нажатия кнопки.',
+      rule: 'Текст откроется, как только команда нажмёт «ЖМУ КНОПКУ!».',
       actor: 'auto',
       revealed: false,
       resolved: false,

@@ -13,8 +13,6 @@ interface Props {
   roundLabel: string;
   /** Только авторизованный ведущий может показать или скрыть ответ. */
   onReveal?: () => void;
-  /** Только ведущий: раскрыть карточку-модификатор. */
-  onRevealModifier?: () => void;
   /** Только на устройстве ведущего: крестик «закрыть вопрос». */
   onClose?: () => void;
 }
@@ -43,7 +41,7 @@ function BuzzerPriority({ teams, buzzOrder }: { teams: RoomTeam[]; buzzOrder: st
  * Оформление — то же новогоднее: зелёно-золотая карточка, золотой заголовок.
  */
 export default function QuestionView({
-  question, modifier, teams, buzzOrder, showAnswer, audioNonce, roundLabel, onReveal, onRevealModifier, onClose,
+  question, modifier, teams, buzzOrder, showAnswer, audioNonce, roundLabel, onReveal, onClose,
 }: Props) {
   const modifierHidden = Boolean(question.sourceModifier && question.modifierHidden);
   return (
@@ -114,18 +112,6 @@ export default function QuestionView({
               {modifier.resolved && modifier.result && (
                 <p className="mt-2 text-sm font-bold text-[var(--gold-soft)]">✓ {modifier.result.text}</p>
               )}
-            </div>
-          )}
-
-          {modifierHidden && onRevealModifier && (
-            <div className="relative mb-4 text-center">
-              <button
-                type="button"
-                onClick={onRevealModifier}
-                className="btn-gold inline-flex items-center gap-2 rounded-xl px-6 py-3 font-bold"
-              >
-                Раскрыть модификатор
-              </button>
             </div>
           )}
 

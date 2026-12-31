@@ -21,13 +21,31 @@ interface Props {
   onBuzz: () => void;
   onAnswer: (text: string) => void;
   onRevealModifier: () => void;
+  /** Решение команды по модификатору: подкуп (choice), подарок, грабёж (targetId). */
+  onModifier: (payload: Record<string, unknown>) => void;
   onBet: (amount: number) => void;
   onProfile: (name: string, emoji: string) => void;
   onEliminate: (index: number) => void;
 }
 
+/** Сосед справа по разсадке за столом — для подсказки в подкупе. */
+function rightNeighborLabel(room: RoomState, team: RoomState['teams'][number]): string {
+  const order = room.seats && room.seats.length
+    ? room.seats
+    : [...room.teams].sort((a, b) => a.slot - b.slot).map((item) => item.id);
+  const index = order.indexOf(team.id);
+  if (index === -1) return '—';
+  const neighbor = room.teams.find((item) => item.id === order[(index + 1) % order.length]);
+  return neighbor && neighbor.id !== team.id ? `${neighbor.emoji} ${neighbor.name}` : '—';
+}
+
+/** Две другие команды, у которых можно забрать 1000. */
+function modifierTargets(room: RoomState, team: RoomState['teams'][number]): RoomState['teams'] {
+  return room.teams.filter((item) => item.id !== team.id);
+}
+
 export default function TeamPhone({
-  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onRevealModifier, onBet, onProfile, onEliminate,
+  roomCodeFromUrl, room, teamId, status, error, onJoin, onBuzz, onAnswer, onRevealModifier, onModifier, onBet, onProfile, onEliminate,
 }: Props) {
   const [code, setCode] = useState(roomCodeFromUrl || '');
   const [name, setName] = useState('');
@@ -49,6 +67,13 @@ export default function TeamPhone({
     ? room.teams.find((team) => team.id === room.final.turnTeamId) || null
     : null;
   const myFinalTurn = Boolean(room && me && room.final.turnTeamId === me.id);
+  // Решение по модификатору принимает команда, открывшая ячейку (первая на кнопке).
+  const modifier = room?.modifier && room.modifier.questionId === (room.currentId || '') ? room.modifier : null;
+  const modifierDecider = room?.buzzOrder?.[0] || null;
+  const canDecideModifier = Boolean(
+    me && modifier && modifier.actor === 'team' && !modifier.resolved &&
+    (!modifierDecider || modifierDecider === me.id),
+  );
   const passwordRequired = room?.joinPasswordRequired ?? true;
   const normalizedPassword = password.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -327,7 +352,7 @@ export default function TeamPhone({
             </>
           )}
 
-          {room.modifier && room.modifier.questionId === question.id && (
+          {modifier && (
             <div
               data-modifier-info
               className="mb-4 rounded-2xl border border-[var(--gold)]/35 bg-[var(--gold)]/10 p-4 text-center"
@@ -335,11 +360,66 @@ export default function TeamPhone({
               <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--gold)]/70">
                 Механика модификатора
               </div>
-              <div className="mt-1 text-base font-black text-[var(--gold-soft)]">{room.modifier.title}</div>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--cream)]/70">{room.modifier.rule}</p>
-              {room.modifier.resolved && room.modifier.result && (
+              <div className="mt-1 text-base font-black text-[var(--gold-soft)]">{modifier.title}</div>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--cream)]/70">{modifier.rule}</p>
+
+              {canDecideModifier && modifier.kind === 'bribe' && (
+                <div data-modifier-choice className="mt-3 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => onModifier({ t: 'team:modifier', kind: 'bribe', choice: 'generous' })}
+                    className="w-full rounded-xl border border-green-500/40 bg-green-500/15 px-3 py-3 text-sm font-black text-green-200"
+                  >
+                    Отдать 1000 соседу справа — и получить 1000 себе
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onModifier({ t: 'team:modifier', kind: 'bribe', choice: 'greedy' })}
+                    className="w-full rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-3 text-sm font-black text-red-200"
+                  >
+                    Пожадничать: −1000
+                  </button>
+                  <p className="text-[11px] text-[var(--cream)]/55">
+                    Сосед справа — {rightNeighborLabel(room, me)}.
+                  </p>
+                </div>
+              )}
+
+              {canDecideModifier && modifier.kind === 'gift' && (
+                <div data-modifier-choice className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => onModifier({ t: 'team:modifier', kind: 'gift' })}
+                    className="w-full rounded-xl border border-[var(--gold)]/40 bg-[var(--gold)]/15 px-3 py-3 text-sm font-black text-[var(--gold-soft)]"
+                  >
+                    Забрать подарок: +1000
+                  </button>
+                </div>
+              )}
+
+              {canDecideModifier && modifier.kind === 'steal' && (
+                <div data-modifier-choice className="mt-3 space-y-2">
+                  <p className="text-[11px] uppercase tracking-widest text-[var(--cream)]/55">У кого забрать 1000?</p>
+                  {modifierTargets(room, me).map((team) => (
+                    <button
+                      key={team.id}
+                      type="button"
+                      onClick={() => onModifier({ t: 'team:modifier', kind: 'steal', targetId: team.id })}
+                      className="w-full rounded-xl border border-[var(--gold)]/35 bg-white/5 px-3 py-3 text-sm font-black text-[var(--cream)]"
+                    >
+                      {team.emoji} {team.name} · −1000
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {modifier.actor === 'host' && !modifier.resolved && (
+                <p className="mt-2 text-[11px] text-[var(--cream)]/55">Решает ведущий на своём пульте.</p>
+              )}
+
+              {modifier.resolved && modifier.result && (
                 <div className="mt-2 rounded-lg border border-green-500/35 bg-green-900/20 px-3 py-2 text-xs font-bold text-green-200">
-                  ✓ {room.modifier.result.text}
+                  ✓ {modifier.result.text}
                 </div>
               )}
             </div>

@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import type { ModifierState, RoomQuestion, RoomTeam } from '../types';
+import type { ModifierState, RoomTeam } from '../types';
 
 interface Props {
   modifier: ModifierState;
-  question: RoomQuestion;
   teams: RoomTeam[];
+  /** Разсадка команд слева направо — от неё зависит «сосед справа». */
+  seats: string[];
   /** Кто первым нажал кнопку — он же «открывший ячейку» по умолчанию. */
   firstBuzzerId: string | null;
   onApply: (payload: Record<string, unknown>) => void;
@@ -13,11 +13,14 @@ interface Props {
 const TEAM_BUTTON = 'rounded-lg border px-3 py-2 text-sm font-bold transition';
 
 /**
- * Пульт ведущего для отдельной механики модификатора. У каждого из восьми
- * модификаторов свой набор кнопок: где-то выбор команды, где-то «поделиться
- * или пожадничать», а «+1000 первому на кнопке» решается сам.
+ * Пульт ведущего для механики модификатора.
+ *
+ * Большинство механик решает сама команда на телефоне или они срабатывают
+ * автоматически, поэтому у ведущего кнопки только там, где выбор за ним:
+ *  - «Дальний от ведущего» — сам выбирает команду;
+ *  - «Охладить лидера» — выбирает, кого охладить, если лидеров несколько.
  */
-export default function ModifierPanel({ modifier, question, teams, firstBuzzerId, onApply }: Props) {
+export default function ModifierPanel({ modifier, teams, seats, firstBuzzerId, onApply }: Props) {
   const done = modifier.resolved;
   const first = teams.find((team) => team.id === firstBuzzerId) || null;
   const activeTeams = teams.filter((team) => team.claimed || team.manuallyScored || team.score !== 0);
@@ -52,59 +55,29 @@ export default function ModifierPanel({ modifier, question, teams, firstBuzzerId
         </p>
       )}
 
+      {!done && modifier.kind === 'swap' && (
+        <p className="mt-3 rounded-lg border border-[var(--gold)]/25 bg-[var(--gold)]/10 px-3 py-2 text-xs text-[var(--cream)]/70">
+          Как только карточка раскрыта, баллы по кругу переезжают вправо — само, без кнопок.
+        </p>
+      )}
+
       {!done && modifier.kind === 'sign-flip' && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => apply({})} className={`${TEAM_BUTTON} border-[var(--gold)]/40 bg-[var(--gold)]/15 text-[var(--gold)] hover:bg-[var(--gold)]/25`}>
-            Включить «плюс на минус» на этом вопросе
-          </button>
-        </div>
+        <p className="mt-3 rounded-lg border border-[var(--gold)]/25 bg-[var(--gold)]/10 px-3 py-2 text-xs text-[var(--cream)]/70">
+          Работает автоматически: верный ответ снимает очки, неверный — добавляет.
+        </p>
       )}
 
-      {!done && modifier.kind === 'bribe' && (
-        <div className="mt-3 space-y-2">
-          <div className="text-xs text-[var(--cream)]/60">
-            Кто открыл ячейку: {first ? `${first.emoji} ${first.name}` : `${question.category} · ${question.value}`}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => apply({ teamId: firstBuzzerId || undefined, choice: 'generous' })} className={`${TEAM_BUTTON} border-green-500/40 bg-green-500/15 text-green-200 hover:bg-green-500/25`}>
-              Поделиться: +1000 обоим
-            </button>
-            <button type="button" onClick={() => apply({ teamId: firstBuzzerId || undefined, choice: 'greedy' })} className={`${TEAM_BUTTON} border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25`}>
-              Пожадничать: −1000
-            </button>
-          </div>
-          {!first && (
-            <div className="flex flex-wrap gap-2">
-              {choices.map((team) => (
-                <button key={`${team.id}-gen`} type="button" onClick={() => apply({ teamId: team.id, choice: 'generous' })} className={`${TEAM_BUTTON} border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]`}>
-                  {team.emoji} {team.name} — открыл(а)
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {!done && (modifier.kind === 'swap' || modifier.kind === 'exchange') && (
-        <div className="mt-3 space-y-2">
-          <div className="text-xs text-[var(--cream)]/60">
-            {modifier.kind === 'swap' ? 'Выберите двух соседей — они меняются баллами.' : 'Кто получил вопрос и у кого забирает очки.'}
-          </div>
-          <ModifierPairPicker teams={teams} onPick={(left, right) => apply({ teamId: left, targetId: right })} />
-        </div>
-      )}
-
-      {!done && modifier.kind === 'steal' && (
-        <div className="mt-3 space-y-2">
-          <div className="text-xs text-[var(--cream)]/60">Кто забирает 1000 и у кого.</div>
-          <ModifierPairPicker teams={teams} onPick={(left, right) => apply({ teamId: left, targetId: right })} />
-        </div>
+      {!done && (modifier.kind === 'bribe' || modifier.kind === 'gift' || modifier.kind === 'steal') && (
+        <p className="mt-3 rounded-lg border border-[var(--gold)]/25 bg-[var(--gold)]/10 px-3 py-2 text-xs text-[var(--cream)]/70">
+          Решает команда, открывшая ячейку, — на своём телефоне.
+          {modifier.kind === 'bribe' && ` Сосед справа — ${neighborLabel(teams, seats, first)}.`}
+        </p>
       )}
 
       {!done && modifier.kind === 'far-penalty' && (
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => apply({})} className={`${TEAM_BUTTON} border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25`}>
-            −1000 дальнему от ведущего
+            −1000 тому, кто дальше всех от ведущего
           </button>
           {choices.map((team) => (
             <button key={`${team.id}-far`} type="button" onClick={() => apply({ teamId: team.id })} className={`${TEAM_BUTTON} border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]`}>
@@ -114,13 +87,10 @@ export default function ModifierPanel({ modifier, question, teams, firstBuzzerId
         </div>
       )}
 
-      {!done && modifier.kind === 'leader-penalty' && (
+      {!done && modifier.kind === 'leader-penalty' && modifier.awaitingHost && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => apply({})} className={`${TEAM_BUTTON} border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25`}>
-            −1000 лидеру
-          </button>
           {choices.map((team) => (
-            <button key={`${team.id}-lead`} type="button" onClick={() => apply({ teamId: team.id })} className={`${TEAM_BUTTON} border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]`}>
+            <button key={`${team.id}-lead`} type="button" onClick={() => apply({ teamId: team.id })} className={`${TEAM_BUTTON} border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25`}>
               {team.emoji} {team.name} — −1000
             </button>
           ))}
@@ -130,43 +100,14 @@ export default function ModifierPanel({ modifier, question, teams, firstBuzzerId
   );
 }
 
-/** Выбор пары команд: сначала первый, потом второй (повторный клик по тому же — сброс). */
-function ModifierPairPicker({ teams, onPick }: { teams: RoomTeam[]; onPick: (left: string, right: string) => void }) {
-  return <PairPickerInner teams={teams} onPick={onPick} />;
-}
-
-function PairPickerInner({ teams, onPick }: { teams: RoomTeam[]; onPick: (left: string, right: string) => void }) {
-  const [left, setLeft] = useState<string | null>(null);
-  const [right, setRight] = useState<string | null>(null);
-  const pick = (id: string) => {
-    if (left === id) { setLeft(null); return; }
-    if (!left) { setLeft(id); return; }
-    if (right === id) { setRight(null); return; }
-    setRight(id);
-    onPick(left, id);
-    setLeft(null);
-    setRight(null);
-  };
-  return (
-    <div className="flex flex-wrap gap-2">
-      {teams.map((team) => {
-        const selected = left === team.id || right === team.id;
-        return (
-          <button
-            key={team.id}
-            type="button"
-            onClick={() => pick(team.id)}
-            className={`${TEAM_BUTTON} ${
-              selected
-                ? 'border-[var(--gold)] bg-[var(--gold)]/25 text-[var(--gold-soft)]'
-                : 'border-white/10 bg-white/5 text-[var(--cream)]/75 hover:bg-white/10'
-            }`}
-          >
-            {team.emoji} {team.name}
-            {left === team.id && <span className="ml-1 text-[10px] opacity-70">1-й</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
+/** Подсказка «кто справа» для подкупа — по разсадке за столом. */
+function neighborLabel(teams: RoomTeam[], seats: string[], first: RoomTeam | null): string {
+  if (!first) return 'его увидит команда на телефоне';
+  const order = seats.length ? seats : [...teams].sort((a, b) => a.slot - b.slot).map((team) => team.id);
+  const index = order.indexOf(first.id);
+  if (index === -1) return 'не определён';
+  const rightId = order[(index + 1) % order.length];
+  const right = teams.find((team) => team.id === rightId);
+  if (!right || right.id === first.id) return 'не определён';
+  return `${right.emoji} ${right.name}`;
 }

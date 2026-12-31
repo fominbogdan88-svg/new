@@ -336,6 +336,7 @@ export default function App() {
             onBuzz={() => send({ t: 'team:buzz' })}
             onAnswer={(text) => send({ t: 'team:answer', text })}
             onRevealModifier={() => send({ t: 'team:reveal-modifier' })}
+            onModifier={(payload) => send(payload as object)}
             onBet={(amount) => send({ t: 'team:bet', amount })}
             onProfile={(name, emoji) => send({ t: 'team:profile', name, emoji })}
             onEliminate={(index) => send({ t: 'team:final-eliminate', index })}

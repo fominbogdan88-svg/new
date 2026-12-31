@@ -5,10 +5,13 @@ import { normalizeArchiveMode, archiveLabel } from './archives.mjs';
 import { normalizeTheme, THEMES, DEFAULT_THEME } from './themes.mjs';
 import {
   applyModifierAction,
+  applyTeamModifier,
   createModifierState,
   isSignFlipped,
-  modifierKindFor,
   modifierView,
+  normalizeSeats,
+  onModifierReveal,
+  seatOrder,
   MODIFIER_KINDS,
 } from './modifiers.mjs';
 
@@ -262,6 +265,9 @@ export function createRoom(code = randomToken(5)) {
     events: [],
     media: {},
     audioNonce: 0,
+    // Разсадка команд за столом: кто где сидит — от этого зависит «сосед справа»
+    // и «дальше всех от ведущего». Пусто — порядок по умолчанию: команда 1, 2, 3.
+    seats: [],
     // Источник тем для табло: 'mix' — случайный микс, 1..3 — один из .siq-архивов.
     archiveMode: 'mix',
     // Оформление сайта: только визуальный слой, состояние комнаты не трогает.
@@ -323,7 +329,10 @@ export function normalizeRoom(room) {
     room.modifier = null;
   }
   room.archiveMode = normalizeArchiveMode(room.archiveMode);
-  room.theme = normalizeTheme(room.theme);
+  const seatIds = (room.teams || []).map((team) => team.id);
+  room.seats = Array.isArray(room.seats)
+    ? seatOrder({ teams: room.teams, seats: room.seats })
+    : seatIds;
   ensureShuffleState(room, DECKS[room.deckId]);
   // Rooms saved under the old 16-theme layout can point at a question that is
   // no longer on the active five-theme board. Do not expose that reserve card.
@@ -609,6 +618,8 @@ export function publicRoom(room, viewer = null) {
     modifierRevealed: Boolean(room.modifierRevealed),
     modifier: insider ? modifier : null,
     modifierKinds: MODIFIER_KINDS,
+    // Разсадка команд за столом (слева направо) — её видит и экран, и телефон.
+    seats: insider ? seatOrder(room) : [],
     audioNonce: room.audioNonce || 0,
     finalThemeIndex: selectedFinalIndex,
     board,
@@ -852,6 +863,8 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (!room.modifierRevealed) {
         room.modifierRevealed = true;
         pushEvent(room, 'reveal', 'Модификатор раскрыт');
+        const auto = onModifierReveal(room);
+        if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
       }
       const applied = applyModifierAction(room, msg);
       if (applied.error) return { room, response: { t: 'error', message: applied.error } };
@@ -868,8 +881,15 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (room.stage !== 'question') return ok;
       const q = questionById(DECKS[room.deckId], room.currentId);
       if (!q?.sourceModifier) return ok;
+      const firstReveal = !room.modifierRevealed;
       room.modifierRevealed = true;
       pushEvent(room, 'reveal', 'Модификатор раскрыт');
+      // Раскрытие карточки включает автоматические механики: обмен баллами,
+      // «плюс на минус» и охлаждение лидера.
+      if (firstReveal) {
+        const auto = onModifierReveal(room);
+        if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
+      }
       return ok;
     }
     case 'host:reveal': {
@@ -958,6 +978,20 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       room.answerVisible = false;
       room.stage = 'board';
       resetQuestionFlags(room);
+      return ok;
+    }
+    case 'host:set-seats': {
+      if (!isHost()) return { room, response: { t: 'error', message: 'Нет прав ведущего' } };
+      // Разсадку задают в начале игры, пока идёт подготовка или табло раунда.
+      if (room.stage !== 'lobby' && room.stage !== 'board') {
+        return { room, response: { t: 'error', message: 'Разсадку меняют до открытия вопроса' } };
+      }
+      const order = normalizeSeats(room, msg.seats);
+      if (!order) return { room, response: { t: 'error', message: 'Укажите все три команды без повторов' } };
+      room.seats = order;
+      const names = order.map((id) => room.teams.find((team) => team.id === id))
+        .filter(Boolean).map((team) => `${team.emoji || ''} ${team.name}`.trim());
+      pushEvent(room, 'system', `Разсадка команд: ${names.join(' → ')}`);
       return ok;
     }
     case 'host:set-theme': {
@@ -1160,8 +1194,13 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       team.buzzAt = Date.now();
       if (isFirstBuzz) {
         const q = questionById(DECKS[room.deckId], room.currentId);
-        // Первое нажатие кнопки раскрывает карточку-модификатор.
-        if (q?.sourceModifier) room.modifierRevealed = true;
+        // Первое нажатие кнопки раскрывает карточку-модификатор и включает
+        // автоматические механики (обмен баллами, «плюс на минус», лидер).
+        if (q?.sourceModifier && !room.modifierRevealed) {
+          room.modifierRevealed = true;
+          const auto = onModifierReveal(room);
+          if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
+        }
         const bonus = Math.round(Number(q?.buzzBonus) || 0);
         if (bonus > 0) {
           team.score += bonus;
@@ -1187,7 +1226,22 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       if (room.stage !== 'question') return ok;
       const q = questionById(DECKS[room.deckId], room.currentId);
       if (!q?.sourceModifier) return ok;
-      room.modifierRevealed = true;
+      if (!room.modifierRevealed) {
+        room.modifierRevealed = true;
+        const auto = onModifierReveal(room);
+        if (auto?.text) pushEvent(room, auto.kind || 'modifier', auto.text, auto.teamId ?? null);
+      }
+      return ok;
+    }
+    case 'team:modifier': {
+      const team = teamOf();
+      if (!team) return { room, response: { t: 'error', message: 'Сначала подключитесь' } };
+      if (room.stage !== 'question') return ok;
+      if (!room.modifierRevealed) return { room, response: { t: 'error', message: 'Сначала раскройте модификатор' } };
+      // Решение команды: подкуп соседа, подарок или грабёж.
+      const applied = applyTeamModifier(room, team, msg);
+      if (applied.error) return { room, response: { t: 'error', message: applied.error } };
+      if (applied.text) pushEvent(room, 'modifier', applied.text, applied.teamId ?? null);
       return ok;
     }
     case 'team:answer': {

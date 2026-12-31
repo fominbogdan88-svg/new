@@ -134,16 +134,22 @@ export type ModifierKind =
   | 'buzz-bonus'
   | 'far-penalty'
   | 'sign-flip'
-  | 'exchange'
+  | 'gift'
   | 'steal'
   | 'leader-penalty';
+
+/** Кто принимает решение: команда, ведущий или всё срабатывает само. */
+export type ModifierActor = 'team' | 'host' | 'auto';
 
 export interface ModifierState {
   questionId: string;
   kind: ModifierKind;
   title: string;
   rule: string;
+  actor: ModifierActor;
   resolved: boolean;
+  /** Ничья лидеров: ждём выбора ведущего. */
+  awaitingHost?: boolean;
   result: { text: string; teamIds: string[] } | null;
   canApply: boolean;
 }
@@ -191,6 +197,8 @@ export interface RoomState {
   buzzBonus: BuzzBonusState;
   /** Правило и применение модификатора текущего вопроса. */
   modifier?: ModifierState | null;
+  /** Разсадка команд за столом: id команд слева направо. */
+  seats?: string[];
   events: RoomEvent[];
   seq: number;
 }

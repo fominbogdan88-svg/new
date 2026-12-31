@@ -1,11 +1,17 @@
 /**
- * Отдельная механика для каждого модификатора из SIQ-архивов.
+ * Механика восьми модификаторов из SIQ-архивов.
  *
- * Модификатор — не просто текст на карточке: у него своё состояние в комнате
- * (`room.modifier`), своё действие ведущего (`host:modifier`) и своё изменение
- * очков. Движок вызывает `createModifierState` при открытии карточки и
- * `applyModifierAction` по команде `host:modifier`; здесь же лежит описание
- * каждого вида для интерфейса и `modifierView` для общего состояния комнаты.
+ * Часть модификаторов решает сама команда на своём телефоне (подкуп соседа,
+ * грабёж, подарок), часть ведущий со своего пульта (дальний от ведущего,
+ * дальше всех), а часть работает вообще без кнопок:
+ *  - «Поменяйтесь баллами» — как только карточка раскрыта, баллы по кругу
+ *    переезжают вправо (1←2, 2←3, 3←1);
+ *  - «+1000 первому на кнопке» — первая нажавшая кнопку команда получает +1000;
+ *  - «Охладить лидера» — как только карточка раскрыта, лидер теряет 1000.
+ * «Плюс на минус» переворачивает вердикты ведущего на этом вопросе сам.
+ *
+ * Здесь же живёт разсадка команд за столом: ведущий в начале игры указывает,
+ * кто где сидит, потому что «сосед справа» и «дальше всех» зависят от неё.
  */
 import { isTeamWithResult, totalScore } from './results.mjs';
 
@@ -22,46 +28,59 @@ export const MODIFIERS = Object.freeze({
   siq1r2c4q4: 'buzz-bonus',
   siq1r2c5q1: 'far-penalty',
   siq3r2c12q2: 'sign-flip',
-  siq1r3c3q4: 'exchange',
+  siq1r3c3q4: 'gift',
   siq3r3c13q1: 'steal',
   siq3r3c14q4: 'leader-penalty',
 });
 
 export const MODIFIER_QUESTION_IDS = Object.freeze(Object.keys(MODIFIERS));
 
-/** Описание вида механики: заголовок и правило для пульта ведущего. */
+/**
+ * Кто принимает решение по механике:
+ *  - `team`   — команда на своём экране (подкуп, грабёж, подарок);
+ *  - `host`   — ведущий на пульте (дальний от ведущего, дальше всех);
+ *  - `auto`   — без кнопок: срабатывает само (обмен баллами, бонус, лидер, плюс на минус).
+ */
 export const MODIFIER_KINDS = Object.freeze({
   bribe: {
     title: 'Подкуп соседа',
-    rule: 'Открывший ячейку решает: дать ли игроку справа 1000 баллов. Поделился — +1000 обоим, пожадничал — −1000 открывшему.',
+    rule: 'Открывшая ячейку команда решает: отдать 1000 соседу справа (тогда +1000 получают оба) или пожадничать (−1000 ей).',
+    actor: 'team',
   },
   swap: {
     title: 'Поменяйтесь баллами',
-    rule: 'Соседи слева и справа меняются накопленными баллами.',
+    rule: 'Как только карточка раскрыта, команды по кругу меняются баллами: каждый получает баллы соседа слева.',
+    actor: 'auto',
   },
   'buzz-bonus': {
     title: '+1000 первому на кнопке',
     rule: 'Первая команда, нажавшая кнопку, получает +1000.',
+    actor: 'auto',
   },
   'far-penalty': {
     title: 'Дальний от ведущего',
-    rule: 'Команда, которая сидит дальше всех от ведущего, теряет 1000 баллов.',
+    rule: 'Ведущий сам выбирает команду, которая сидит дальше всех от него, — она теряет 1000 баллов.',
+    actor: 'host',
   },
   'sign-flip': {
     title: 'Плюс на минус',
-    rule: 'На этом вопросе верный ответ приносит минус, а неверный — плюс.',
+    rule: 'На этом вопросе верный ответ снимает очки, а неверный — добавляет. Работает автоматически.',
+    actor: 'auto',
   },
-  exchange: {
-    title: 'Обмен очками',
-    rule: 'Обменяйся очками с игроком, который передал тебе вопрос.',
+  gift: {
+    title: 'Подарок',
+    rule: 'Открывшая ячейку команда просто получает +1000 баллов.',
+    actor: 'team',
   },
   steal: {
     title: 'Забери 1000',
-    rule: 'Открывший забирает 1000 баллов у любой команды.',
+    rule: 'Открывшая ячейку команда выбирает, у кого из двух других команд забрать 1000 баллов.',
+    actor: 'team',
   },
   'leader-penalty': {
     title: 'Охладить лидера',
-    rule: 'Команда-лидер теряет 1000 баллов.',
+    rule: 'Как только карточка раскрыта, команда-лидер теряет 1000 баллов. При ничьей ведущий выбирает сам.',
+    actor: 'auto',
   },
 });
 
@@ -79,13 +98,16 @@ export function createModifierState(questionId) {
 /** Состояние модификатора для клиентов (пульт, экран, телефон). */
 export function modifierView(state, admin = false) {
   if (!state) return null;
-  const info = MODIFIER_KINDS[state.kind] || { title: state.kind, rule: '' };
+  const info = MODIFIER_KINDS[state.kind] || { title: state.kind, rule: '', actor: 'auto' };
   return {
     questionId: state.questionId,
     kind: state.kind,
     title: info.title,
     rule: info.rule,
+    actor: info.actor,
     resolved: Boolean(state.resolved),
+    // Ничья лидеров: ждём, кого охладить, — кнопки появляются только у ведущего.
+    awaitingHost: Boolean(state.awaitingHost),
     result: state.result
       ? { text: state.result.text, teamIds: [...(state.result.teamIds || [])] }
       : null,
@@ -93,42 +115,74 @@ export function modifierView(state, admin = false) {
   };
 }
 
+// ---------- разсадка команд за столом ----------
+
+/**
+ * Порядок команд вокруг стола, начиная с команды 1.
+ * Первая команда всегда сидит слева, дальше — по часовой стрелке.
+ * @param {{ teams: { id: string }[], seats?: string[] | null }} room
+ * @returns {string[]} id команд в порядке слева направо
+ */
+export function seatOrder(room) {
+  const ids = (room.teams || []).map((team) => team.id);
+  const saved = Array.isArray(room.seats) ? room.seats.filter((id) => ids.includes(id)) : [];
+  const order = [...saved];
+  for (const id of ids) if (!order.includes(id)) order.push(id);
+  return order;
+}
+
+/**
+ * Нормализовать разсадку из сообщения ведущего.
+ * Принимает массив id в порядке слева направо; незнакомые id отбрасываются.
+ * @returns {string[] | null} null, если порядок неполный или с повторами
+ */
+export function normalizeSeats(room, seats) {
+  const ids = (room.teams || []).map((team) => team.id);
+  if (!Array.isArray(seats) || seats.length !== ids.length) return null;
+  const order = seats.map((id) => String(id));
+  if (new Set(order).size !== ids.length) return null;
+  if (!order.every((id) => ids.includes(id))) return null;
+  return order;
+}
+
+/** Кто сидит справа от команды (следующий по часовой стрелке). */
+export function rightNeighbor(room, team) {
+  const order = seatOrder(room);
+  const index = order.indexOf(team?.id);
+  if (index === -1) return null;
+  const neighbor = order[(index + 1) % order.length];
+  return room.teams.find((item) => item.id === neighbor) || null;
+}
+
+/** Кто сидит слева от команды. */
+export function leftNeighbor(room, team) {
+  const order = seatOrder(room);
+  const index = order.indexOf(team?.id);
+  if (index === -1) return null;
+  const neighbor = order[(index - 1 + order.length) % order.length];
+  return room.teams.find((item) => item.id === neighbor) || null;
+}
+
+/** Кто сидит дальше всех от ведущего — последний в разсадке. */
+export function farthestFromHost(room) {
+  const order = seatOrder(room);
+  const id = order[order.length - 1];
+  return room.teams.find((team) => team.id === id) || null;
+}
+
+/** Есть ли у команды соперники, у которых можно забрать или которым можно подарить. */
+export function otherTeams(room, team) {
+  return room.teams.filter((item) => item.id !== team?.id);
+}
+
+// ---------- изменение очков ----------
+
 const teamById = (room, id) => room.teams.find((team) => team.id === id) || null;
 const teamLabel = (team) => `${team.emoji || ''} ${team.name}`.trim();
-const firstBuzzer = (room) => teamById(room, room.buzzOrder?.[0]);
-
-/** «Сосед справа» — следующий слот по кругу (t1 → t2 → t3 → t1). */
-function nextSlotTeam(room, team) {
-  const ordered = [...room.teams].sort((a, b) => a.slot - b.slot);
-  const index = ordered.findIndex((item) => item.id === team.id);
-  if (index === -1) return null;
-  return ordered[(index + 1) % ordered.length] || null;
-}
-
-/** «Дальше всех от ведущего» — команда с самым дальним слотом. */
-function farthestTeam(room) {
-  return [...room.teams].sort((a, b) => b.slot - a.slot)[0] || null;
-}
 
 function addScore(team, delta) {
   team.score += delta;
   team.manuallyScored = true;
-}
-
-function swapScores(left, right) {
-  const score = left.score;
-  left.score = right.score;
-  right.score = score;
-  left.manuallyScored = true;
-  right.manuallyScored = true;
-}
-
-/** Команды, которые уже в игре и делят первое место. */
-function leadersOf(room) {
-  const participants = room.teams.filter(isTeamWithResult);
-  if (!participants.length) return [];
-  const top = Math.max(...participants.map(totalScore));
-  return participants.filter((team) => totalScore(team) === top);
 }
 
 function finish(state, text, teamIds = []) {
@@ -137,106 +191,160 @@ function finish(state, text, teamIds = []) {
   return { text, teamId: teamIds[0] || null, teamIds };
 }
 
-const HANDLERS = {
-  /** «Если ты открыл эту ячейку, ты решаешь получит ли игрок справа халявные 1000». */
-  bribe(room, state, msg) {
-    const opener = teamById(room, msg.teamId) || firstBuzzer(room);
-    if (!opener) return { error: 'Выберите команду, которая открыла ячейку' };
-    const neighbor = nextSlotTeam(room, opener);
+/** «Поменяйтесь баллами слева на право»: каждый получает баллы соседа слева. */
+function rotateRight(room) {
+  const order = seatOrder(room);
+  const scores = new Map(room.teams.map((team) => [team.id, team.score]));
+  const changes = [];
+  order.forEach((id, index) => {
+    const team = teamById(room, id);
+    const leftId = order[(index - 1 + order.length) % order.length];
+    if (!team || leftId === id) return;
+    const next = scores.get(leftId);
+    if (next === team.score) return;
+    team.score = next;
+    team.manuallyScored = true;
+    changes.push(team);
+  });
+  return changes;
+}
+
+/** Команды, делящие первое место, — лидеры комнаты. */
+function leadersOf(room) {
+  const participants = room.teams.filter(isTeamWithResult);
+  if (!participants.length) return [];
+  const top = Math.max(...participants.map(totalScore));
+  return participants.filter((team) => totalScore(team) === top);
+}
+
+// ---------- решения команд (с телефона) ----------
+
+/**
+ * Применить механику, которую решает команда (подкуп, подарок, грабёж).
+ * @returns {{ error?: string, text?: string, teamId?: string | null, teamIds?: string[] }}
+ */
+export function applyTeamModifier(room, team, msg = {}) {
+  const state = room?.modifier;
+  if (!state || typeof state !== 'object') return { error: 'Сейчас нет активного модификатора' };
+  if (state.questionId !== room.currentId) return { error: 'Модификатор не относится к текущему вопросу' };
+  if (state.kind !== 'bribe' && state.kind !== 'gift' && state.kind !== 'steal') {
+    return { error: 'Этот модификатор решает ведущий' };
+  }
+  const actor = teamById(room, msg.teamId) || team;
+  if (!actor) return { error: 'Сначала подключитесь' };
+  const buzzer = teamById(room, room.buzzOrder?.[0]);
+  if (buzzer && buzzer.id !== actor.id) {
+    return { error: 'Решает команда, которая открыла ячейку' };
+  }
+  if (state.resolved) return { error: 'Модификатор уже применён' };
+
+  if (state.kind === 'gift') {
+    addScore(actor, MODIFIER_AMOUNT);
+    return finish(state, `${teamLabel(actor)} получает подарок: +${MODIFIER_AMOUNT}`, [actor.id]);
+  }
+
+  if (state.kind === 'bribe') {
     if (msg.choice === 'generous') {
-      if (!neighbor) return { error: 'Нет соседа справа' };
+      const neighbor = rightNeighbor(room, actor);
+      if (!neighbor || neighbor.id === actor.id) return { error: 'Справа никого нет — проверьте разсадку' };
       addScore(neighbor, MODIFIER_AMOUNT);
-      addScore(opener, MODIFIER_AMOUNT);
-      return finish(state, `${teamLabel(opener)} поделился с ${teamLabel(neighbor)}: обоим +${MODIFIER_AMOUNT}`, [opener.id, neighbor.id]);
+      addScore(actor, MODIFIER_AMOUNT);
+      return finish(state, `${teamLabel(actor)} делится с соседом справа ${teamLabel(neighbor)}: обоим +${MODIFIER_AMOUNT}`,
+        [actor.id, neighbor.id]);
     }
     if (msg.choice === 'greedy') {
-      addScore(opener, -MODIFIER_AMOUNT);
-      return finish(state, `${teamLabel(opener)} пожадничал: −${MODIFIER_AMOUNT}`, [opener.id]);
+      addScore(actor, -MODIFIER_AMOUNT);
+      return finish(state, `${teamLabel(actor)} пожадничал: −${MODIFIER_AMOUNT}`, [actor.id]);
     }
-    return { error: 'Выберите: поделиться или пожадничать' };
-  },
+    return { error: 'Выберите: отдать соседу или пожадничать' };
+  }
 
-  /** «Поменяйтесь баллами слева на право!» — обмен очками двух соседей. */
-  swap(room, state, msg) {
-    const left = teamById(room, msg.teamId);
-    const right = teamById(room, msg.targetId);
-    if (!left || !right || left.id === right.id) return { error: 'Выберите две разные команды' };
-    swapScores(left, right);
-    return finish(state, `${teamLabel(left)} и ${teamLabel(right)} поменялись баллами`, [left.id, right.id]);
-  },
+  // steal: у кого из двух других команд забрать 1000
+  const victim = teamById(room, msg.targetId);
+  const others = otherTeams(room, actor);
+  if (!victim || victim.id === actor.id) return { error: 'Выберите, у кого забрать 1000' };
+  if (!others.some((item) => item.id === victim.id)) return { error: 'Этой команды нет за столом' };
+  addScore(victim, -MODIFIER_AMOUNT);
+  addScore(actor, MODIFIER_AMOUNT);
+  return finish(state, `${teamLabel(actor)} забирает ${MODIFIER_AMOUNT} у ${teamLabel(victim)}`, [actor.id, victim.id]);
+}
 
-  /** «+1000 баллов команде, которая открыла вопрос» — бонус первому нажавшему. */
-  'buzz-bonus'(room, state) {
-    if (state.resolved) return { text: state.result?.text || '', teamId: null };
-    return { error: 'Бонус +1000 выдаётся автоматически первой нажавшей кнопку команде' };
-  },
+// ---------- действия ведущего ----------
 
+const HOST_HANDLERS = {
   /** «Игрок, который сидит дальше всех от ведущего, теряет 1000 баллов». */
   'far-penalty'(room, state, msg) {
-    const target = teamById(room, msg.teamId) || farthestTeam(room);
+    const target = teamById(room, msg.teamId) || farthestFromHost(room);
     if (!target) return { error: 'В комнате нет команд' };
     addScore(target, -MODIFIER_AMOUNT);
     return finish(state, `${teamLabel(target)} сидит дальше всех от ведущего: −${MODIFIER_AMOUNT}`, [target.id]);
   },
-
-  /** «Плюс на минус!» — верный ответ приносит минус, неверный — плюс. */
-  'sign-flip'(room, state) {
-    return finish(state, 'Плюс на минус: верный ответ — минус, неверный — плюс', []);
-  },
-
-  /** «Обменяйся очками с игроком, который передал тебе вопрос». */
-  exchange(room, state, msg) {
-    const receiver = teamById(room, msg.teamId) || firstBuzzer(room);
-    const sender = teamById(room, msg.targetId);
-    if (!receiver || !sender || receiver.id === sender.id) return { error: 'Выберите две разные команды' };
-    swapScores(receiver, sender);
-    return finish(state, `${teamLabel(receiver)} и ${teamLabel(sender)} обменялись очками`, [receiver.id, sender.id]);
-  },
-
-  /** «Забери 1000 баллов у кого угодно!» */
-  steal(room, state, msg) {
-    const thief = teamById(room, msg.teamId) || firstBuzzer(room);
-    const victim = teamById(room, msg.targetId);
-    if (!thief) return { error: 'Выберите, кто забирает баллы' };
-    if (!victim || victim.id === thief.id) return { error: 'Выберите, у кого забрать баллы' };
-    addScore(victim, -MODIFIER_AMOUNT);
-    addScore(thief, MODIFIER_AMOUNT);
-    return finish(state, `${teamLabel(thief)} забрал ${MODIFIER_AMOUNT} у ${teamLabel(victim)}`, [thief.id, victim.id]);
-  },
-
-  /** «Пора охладить пыл лидера (минус 1000)». */
-  'leader-penalty'(room, state, msg) {
-    const chosen = teamById(room, msg.teamId);
-    if (chosen) {
-      addScore(chosen, -MODIFIER_AMOUNT);
-      return finish(state, `Лидер ${teamLabel(chosen)}: −${MODIFIER_AMOUNT}`, [chosen.id]);
-    }
-    const leaders = leadersOf(room);
-    if (!leaders.length) return { error: 'В игре пока нет лидера' };
-    if (leaders.length > 1) {
-      return { error: `Ничья за первое место (${leaders.map(teamLabel).join(', ')}) — выберите команду` };
-    }
-    addScore(leaders[0], -MODIFIER_AMOUNT);
-    return finish(state, `Лидер ${teamLabel(leaders[0])}: −${MODIFIER_AMOUNT}`, [leaders[0].id]);
-  },
 };
 
 /**
- * Применить модификатор текущего вопроса.
- * Возвращает `{ error }` при неверных данных или `{ text, teamId, teamIds }`
- * с описанием изменения очков. Повторное применение запрещено (кроме
- * `sign-flip`, который можно просто отметить).
+ * Применить механику, которую решает ведущий (дальний от ведущего, ничья
+ * лидеров). Автоматические механики через это действие не применяются.
  */
 export function applyModifierAction(room, msg = {}) {
-  const state = room.modifier;
+  const state = room?.modifier;
   if (!state || typeof state !== 'object') return { error: 'Сейчас нет активного модификатора' };
   if (state.questionId !== room.currentId) return { error: 'Модификатор не относится к текущему вопросу' };
   const kind = msg.kind || state.kind;
   if (kind !== state.kind) return { error: 'Этот модификатор устроен иначе' };
-  if (state.resolved && state.kind !== 'sign-flip') return { error: 'Модификатор уже применён' };
-  const handler = HANDLERS[state.kind];
-  if (!handler) return { error: 'Неизвестный модификатор' };
+
+  if (state.kind === 'leader-penalty' && msg.kind === 'leader-penalty' && msg.teamId) {
+    // Ничья лидеров: ведущий выбирает, кого охладить.
+    if (state.resolved) return { error: 'Модификатор уже применён' };
+    const chosen = teamById(room, msg.teamId);
+    if (!chosen) return { error: 'Команда не найдена' };
+    addScore(chosen, -MODIFIER_AMOUNT);
+    return finish(state, `Лидер ${teamLabel(chosen)}: −${MODIFIER_AMOUNT}`, [chosen.id]);
+  }
+
+  const handler = HOST_HANDLERS[state.kind];
+  if (!handler) return { error: 'Этот модификатор решает команда или он срабатывает сам' };
+  if (state.resolved) return { error: 'Модификатор уже применён' };
   return handler(room, state, msg);
+}
+
+// ---------- автоматические механики ----------
+
+/**
+ * Сработало раскрытие карточки: включаются механики, которым не нужны кнопки.
+ * Меняет очки местами (swap) и снимает 1000 у лидера (leader-penalty).
+ * «Плюс на минус» просто отмечается — движок сам перевернёт вердикты.
+ * @returns {{ text: string, teamId?: string | null, teamIds?: string[] } | null}
+ */
+export function onModifierReveal(room) {
+  const state = room?.modifier;
+  if (!state || state.resolved) return null;
+  if (state.kind === 'swap') {
+    const changed = rotateRight(room);
+    const text = changed.length
+      ? `Команды поменялись баллами по кругу: ${changed.map(teamLabel).join(', ')}`
+      : 'Поменялись баллами, но суммы совпали';
+    return finish(state, text, changed.map((team) => team.id));
+  }
+  if (state.kind === 'leader-penalty') {
+    const leaders = leadersOf(room);
+    if (!leaders.length) return finish(state, 'Лидера нет — «охладить пыл» некого', []);
+    if (leaders.length > 1) {
+      state.awaitingHost = true;
+      return {
+        text: `Лидеров несколько (${leaders.map(teamLabel).join(', ')}) — ведущий выбирает, кого охладить`,
+        kind: 'modifier',
+        teamId: null,
+        teamIds: [],
+      };
+    }
+    addScore(leaders[0], -MODIFIER_AMOUNT);
+    return finish(state, `Лидер ${teamLabel(leaders[0])}: −${MODIFIER_AMOUNT}`, [leaders[0].id]);
+  }
+  if (state.kind === 'sign-flip') {
+    const info = finish(state, 'Плюс на минус: верный ответ — минус, неверный — плюс', []);
+    return { ...info, kind: 'modifier' };
+  }
+  return null;
 }
 
 /**

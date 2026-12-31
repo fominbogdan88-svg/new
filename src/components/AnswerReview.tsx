@@ -12,12 +12,12 @@ interface Props {
 /** Host verdicts for one ordinary question. */
 export default function AnswerReview({ teams, questionValue, onVerdict }: Props) {
   return (
-    <div className="border-t border-[#c9a84c]/15 pt-4">
+    <div className="border-t border-[var(--gold)]/15 pt-4">
       <div className="text-center mb-1">
-        <p className="text-[#e8dcc8]/60 text-sm font-bold uppercase tracking-wider">
+        <p className="text-[var(--cream)]/60 text-sm font-bold uppercase tracking-wider">
           Проверка ответов команд
         </p>
-        <p className="text-[#e8dcc8]/40 text-xs mt-1">
+        <p className="text-[var(--cream)]/40 text-xs mt-1">
           Виден текст ответа. Выберите вердикт: прибавить, снять или оставить 0.
         </p>
       </div>
@@ -46,15 +46,15 @@ export default function AnswerReview({ teams, questionValue, onVerdict }: Props)
                     ? 'bg-red-900/25 border-red-500/40'
                     : status === 'zero'
                       ? 'bg-gray-700/25 border-gray-400/30'
-                      : 'bg-[#0d2818]/60 border-white/5'
+                      : 'bg-[var(--surface)]/60 border-white/5'
               }`}
             >
               <div className="flex items-center gap-2">
-                <span className="text-[#c9a84c]/50 text-xs w-4">{team.slot + 1}.</span>
-                <span className="text-[#e8dcc8] font-medium flex-1 truncate text-sm">
+                <span className="text-[var(--gold)]/50 text-xs w-4">{team.slot + 1}.</span>
+                <span className="text-[var(--cream)] font-medium flex-1 truncate text-sm">
                   {team.emoji} {team.name}
                 </span>
-                <span className="text-[#c9a84c] text-xs font-bold whitespace-nowrap">
+                <span className="text-[var(--gold)] text-xs font-bold whitespace-nowrap">
                   {team.score} очк.
                 </span>
               </div>
@@ -67,17 +67,17 @@ export default function AnswerReview({ teams, questionValue, onVerdict }: Props)
                       ? 'bg-red-500/15 text-red-300'
                       : status === 'zero'
                         ? 'bg-gray-500/15 text-gray-300'
-                        : 'bg-white/5 text-[#e8dcc8]/40'
+                        : 'bg-white/5 text-[var(--cream)]/40'
                 }`}>
                   {statusLabel}
                 </span>
               </div>
 
-              <div className="mt-2 rounded-lg bg-[#0d2818]/80 border border-white/5 px-2.5 py-2 text-xs sm:text-sm break-words">
-                <span className="text-[#c9a84c]/60 mr-1">Ответ:</span>
+              <div className="mt-2 rounded-lg bg-[var(--surface)]/80 border border-white/5 px-2.5 py-2 text-xs sm:text-sm break-words">
+                <span className="text-[var(--gold)]/60 mr-1">Ответ:</span>
                 {team.answer
-                  ? <span className="text-[#e8dcc8]/85">«{team.answer}»</span>
-                  : <span className="text-[#e8dcc8]/30">команда не отправила текст</span>}
+                  ? <span className="text-[var(--cream)]/85">«{team.answer}»</span>
+                  : <span className="text-[var(--cream)]/30">команда не отправила текст</span>}
               </div>
 
               <div className="grid grid-cols-3 gap-1.5 mt-2">
@@ -105,7 +105,7 @@ export default function AnswerReview({ teams, questionValue, onVerdict }: Props)
                   className={`flex items-center justify-center gap-1 px-2 py-2 rounded-lg border text-sm font-bold transition ${
                     status === 'zero'
                       ? 'bg-gray-500/50 border-gray-300 text-white'
-                      : 'bg-white/5 border-white/10 text-[#e8dcc8]/70 hover:bg-white/10'
+                      : 'bg-white/5 border-white/10 text-[var(--cream)]/70 hover:bg-white/10'
                   }`}
                 ><X className="w-3.5 h-3.5" />0</button>
               </div>
@@ -113,7 +113,7 @@ export default function AnswerReview({ teams, questionValue, onVerdict }: Props)
               {status && (
                 <button
                   onClick={() => onVerdict(team.id, null)}
-                  className="mt-2 text-[11px] text-[#e8dcc8]/35 hover:text-[#e8dcc8]/70 transition"
+                  className="mt-2 text-[11px] text-[var(--cream)]/35 hover:text-[var(--cream)]/70 transition"
                 >
                   Сбросить вердикт
                 </button>

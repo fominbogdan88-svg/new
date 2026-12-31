@@ -30,7 +30,7 @@ export default function QRCode({ text, size = 220 }: Props) {
       className="rounded-xl bg-white p-1 shadow-xl"
       aria-label="QR-код для подключения команд"
     >
-      <g transform={`translate(${quiet} ${quiet})`} fill="#0d2818">
+      <g transform={`translate(${quiet} ${quiet})`} fill="var(--surface)">
         <path d={path} />
       </g>
     </svg>

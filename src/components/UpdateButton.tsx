@@ -54,12 +54,12 @@ export default function UpdateButton({ serverVersion, compact = false }: Props) 
     : 'flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition';
 
   const style = status === 'outdated'
-    ? 'border-[#f1d67f]/70 bg-[#c9a84c]/25 text-[#f1d67f] animate-glow'
+    ? 'border-[var(--gold-soft)]/70 bg-[var(--gold)]/25 text-[var(--gold-soft)] animate-glow'
     : status === 'fresh'
-      ? 'border-green-500/40 bg-[#0d2818]/85 text-green-300'
+      ? 'border-green-500/40 bg-[var(--surface)]/85 text-green-300'
       : status === 'offline'
-        ? 'border-white/10 bg-[#0d2818]/85 text-[#e8dcc8]/45'
-        : 'border-[#c9a84c]/30 bg-[#0d2818]/85 text-[#e8dcc8]/60';
+        ? 'border-white/10 bg-[var(--surface)]/85 text-[var(--cream)]/45'
+        : 'border-[var(--gold)]/30 bg-[var(--surface)]/85 text-[var(--cream)]/60';
 
   const label = status === 'outdated'
     ? (compact ? 'ОБНОВИТЬ' : 'Доступно обновление — применить')

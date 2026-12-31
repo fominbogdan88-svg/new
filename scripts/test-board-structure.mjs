@@ -107,6 +107,36 @@ console.log('✓ 250 rooms: five themes per round, ascending price ladders in al
   console.log('✓ corner button switches the theme archive and locks after the round starts');
 }
 
+// Corner button: switching the visual theme never touches scores or progress.
+{
+  const room = createRoom('THEME-1');
+  const act = (msg, auth = host(room)) => handleAction(room, msg, auth);
+  act({ t: 'host:start' });
+  room.teams[0].score = 700;
+  room.teams[0].claimed = true;
+  room.shuffle.categories[0] = [2, 0, 1, 3, 4];
+  const question = publicRoom(room, host(room)).board[0].questions[0].id;
+  act({ t: 'host:select', qId: question });
+  act({ t: 'host:close' });
+  const before = publicRoom(room, host(room));
+  const beforeBoard = before.board.map((category) => category.id);
+  for (const theme of ['forest', 'night', 'tree']) {
+    act({ t: 'host:set-theme', theme });
+    const view = publicRoom(room, host(room));
+    assert.equal(view.theme, theme, `theme switches to ${theme}`);
+    assert.equal(view.themes.length, 3, 'three visual themes are offered');
+    assert.equal(room.teams[0].score, 700, 'scores survive a theme switch');
+    assert.deepEqual(room.answered, [question], 'answered questions survive a theme switch');
+    assert.deepEqual(view.board.map((category) => category.id), beforeBoard, 'the board is unchanged');
+  }
+  assert.equal(act({ t: 'host:set-theme', theme: 'unknown' }).response, null);
+  assert.equal(publicRoom(room, host(room)).theme, 'tree', 'unknown theme falls back to the default');
+  const teamAuth = { role: 'team', teamId: 't1', token: room.teams[0].token || 'nope' };
+  assert.equal(act({ t: 'host:set-theme', theme: 'night' }, teamAuth).response.t, 'error',
+    'only the host may change the theme');
+  console.log('✓ theme switch keeps scores, answered questions and the board intact');
+}
+
 // The «ЛОПАЕМ ШАРЫ» card is now +1000 to the first team that buzzes.
 {
   const room = createRoom('BUZZ-BONUS');

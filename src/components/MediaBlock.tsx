@@ -29,7 +29,7 @@ export default function MediaBlock({
   if (!imageList.length && !audioList.length) return null;
 
   const audioContent = phone
-    ? <p className="text-center text-sm text-[#c9a84c]">🎵 Аудио звучит на общем экране</p>
+    ? <p className="text-center text-sm text-[var(--gold)]">🎵 Аудио звучит на общем экране</p>
     : audioList.map((src, index) => (
       <audio
         key={`${src}-${index}-${replayKey}`}
@@ -50,7 +50,7 @@ export default function MediaBlock({
               key={`${src}-${index}`}
               src={src}
               alt={`Фото к вопросу ${index + 1}`}
-              className="mx-auto max-h-[38vh] w-auto max-w-full rounded-xl border border-[#c9a84c]/30 object-contain"
+              className="mx-auto max-h-[38vh] w-auto max-w-full rounded-xl border border-[var(--gold)]/30 object-contain"
             />
           ))}
         </div>

@@ -41,14 +41,14 @@ export default function MediaManager({ code, hostToken, items, currentKey, onAct
   };
 
   return (
-    <details className="mt-5 border-t border-[#c9a84c]/15 pt-4">
-      <summary className="list-none text-sm font-bold text-[#c9a84c]/85 hover:text-[#f1d67f]">
+    <details className="mt-5 border-t border-[var(--gold)]/15 pt-4">
+      <summary className="list-none text-sm font-bold text-[var(--gold)]/85 hover:text-[var(--gold-soft)]">
         🖼🎵 Фото и аудио к вопросам ({items.filter((i) => i.image || i.audio).length}) ▾
       </summary>
       <select
         value={item.key}
         onChange={(event) => { setPicked(event.target.value); setMessage(''); }}
-        className="mt-3 w-full rounded-lg border border-[#c9a84c]/30 bg-[#0d2818] px-3 py-2 text-sm text-[#e8dcc8]"
+        className="mt-3 w-full rounded-lg border border-[var(--gold)]/30 bg-[var(--surface)] px-3 py-2 text-sm text-[var(--cream)]"
       >
         {items.map((i) => (
           <option key={i.key} value={i.key}>{i.image ? '🖼 ' : ''}{i.audio ? '🎵 ' : ''}{i.label}</option>
@@ -56,7 +56,7 @@ export default function MediaManager({ code, hostToken, items, currentKey, onAct
       </select>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {KINDS.map(({ kind, label, accept }) => (
-          <div key={kind} className="rounded-xl border border-[#c9a84c]/15 bg-[#0d2818]/60 p-3 text-sm text-[#e8dcc8]/75">
+          <div key={kind} className="rounded-xl border border-[var(--gold)]/15 bg-[var(--surface)]/60 p-3 text-sm text-[var(--cream)]/75">
             <div className="mb-2 font-bold">{label}</div>
             <input
               type="file"
@@ -84,7 +84,7 @@ export default function MediaManager({ code, hostToken, items, currentKey, onAct
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs text-[#e8dcc8]/45">{message || 'До 8 МБ. Файлы хранятся в этой комнате.'}</p>
+      <p className="mt-2 text-xs text-[var(--cream)]/45">{message || 'До 8 МБ. Файлы хранятся в этой комнате.'}</p>
     </details>
   );
 }

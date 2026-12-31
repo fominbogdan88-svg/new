@@ -11,6 +11,7 @@ import QRCode from './components/QRCode';
 import TeamPhone from './components/TeamPhone';
 import AdminLogin from './components/AdminLogin';
 import AdminPanel from './components/AdminPanel';
+import ArchiveCornerButton from './components/ArchiveCornerButton';
 import UpdateButton from './components/UpdateButton';
 import { toUiTeams, type RoomAccess, type RoomState } from './types';
 import { GAME_TITLE } from './data/meta';
@@ -182,6 +183,25 @@ export default function App() {
 
   const canControl = authed && Boolean(controlToken);
 
+  // Кнопка в углу: сменить архив тем раунда. Доступна только ведущему и только
+  // пока в текущем раунде не сыграно ни одного вопроса (и не открыт вопрос).
+  const archiveMode = room?.archiveMode ?? 'mix';
+  const archiveOptions = room?.archives ?? [];
+  const roundStarted = Boolean(room?.board?.some((category) =>
+    category.questions.some((item) => room.answered.includes(item.id))));
+  const archiveLocked = Boolean(room && ((room.stage !== 'board' && room.stage !== 'lobby') || roundStarted));
+  const archiveButton = canControl && room ? (
+    <ArchiveCornerButton
+      mode={archiveMode}
+      options={archiveOptions}
+      locked={archiveLocked}
+      lockedHint={room.stage !== 'board' && room.stage !== 'lobby'
+        ? 'Сменить архив можно на табло'
+        : 'В раунде уже сыграны вопросы — архив зафиксирован до следующего раунда'}
+      onSelect={(mode) => send({ t: 'host:set-archive', archive: mode })}
+    />
+  ) : null;
+
   // Горячие клавиши ведущего (без начисления очков с общего экрана).
   useEffect(() => {
     if (!canControl || !room) return;
@@ -337,6 +357,7 @@ export default function App() {
             onScoreChange={(teamSlot, delta) => send({ t: 'host:score', teamId: `t${teamSlot + 1}`, delta })}
           />
         </div>
+        {archiveButton}
         {errorToast}
       </div>
     );
@@ -434,6 +455,7 @@ export default function App() {
         {screen?.stage === 'results' && <GameOver room={screen} />}
       </div>
 
+      {archiveButton}
       {errorToast}
 
       {/* QR modal during game */}

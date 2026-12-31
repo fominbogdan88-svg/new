@@ -12,6 +12,7 @@ import ModifierPanel from './ModifierPanel';
 import ScoreBoard from './ScoreBoard';
 import UpdateButton from './UpdateButton';
 import TeamManagement from './TeamManagement';
+import SeatOrderPanel from './SeatOrderPanel';
 
 interface Props {
   room: RoomState;
@@ -268,8 +269,8 @@ export default function AdminPanel({
                 {room.modifier && room.modifier.questionId === question.id && (
                   <ModifierPanel
                     modifier={room.modifier}
-                    question={question}
                     teams={hostTeams}
+                    seats={room.seats || []}
                     firstBuzzerId={room.buzzOrder[0] || null}
                     onApply={(payload) => onAction(payload)}
                   />
@@ -431,6 +432,12 @@ export default function AdminPanel({
               teams={toUiTeams(room)}
               onScoreChange={onScoreChange}
               sharedAmount
+            />
+            <SeatOrderPanel
+              teams={hostTeams}
+              seats={room.seats || []}
+              editable={room.stage === 'lobby' || room.stage === 'board'}
+              onAction={onAction}
             />
             <TeamManagement teams={hostTeams} onAction={onAction} />
 

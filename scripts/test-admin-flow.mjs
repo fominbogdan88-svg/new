@@ -93,6 +93,21 @@ const replacementJoined = await replacementJoinedPending;
 assert(replacementJoined.slot === 0 && replacementJoined.token !== joined.token, 'replacement did not reclaim slot');
 console.log('✓ server rejects stale token and allows slot rejoin');
 
-for (const ws of [host, phone, stale, replacement]) ws.close();
+// Дополнительный телефон к уже занятой команде (участников сколько угодно).
+const extra = await open(`?room=${code}`);
+const extraPending = waitFor(extra, (message) => message.t === 'joined', 'extra phone join');
+send(extra, {
+  t: 'join', code, name: 'Друг Ауры', emoji: '🐸', slot: 0, password: created.joinPassword,
+});
+const extraJoined = await extraPending;
+assert(extraJoined.teamId === joined.teamId, 'extra phone joined another team');
+assert(extraJoined.member === true, 'extra phone was not marked as a member');
+assert(extraJoined.token !== replacementJoined.token, 'extra phone reused the main token');
+const withMember = await action(host, { t: 'host:rename-team', teamId: 't1', name: 'Аура и друг' },
+  (message) => message.t === 'state' && message.room.teams[0].name === 'Аура и друг', 'rename after extra join');
+assert(withMember.room.teams[0].memberCount >= 2, 'extra phone is not counted in public state');
+console.log('✓ server lets extra phones join an occupied team');
+
+for (const ws of [host, phone, stale, replacement, extra]) ws.close();
 console.log('\nALL ADMIN WEBSOCKET CHECKS PASSED 🎉');
 process.exit(0);

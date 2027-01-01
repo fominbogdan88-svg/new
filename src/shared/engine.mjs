@@ -254,6 +254,9 @@ export function createRoom(code = randomToken(5)) {
       claimed: false,
       manuallyScored: false,
       token: null,
+      // У команды может быть сколько угодно телефонов: token — основной
+      // (создатель места), members — остальные подключившиеся к ней участники.
+      members: [],
       connected: false,
       buzzAt: null,
       answer: '',
@@ -327,6 +330,10 @@ export function normalizeRoom(room) {
   if (room.themeV2 !== true) {
     room.theme = DEFAULT_THEME;
     room.themeV2 = true;
+  }
+  // Комнаты, сохранённые до «нескольких телефонов на команду», не имеют members.
+  for (const team of room.teams || []) {
+    if (!Array.isArray(team.members)) team.members = [];
   }
   if (!room.buzzBonus || typeof room.buzzBonus !== 'object') {
     room.buzzBonus = { questionId: null, teamId: null, amount: 0 };
@@ -544,7 +551,10 @@ export function publicRoom(room, viewer = null) {
   normalizeRoom(room);
   const isHost = viewer?.role === 'host' && viewer.token === room.hostToken;
   const own = viewer?.role === 'team'
-    ? room.teams.find((t) => t.id === viewer.teamId && t.token && t.token === viewer.token) || null
+    ? room.teams.find((t) => t.id === viewer.teamId && (
+      (t.token && t.token === viewer.token) ||
+      (Array.isArray(t.members) && t.members.some((member) => member?.token === viewer.token))
+    )) || null
     : null;
   const admin = isHost && viewer.view !== 'screen';
   const insider = isHost || viewer?.role === 'screen' || Boolean(own);
@@ -683,6 +693,8 @@ export function publicRoom(room, viewer = null) {
         claimed: t.claimed,
         manuallyScored: Boolean(t.manuallyScored),
         connected: t.connected,
+        // Сколько телефонов подключено к команде: 0 — места ещё никто не занял.
+        memberCount: t.claimed ? 1 + (Array.isArray(t.members) ? t.members.length : 0) : 0,
         buzzAt: t.buzzAt,
         answer: admin || mine ? t.answer : '',
         bet: admin || mine || room.stage === 'results' ? t.bet : 0,
@@ -779,9 +791,17 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
   }
   const ok = { room, response: null };
   const isHost = () => auth?.role === 'host' && auth.token === room.hostToken;
+  // Команда, к которой относится это соединение: либо основной телефон
+  // (team.token), либо любой из дополнительных участников (team.members).
+  const teamForToken = (team, token) => Boolean(
+    team && token && (
+      team.token === token ||
+      (Array.isArray(team.members) && team.members.some((member) => member && member.token === token))
+    ),
+  );
   const teamOf = () => {
     if (auth?.role !== 'team' || !auth.token) return null;
-    return room.teams.find((t) => t.id === auth.teamId && t.token === auth.token) || null;
+    return room.teams.find((t) => t.id === auth.teamId && teamForToken(t, auth.token)) || null;
   };
   if (connectedSlots) {
     room.teams.forEach((t) => { t.connected = connectedSlots.has(t.slot); });
@@ -816,7 +836,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
           authPatch: viewer,
         };
       }
-      const team = !wantsScreen && room.teams.find((t) => t.token && t.token === msg.token);
+      const team = !wantsScreen && room.teams.find((t) => teamForToken(t, msg.token));
       if (team) {
         const viewer = { role: 'team', view: null, token: team.token, teamId: team.id, slot: team.slot };
         return {
@@ -988,6 +1008,7 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
       // Match the archive: revoke the session and free the slot without
       // destroying the team's score or the current round state.
       team.token = null;
+      team.members = [];
       team.claimed = false;
       team.connected = false;
       if (room.stage === 'final-themes' && room.finalTurnSlot === team.slot) {
@@ -1185,12 +1206,35 @@ export function handleAction(room, msg, auth = null, connectedSlots = null) {
           },
         };
       }
+      // Количество участников не ограничено: к занятой команде может
+      // присоединиться ещё один телефон (и ещё один, и ещё).
       let slot = Number.isInteger(msg.slot) ? msg.slot : room.teams.findIndex((t) => !t.claimed);
       if (slot < 0 || slot > 2) slot = room.teams.findIndex((t) => !t.claimed);
-      if (slot < 0) return { room, response: { t: 'error', message: 'Все 3 места заняты' } };
+      if (slot < 0) {
+        // Все три места заняты, а команду не выбрали — просим выбрать.
+        return { room, response: { t: 'error', message: 'Все 3 команды уже заняты — выберите, к какой присоединиться' } };
+      }
       const team = room.teams[slot];
-      if (team.claimed && team.token !== auth?.token) {
-        return { room, response: { t: 'error', message: 'Это место уже занято, выберите другое' } };
+      if (!Array.isArray(team.members)) team.members = [];
+      const alreadyMember = Boolean(auth?.role === 'team' && auth.teamId === team.id && teamForToken(team, auth.token));
+      if (alreadyMember) {
+        // Этот же телефон переподключается к своей команде — токен не меняем.
+        const token = auth.token;
+        return {
+          room,
+          response: { t: 'joined', teamId: team.id, slot, token, publicRoom: publicRoom(room, { role: 'team', teamId: team.id, token }) },
+        };
+      }
+      if (team.claimed) {
+        // Место занято: новый телефон становится дополнительным участником команды.
+        const token = randomToken(20);
+        const memberName = String(msg.name || '').trim().slice(0, 24) || 'Участник';
+        team.members.push({ name: memberName, token, at: Date.now() });
+        pushEvent(room, 'join', `${memberName} присоединился к команде ${team.name}`, team.id);
+        return {
+          room,
+          response: { t: 'joined', teamId: team.id, slot, token, member: true, publicRoom: publicRoom(room, { role: 'team', teamId: team.id, token }) },
+        };
       }
       const token = team.token || randomToken(20);
       team.token = token;

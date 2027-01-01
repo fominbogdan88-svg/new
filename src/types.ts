@@ -93,6 +93,8 @@ export interface RoomTeam {
   claimed: boolean;
   manuallyScored: boolean;
   connected: boolean;
+  /** Сколько телефонов подключено к команде (1 — только основной). */
+  memberCount?: number;
   buzzAt: number | null;
   answer: string;
   bet: number;

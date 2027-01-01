@@ -27,7 +27,9 @@ export class GameRoom {
       const auth = ws.deserializeAttachment();
       if (auth?.role !== 'team' || auth.slot === null || auth.slot === undefined || !room) continue;
       const team = room.teams.find((item) => item.slot === auth.slot);
-      if (team?.claimed && team.id === auth.teamId && team.token === auth.token) slots.add(auth.slot);
+      // У команды может быть несколько телефонов: засчитываем любой её токен.
+      const known = team && (team.token === auth.token || (Array.isArray(team.members) && team.members.some((member) => member?.token === auth.token)));
+      if (team?.claimed && team.id === auth.teamId && known) slots.add(auth.slot);
     }
     return slots;
   }

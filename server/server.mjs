@@ -142,7 +142,9 @@ function connectedSlots(room) {
     const meta = client.meta;
     if (client.readyState !== WebSocket.OPEN || meta?.code !== room.code || meta?.role !== 'team' || meta?.slot == null) continue;
     const team = room.teams.find((item) => item.slot === meta.slot);
-    if (team?.claimed && team.id === meta.teamId && team.token === meta.token) slots.add(meta.slot);
+    // У команды может быть несколько телефонов: засчитываем любой её токен.
+    const known = team && (team.token === meta.token || (Array.isArray(team.members) && team.members.some((member) => member?.token === meta.token)));
+    if (team?.claimed && team.id === meta.teamId && known) slots.add(meta.slot);
   }
   return slots;
 }

@@ -113,7 +113,11 @@ export default function TeamPhone({
   const recentEvents: RoomEvent[] = room ? room.events.slice(-5).reverse() : [];
 
   if (!me || !room) {
+    // Занятые места не блокируются: к занятой команде можно присоединиться
+    // дополнительным телефоном — участников в команде сколько угодно.
     const taken = room?.teams.filter((t) => t.claimed).map((t) => t.slot) || [];
+    const chosenTeam = room && slot !== undefined ? room.teams.find((t) => t.slot === slot) || null : null;
+    const chosenTaken = Boolean(chosenTeam?.claimed);
     return (
       <div className="screen">
         <div className="ny-card w-full max-w-md animate-slide-up p-6 sm:p-8">
@@ -153,47 +157,72 @@ export default function TeamPhone({
             </>
           )}
 
-          <label className="relative block text-[var(--cream)]/60 text-xs uppercase tracking-widest mb-2">Выберите аватар</label>
-          <div className="relative grid grid-cols-6 gap-2 mb-5">
-            {EMOJIS.map((e) => (
-              <button
-                key={e}
-                onClick={() => setEmoji(e)}
-                className={`aspect-square rounded-xl text-2xl flex items-center justify-center border-2 transition ${
-                  emoji === e ? 'bg-[var(--gold)]/20 border-[var(--gold)] scale-110' : 'bg-[var(--surface)]/60 border-transparent hover:border-[var(--gold)]/30'
-                }`}
-              >{e}</button>
-            ))}
-          </div>
+          {!chosenTaken && (
+            <>
+              <label className="relative block text-[var(--cream)]/60 text-xs uppercase tracking-widest mb-2">Выберите аватар</label>
+              <div className="relative grid grid-cols-6 gap-2 mb-5">
+                {EMOJIS.map((e) => (
+                  <button
+                    key={e}
+                    onClick={() => setEmoji(e)}
+                    className={`aspect-square rounded-xl text-2xl flex items-center justify-center border-2 transition ${
+                      emoji === e ? 'bg-[var(--gold)]/20 border-[var(--gold)] scale-110' : 'bg-[var(--surface)]/60 border-transparent hover:border-[var(--gold)]/30'
+                    }`}
+                  >{e}</button>
+                ))}
+              </div>
+            </>
+          )}
 
-          <label className="relative block text-[var(--cream)]/60 text-xs uppercase tracking-widest mb-2">Название команды</label>
+          <label className="relative block text-[var(--cream)]/60 text-xs uppercase tracking-widest mb-2">
+            {chosenTaken ? 'Ваше имя (в команде)' : 'Название команды'}
+          </label>
           <input
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, 24))}
-            placeholder="Например: Аура-фармеры"
+            placeholder={chosenTaken ? 'Например: Дима' : 'Например: Аура-фармеры'}
             maxLength={24}
             className="relative w-full bg-[var(--surface)] border border-[var(--gold)]/30 rounded-xl px-4 py-3 text-[var(--cream)] focus:outline-none focus:border-[var(--gold)] mb-3"
           />
 
-          {room && taken.length > 0 && taken.length < 3 && (
+          {room && (
             <>
-              <label className="relative block text-[var(--cream)]/60 text-xs uppercase tracking-widest mb-2">Свободное место</label>
-              <div className="relative flex gap-2 mb-4">
-                {[2, 1, 0].map((s) => (
-                  <button
-                    key={s}
-                    disabled={taken.includes(s)}
-                    onClick={() => setSlot(s)}
-                    className={`flex-1 py-2.5 rounded-xl border text-sm font-bold transition ${
-                      taken.includes(s)
-                        ? 'opacity-25 bg-[var(--surface)] border-white/10 cursor-not-allowed text-[var(--cream)]'
-                        : (slot ?? -1) === s
+              <label className="relative block text-[var(--cream)]/60 text-xs uppercase tracking-widest mb-2">
+                {taken.length === 3 ? 'Все команды заняты — выберите, к какой присоединиться' : 'Место / команда'}
+              </label>
+              <div className="relative flex gap-2 mb-2">
+                {[2, 1, 0].map((s) => {
+                  const team = room.teams.find((item) => item.slot === s);
+                  const isTaken = Boolean(team?.claimed);
+                  const active = (slot ?? -1) === s;
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSlot(s)}
+                      className={`flex-1 min-w-0 rounded-xl border px-2 py-2 text-center text-xs font-bold transition ${
+                        active
                           ? 'bg-[var(--gold)]/20 border-[var(--gold)] text-[var(--gold)]'
-                          : 'bg-[var(--surface)] border-[var(--gold)]/25 text-[var(--cream)]/70'
-                    }`}
-                  >Место {s + 1}</button>
-                ))}
+                          : isTaken
+                            ? 'bg-[var(--surface)] border-[var(--gold)]/25 text-[var(--cream)]/70'
+                            : 'bg-[var(--surface)] border-[var(--gold)]/25 text-[var(--cream)]/70'
+                      }`}
+                    >
+                      <span className="block truncate">
+                        {team ? `${team.emoji} ${team.name}` : `Команда ${s + 1}`}
+                      </span>
+                      <span className={`mt-0.5 block text-[10px] font-normal ${isTaken ? 'text-green-300/80' : 'text-[var(--cream)]/40'}`}>
+                        {isTaken ? 'занято · можно присоединиться' : 'свободно'}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
+              {chosenTaken && (
+                <p className="relative mb-3 text-center text-xs text-[var(--gold-soft)]">
+                  Вы присоединитесь к команде «{chosenTeam?.name}» ещё одним телефоном. Участников может быть сколько угодно.
+                </p>
+              )}
             </>
           )}
 
@@ -237,7 +266,14 @@ export default function TeamPhone({
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-xl" style={{ borderColor: me.color }}>{me.emoji}</span>
           <div>
             <div className="text-[var(--cream)] font-bold text-base leading-tight truncate max-w-[38vw] sm:max-w-[220px]">{me.name}</div>
-            <div className="text-[var(--gold)]/60 text-[11px] tracking-widest font-bold">КОД {room.code}</div>
+            <div className="text-[var(--gold)]/60 text-[11px] tracking-widest font-bold">
+              КОД {room.code}
+              {(me.memberCount || 1) > 1 && (
+                <span className="ml-1 text-[var(--cream)]/40 normal-case tracking-normal">
+                  · телефонов: {me.memberCount}
+                </span>
+              )}
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-2">

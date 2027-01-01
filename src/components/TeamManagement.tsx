@@ -75,7 +75,7 @@ export default function TeamManagement({ teams, onAction }: Props) {
                   <div className="text-xs text-[var(--cream)]/40">
                     {!team.claimed
                       ? team.manuallyScored ? 'без телефона · очки ведущего' : 'без телефона'
-                      : team.connected ? 'онлайн' : 'не в сети'}
+                      : `${team.connected ? 'онлайн' : 'не в сети'}${(team.memberCount || 1) > 1 ? ` · телефонов: ${team.memberCount}` : ''}`}
                   </div>
                 </div>
                 <button

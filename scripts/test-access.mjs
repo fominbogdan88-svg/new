@@ -70,4 +70,60 @@ assert.equal(handleAction(legacy, {
 }).response.t, 'joined');
 console.log('✓ legacy rooms still require a password and recover through host auth');
 
+// Количество участников не ограничено: к занятой команде можно присоединиться
+// ещё одним телефоном, а место при этом остаётся тем же.
+{
+  const multi = createRoom('MULTI', 'zoomer');
+  const joinTeam = (slot, name) => handleAction(multi, {
+    t: 'join', code: multi.code, name, emoji: '🦊', slot, password: multi.joinPassword,
+  }, null).response;
+  const first = joinTeam(0, 'Аура');
+  const second = joinTeam(1, 'Бета');
+  const third = joinTeam(2, 'Гамма');
+  assert.ok([first, second, third].every((r) => r.t === 'joined'));
+  assert.equal(new Set([first.token, second.token, third.token]).size, 3, 'each seat gets its own token');
+  // Все три места заняты — четвёртый телефон без выбора команды получает подсказку.
+  const noChoice = joinTeam(undefined, 'Лишний');
+  assert.equal(noChoice.t, 'error');
+  assert.match(noChoice.message, /выберите/i);
+  // А с выбором — присоединяется к выбранной команде дополнительным телефоном.
+  const extra = joinTeam(0, 'Друг Ауры');
+  assert.equal(extra.t, 'joined');
+  assert.equal(extra.teamId, first.teamId, 'the extra phone joins the chosen team');
+  assert.equal(extra.slot, 0);
+  assert.ok(extra.member, 'the response marks an additional member');
+  assert.notEqual(extra.token, first.token, 'the extra phone gets its own token');
+  // Ещё один телефон к той же команде — участников сколько угодно.
+  const extra2 = joinTeam(0, 'Третий телефон');
+  assert.equal(extra2.t, 'joined');
+  assert.equal(extra2.teamId, first.teamId);
+  assert.equal(multi.teams[0].members.length, 2);
+  // Токен участника авторизует как команду, а не как ведущего.
+  const memberAuth = handleAction(multi, { t: 'auth', token: extra.token }, null).response;
+  assert.equal(memberAuth.t, 'authed');
+  assert.equal(memberAuth.role, 'team');
+  assert.equal(memberAuth.teamId, first.teamId);
+  assert.equal(memberAuth.slot, 0);
+  // Участник видит вопросы и может отвечать за команду.
+  handleAction(multi, { t: 'host:start' }, { role: 'host', token: multi.hostToken });
+  const card = publicRoom(multi, { role: 'host', token: multi.hostToken }).board[0].questions[0];
+  handleAction(multi, { t: 'host:select', qId: card.id }, { role: 'host', token: multi.hostToken });
+  const memberView = publicRoom(multi, { role: 'team', teamId: first.teamId, token: extra.token });
+  assert.ok(memberView.question, 'the extra phone sees the open question');
+  assert.equal(handleAction(multi, { t: 'team:answer', text: 'ответ' }, {
+    role: 'team', token: extra.token, teamId: first.teamId,
+  }).response, null);
+  assert.equal(multi.teams[0].answer, 'ответ');
+  // В публичном состоянии видно число телефонов, но не токены.
+  const view = publicRoom(multi, { role: 'screen', view: 'screen', token: null });
+  assert.deepEqual(view.teams.map((team) => team.memberCount), [3, 1, 1]);
+  assert.equal(JSON.stringify(view).includes(extra.token), false);
+  // Отключение команды снимает и дополнительных участников.
+  handleAction(multi, { t: 'host:kick-team', teamId: first.teamId }, { role: 'host', token: multi.hostToken });
+  assert.equal(multi.teams[0].members.length, 0);
+  assert.equal(multi.teams[0].claimed, false);
+  assert.equal(handleAction(multi, { t: 'auth', token: extra.token }, null).response.t, 'error');
+  console.log('✓ unlimited participants: extra phones join an occupied team');
+}
+
 console.log('\nALL ACCESS CHECKS PASSED 🔐');
